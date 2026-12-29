@@ -313,9 +313,9 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
   yet that these buttons work on a console.
 - 2.5.0, with the Info page, was released on 2026-12-29 too. Nobody has confirmed yet that the page
   works on a console, or that a phone reads the code from its screen.
-- 2.6.0, with Home Tiles and the blocked Plugins screen, was built on 2026-12-29 and is not
-  released yet. The real list of releases was read correctly, and gave 0.2.0. The installation was
-  only tested with made-up files, not with the real ones or on a console.
+- 2.6.0, with Home Tiles and the blocked Plugins screen, was released on 2026-12-29 too. The
+  real list of releases was read correctly, and gave 0.2.0. The installation was only tested with
+  made-up files, not with the real ones or on a console.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
   were read correctly on 2026-12-29.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep
