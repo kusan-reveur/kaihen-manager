@@ -257,7 +257,7 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
   touch. `source/main.c` is not in the host test, so ask the owner about these before you rely
   on them.
 - The owner has updated this app many times, as they said on 2026-12-29, and does not need a test
-  of updating from older versions before a release, unless `source/manager.c` changes.
+  of updating from older versions before a release. `test.sh` still covers `source/manager.c`.
 - 2.1.0, with the plugins, 2.2.0, with the buttons in their rows, and 2.3.0, with their versions,
   were released on 2026-12-29 before anybody confirmed that they work on a console. The README and
   the release notes say so: change the README when the owner has confirmed it. The host test
