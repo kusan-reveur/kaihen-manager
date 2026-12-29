@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "blacklist.h"
 
 #define UI_WIDTH 1280
 #define UI_HEIGHT 720
@@ -37,9 +38,7 @@ typedef struct {
     const char* source;    ///< UiScreen_Menu: where kaiHEN comes from.
     const char* app;       ///< UiScreen_Menu: this app's version.
     const char* footer;    ///< Bottom left, or null.
-    const char* google;    ///< Below the installed version, or null: which sites
-    const char* nintendo;  ///< the console can reach.
-    bool warning;          ///< Makes the second one red.
+    const Blacklist* blacklist; ///< Shown below the installed version, or null.
     enum { UiScreen_Menu, UiScreen_Busy, UiScreen_List, UiScreen_Offer, UiScreen_Result } screen;
     unsigned selected;     ///< The selected button or row.
     const UiRow* rows;     ///< UiScreen_List

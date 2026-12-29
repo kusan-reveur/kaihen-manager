@@ -7,8 +7,8 @@
 #include <string.h>
 #include <switch.h>
 #include <kaihen.h>
+#include "blacklist.h"
 #include "manager.h"
-#include "network.h"
 #include "ui.h"
 #include "update.h"
 
@@ -16,10 +16,6 @@
 #define BEGIN_SECONDS 15
 /// After this long without an end, the user gets the HOME Button back.
 #define RELOAD_SECONDS 120
-/// While the console is offline, its connection is checked again after this long.
-#define OFFLINE_SECONDS 10
-/// How long the exit to hbmenu waits for a check to end.
-#define CLOSE_SECONDS 3
 
 /// 1 makes the exit close the whole program, not return to hbmenu.
 u32 __nx_applet_exit_mode = 0;
@@ -69,11 +65,6 @@ static char g_app[MAX_PATH_LENGTH];
 static ManagerRelease g_app_release;
 static Service g_hen;
 static Result g_hen_result;
-/// The sites that can be reached. Under g_lock.
-static Network g_network;
-/// The check beside the menu runs. Sockets are for one thread at a time, so the
-/// worker thread waits for it. Under g_lock.
-static bool g_checking;
 
 static void showProgress(const char* title, const char* text, float fraction) {
     mutexLock(&g_lock);
@@ -115,97 +106,14 @@ static void finish(bool good, bool exit_home, const char* title, const char* tex
     mutexUnlock(&g_lock);
 }
 
-//-----------------------------------------------------------------------------
-// The check of the connection
-//-----------------------------------------------------------------------------
-
-/// Sockets must be free.
-static void checkNetwork(void) {
-    Network network = {Site_Nok, Site_Nok};
-    if (R_SUCCEEDED(socketInitializeDefault())) {
-        network = networkCheck(GOOGLE_ADDRESS, NINTENDO_ADDRESS);
-        socketExit();
-    }
-    mutexLock(&g_lock);
-    g_network = network;
-    mutexUnlock(&g_lock);
-}
-
-static Network lastNetwork(void) {
-    mutexLock(&g_lock);
-    const Network result = g_network;
-    mutexUnlock(&g_lock);
-    return result;
-}
-
-static bool checkRuns(void) {
-    mutexLock(&g_lock);
-    const bool result = g_checking;
-    mutexUnlock(&g_lock);
-    return result;
-}
-
-static void checkMain(void* argument) {
-    (void)argument;
-    checkNetwork();
-    mutexLock(&g_lock);
-    g_checking = false;
-    mutexUnlock(&g_lock);
-}
-
-static Thread g_check_thread;
-static bool g_check_open;
-
-/// Checks beside the menu. With show, the old status goes away meanwhile. False
-/// while an earlier check still runs.
-static bool startCheck(bool show) {
-    if (checkRuns()) return false;
-    if (g_check_open) {
-        threadWaitForExit(&g_check_thread);
-        threadClose(&g_check_thread);
-    }
-    mutexLock(&g_lock);
-    if (show) g_network = (Network){Site_Checking, Site_Checking};
-    g_checking = true;
-    mutexUnlock(&g_lock);
-    g_check_open = R_SUCCEEDED(threadCreate(&g_check_thread, checkMain, NULL, NULL, 0x20000, 0x2c,
-                                            -2));
-    if (g_check_open && R_SUCCEEDED(threadStart(&g_check_thread))) return true;
-    if (g_check_open) threadClose(&g_check_thread);
-    g_check_open = false;
-    mutexLock(&g_lock);
-    g_network = (Network){Site_Nok, Site_Nok};
-    g_checking = false;
-    mutexUnlock(&g_lock);
-    return true;
-}
-
-/// Before the program ends. hbmenu takes its memory back, so when a check takes
-/// too long, the whole program closes instead.
-static void endCheck(void) {
-    if (!g_check_open) return;
-    for (int i = 0; !__nx_applet_exit_mode && checkRuns() && i < CLOSE_SECONDS * 100; i++)
-        svcSleepThread(10000000);
-    if (checkRuns()) {
-        __nx_applet_exit_mode = 1;
-        return;
-    }
-    threadWaitForExit(&g_check_thread);
-    threadClose(&g_check_thread);
-    g_check_open = false;
-}
-
-/// For the worker thread, about a kaiHEN that needs a restart. Checks again: the
-/// last status can be old.
+/// For the worker thread, about a kaiHEN that needs a restart. Reads the lists
+/// again: the console can have downloaded one meanwhile.
 static const char* restartAdvice(void) {
-    if (!closing()) {
-        showProgress("Checking the connection", "", -1);
-        checkNetwork();
-    }
-    return networkWarns(lastNetwork())
-        ? "It needs a restart of the console, but not yet: nintendo.com can be reached, so a "
-          "restart might block kaiHEN."
-        : "Restart the console to use it.";
+    static Blacklist blacklist;
+    static char text[256];
+    blacklistCheck(&blacklist);
+    blacklistAdvice(&blacklist, text, sizeof(text));
+    return text;
 }
 
 //-----------------------------------------------------------------------------
@@ -360,7 +268,7 @@ static void offer(int job, List list, const char* title, const char* text) {
 
 /// After an installation: reloads into it, or asks for a restart.
 static void finishInstalled(void) {
-    char text[384];
+    char text[640];
     const char* done = g_job == Job_Restore ? "restored" : "installed";
     if (g_info.no_reload) {
         snprintf(text, sizeof(text), "kaiHEN %s was %s.\n%s%s", g_info.version, done,
@@ -497,8 +405,6 @@ static void listReleases(void) {
 
 static void workerMain(void* argument) {
     (void)argument;
-    if (checkRuns()) showProgress("Checking the connection", "", -1);
-    while (checkRuns()) svcSleepThread(10000000);
     if (g_job == Job_Reload) {
         reload("");
         return;
@@ -767,10 +673,25 @@ static void askAboutZip(UiView* view) {
     view->screen = UiScreen_Offer;
 }
 
-/// The user came back, perhaps from the settings: the connection can be another.
-static void onFocus(AppletHookType hook, void* returned) {
+static void showBlacklist(UiView* view, const Blacklist* blacklist) {
+    static char title[64], text[640];
+    if (blacklist->found)
+        snprintf(title, sizeof(title), "Nintendo's blacklist %u", (unsigned)blacklist->version);
+    else
+        strcpy(title, "Nintendo's blacklist could not be read");
+    blacklistDescribe(blacklist, text, sizeof(text));
+    view->title = title;
+    view->text = text;
+    view->button = "OK";
+    view->footer = NULL;
+    view->good = !blacklistWarning(blacklist);
+    view->screen = UiScreen_Result;
+}
+
+/// The user came back: the console can have downloaded another list.
+static void onFocus(AppletHookType hook, void* check) {
     if (hook == AppletHookType_OnFocusState && appletGetFocusState() == AppletFocusState_InFocus)
-        *(bool*)returned = true;
+        *(bool*)check = true;
 }
 
 static void runScreen(Framebuffer* framebuffer) {
@@ -792,10 +713,10 @@ static void runScreen(Framebuffer* framebuffer) {
     bool touched = false;
     bool close = false;
     static AppletHookCookie focus;
-    static bool returned;
-    appletHook(&focus, onFocus, &returned);
-    startCheck(true);
-    u64 checked = armGetSystemTick();
+    static Blacklist blacklist;
+    static bool check = true;
+    appletHook(&focus, onFocus, &check);
+    view.blacklist = &blacklist;
 
     for (;;) {
         if (!appletMainLoop()) close = true;
@@ -815,20 +736,18 @@ static void runScreen(Framebuffer* framebuffer) {
         const bool pressed = (down & HidNpadButton_A) || tapped >= 0;
 
         if (view.screen == UiScreen_Menu) {
-            const Network network = lastNetwork();
-            const bool again = network.google == Site_Nok && network.nintendo == Site_Nok &&
-                armGetSystemTick() - checked > armNsToTicks(OFFLINE_SECONDS * 1000000000ull);
-            const bool asked = down & HidNpadButton_Y;
-            if ((asked || returned || again) && startCheck(asked || returned)) {
-                returned = false;
-                checked = armGetSystemTick();
-            }
+            // The worker thread does not run now, so nothing else reads them.
+            if (check || (down & HidNpadButton_Y)) blacklistCheck(&blacklist);
+            check = false;
             if (down & HidNpadButton_Plus) break;
             if ((down & HidNpadButton_AnyUp) && view.selected) view.selected--;
             if ((down & HidNpadButton_AnyDown) && view.selected + 1 < UI_MENU_BUTTONS)
                 view.selected++;
             if (tapped >= 0) view.selected = (unsigned)tapped;
-            if (pressed && view.selected == Job_ChooseSource) {
+            if (down & HidNpadButton_Y) {
+                showBlacklist(&view, &blacklist);
+                worker.exit_home = worker.new_app = false;
+            } else if (pressed && view.selected == Job_ChooseSource) {
                 sourcesWriteExample();
                 list = List_Sources;
                 showList(&view, list);
@@ -914,6 +833,7 @@ static void runScreen(Framebuffer* framebuffer) {
             }
             readInstalled(installed, sizeof(installed));
             showMenu(&view, 0);
+            check = true;
         }
 
         if (view.screen == UiScreen_Busy) {
@@ -963,10 +883,6 @@ static void runScreen(Framebuffer* framebuffer) {
             }
         }
 
-        const Network network = lastNetwork();
-        view.google = networkGoogleText(network);
-        view.nintendo = networkNintendoText(network);
-        view.warning = networkWarns(network);
         view.seconds = (double)armTicksToNs(armGetSystemTick()) / 1e9;
         u32 stride = 0;
         u32* pixels = framebufferBegin(framebuffer, &stride);
@@ -975,7 +891,6 @@ static void runScreen(Framebuffer* framebuffer) {
     }
     blockHome(false);
     appletUnhook(&focus);
-    endCheck();
 }
 
 int main(int argc, char** argv) {

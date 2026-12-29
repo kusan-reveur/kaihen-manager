@@ -2,7 +2,7 @@
 
 Chooses, installs, updates and reloads [kaiHEN](https://github.com/ouncebrew/kaihen) and its forks on Switch 2, without a computer and mostly without restarting the console.
 
-A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ouncebrew, renamed and changed since 2026-12-29. It adds the choice between forks and versions, backups, a status of the connection to Google and Nintendo, and updates of the app itself. It is not an official kaiHEN project.
+A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ouncebrew, renamed and changed since 2026-12-29. It adds the choice between forks and versions, backups, a check of Nintendo's blacklist, and updates of the app itself. It is not an official kaiHEN project.
 
 <img src="screenshots/menu.png" width="49%"> <img src="screenshots/done.png" width="49%">
 
@@ -38,18 +38,28 @@ This app needs a kaiHEN that starts. **When kaiHEN no longer starts, use a compu
 
 Do not replace the SD card's whole `kaihen` folder: your plugins, settings and mods are in it. The backups folder has these steps in `README.txt` too.
 
-### Connection status
+### Blacklist
 
-The top right shows which sites the console can reach:
+After a restart of the console, kaiHEN has to be started again with a game. Nintendo's blacklist can keep a game from starting, so a restart can lock you out of kaiHEN. The top right shows the games that kaiHEN can be started with:
 
-- `google.com: OK` or `NOK`: whether the console is online.
-- `nintendo.com: OK (console restart might block kaiHEN)` or `NOK`. While Nintendo can be reached, a system update could install and remove kaiHEN, so do not restart the console.
+- `OK`: the blacklist on this console does not block it.
+- `blocked`: it does. **Do not restart the console if you start kaiHEN with this game.**
+- `unknown`: a list could not be read, so do not rely on a restart either.
 
-`nintendo.com: unclear` is rare: something answers, but the console accepts neither site's certificate. Its clock may be wrong. Do not restart it then either.
+| Name | Game |
+| --- | --- |
+| SmileBASIC | SmileBASIC 4, and its demo |
+| Civ 7 | Sid Meier's Civilization VII for Switch 1 |
+| Seedsow | Seedsow Lullaby, and its demo |
+| Minecraft | Minecraft for Switch 1 |
 
-The app checks when it opens, when you come back to it from the HOME Menu, before it tells you to restart, and when you press Y in the menu. While both are NOK it checks again every 10 seconds. It only connects: it sends no request, and nothing about the console.
+Press Y in the menu to read the list again and to see the reasons: up to which system version a game is blocked, whether that is only the full game or only the demo, and whether the console already uses this list or only after its next restart. "Blocked without an update of the game" does not look at the version that you have.
 
-**`nintendo.com: NOK` does not prove that a restart is safe.** The servers for system updates are others, which the app does not contact, and an update can have been downloaded before.
+The console has one list from its system, and can download a newer one by itself while it is online. The app reads both, and shows what the newer one says. It never changes them and connects to nothing for this.
+
+**`OK` is about the list that is on the console now.** While the console can reach Nintendo, it can download another list or a system update at any time, also just before a restart.
+
+According to [switchbrew](https://switchbrew.org/wiki/Shared_Database_services#FunctionBlackList), the download of 2026-11-12 (list 13) blocks SmileBASIC 4, its demo and Civilization VII up to system 23.0.1. The idea is from [blacklist-tool](https://github.com/s8n/blacklist-tool), which can also change the list. This app contains none of its code.
 
 ### Beside KaiHEN Updater
 

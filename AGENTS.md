@@ -15,7 +15,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `source/manager.c`: the updates of this app itself
 - `source/github.c`: asks GitHub's API, and downloads with a check of the SHA-256
 - `source/http.c`: a small HTTP client
-- `source/network.c`: whether Google and Nintendo can be reached, and what the screen says
+- `source/blacklist.c`: whether Nintendo's blacklist blocks the games that start kaiHEN
 - `source/ui.c`: draws the screens
 - `tests/`, `test.sh`: the host test, which needs no console
 - `third_party/`: copies of other projects' files; do not edit them
@@ -72,7 +72,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 1.3.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 1.4.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -83,23 +83,32 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - The app replaces the file that it was opened from (`argv[0]`), else the one in `/switch`.
   hbmenu's loader has read it completely by then, as this app has no RomFS.
 
-## The connection status
+## The blacklist
 
-- The owner chose two lines, OK or NOK, for `google.com` and `nintendo.com`, and not to
-  contact Nintendo's update servers. Keep it so.
-- It is a TLS connection without a request, not an ICMP ping: DNS blockers can answer in
-  Nintendo's place, and only the certificate tells them apart. Google is the reference: when
-  its certificate is accepted and Nintendo's is not, Nintendo is blocked. When neither is, the
-  clock can be wrong, so the status is "unclear" and warns.
-- The app never says that a restart is safe, and `nintendo.com: NOK` is not green.
-- `checkMain` in `source/main.c` runs beside the menu. `socketInitialize` works for one
-  thread at a time, so the worker thread waits for it first. Nothing else may open sockets.
-- hbmenu takes the program's memory back at the exit. `endCheck` waits for the check, or
-  closes the whole program when it takes too long, as a slow DNS server can make it.
-- Texts that ask for a restart use `restartAdvice` where they can, which checks again. It
-  must not run after a reload has begun: the sessions with the old HEN are gone then.
-  There the red line at the top right still shows the last status.
-- `F_GETFL` may not be allowed on the console: `connectSoon` does without it.
+- It replaced a check of whether nintendo.com can be reached (versions 1.2.0 to 1.3.0), as the
+  owner asked. The owner also chose the four games.
+- **Only ever read the lists.** Writing them may get a console banned.
+- `blacklistRead` has all decisions and no console calls: the host test covers it.
+  `blacklistCheck` reads the console's two lists, its firmware, and the version in use:
+  the system's data `0400000000000828`, the download through `bcat:s` for
+  `040000000000102E`, and `pl:s` command 106. The formats are on switchbrew.org
+  (Shared Database services, BCAT services).
+- The console uses the download only when its `version` is higher, and loads it when it starts.
+- What could not be read is "unknown" and warns, never "OK". Keep it so. "There is no
+  download" is not an error: `isMissing` has the two results for that.
+- An unknown kind of record counts as blocked. A record about another function than `Launch`
+  does not count.
+- The IDs in `Games` are of the editions that the public exploits use:
+  SmileBASIC 4 `0100C9100B06A000`, demo `0100B4B00F9F6000`; Civilization VII (Switch 1)
+  `0100C3601518C000`; Seedsow Lullaby `0100EE5021C9E000`, demo `010042D022AEA000`;
+  Minecraft (Switch 1) `0100D71004694000`. Minecraft's Switch 2 edition `04008A90274EC000` is
+  left out: the exploit is not for it.
+- Not done: comparing a record's game version with the installed one.
+- [blacklist-tool](https://github.com/s8n/blacklist-tool) has no license, so none of its code
+  can be copied here.
+- The screen's thread reads the lists in the menu, and the worker thread in `restartAdvice`,
+  never both at once. `restartAdvice` must not run after a reload has begun: the sessions with
+  the old HEN are gone then.
 
 ## Upstream
 
@@ -128,8 +137,8 @@ and `coreutils`).
   20261127), on 2026-12-29. Upstream's source built the same way has the same section
   sizes as its released NRO.
 - It has not been run on a console yet. Reloading from one fork into another is untested, and
-  so is the connection status with the console's own TLS: the host test has none. Both sites'
-  certificate authorities are in libounce's list of the console's.
+  so is reading the blacklist from the console. The host test uses made-up lists; two real
+  ones that a user of blacklist-tool published were read correctly on 2026-12-29.
 - The screenshots are upstream's and show the old name and menu. The icon is upstream's too.
 - Opening the new version after an update of this app is untested as well.
 - There is no CI. For releases see GitHub: on 2026-12-29 there was none.

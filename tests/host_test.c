@@ -5,8 +5,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../source/blacklist.h"
+#include "../source/files.h"
 #include "../source/manager.h"
-#include "../source/network.h"
 #include "../source/ui.h"
 #include "../source/update.h"
 
@@ -120,11 +121,32 @@ int main(int argc, char** argv) {
                managerVersion(), release.version, path, g_before, error);
         return 0;
     }
-    // network GOOGLE NINTENDO
-    if (argc == 4 && !strcmp(argv[1], "network")) {
-        const Network network = networkCheck(argv[2], argv[3]);
-        printf("%s | %s%s\n", networkGoogleText(network), networkNintendoText(network),
-               networkWarns(network) ? " | warns" : "");
+    // blacklist SYSTEM DOWNLOAD LOADED FIRMWARE: files, or "none". A file that is
+    // not there could not be read.
+    if (argc == 6 && !strcmp(argv[1], "blacklist")) {
+        unsigned firmware[3] = {0};
+        const bool known = sscanf(argv[5], "%u.%u.%u", &firmware[0], &firmware[1],
+                                  &firmware[2]) == 3;
+        const uint8_t bytes[3] = {(uint8_t)firmware[0], (uint8_t)firmware[1],
+                                  (uint8_t)firmware[2]};
+        char* system = readText(argv[2], 0x100000);
+        char* download = readText(argv[3], 0x100000);
+        Blacklist blacklist;
+        char text[640];
+        blacklistRead(system, download, download || !strcmp(argv[3], "none"),
+                      (uint32_t)strtoul(argv[4], NULL, 10), known ? bytes : NULL, &blacklist);
+        printf("%u%s", blacklist.version, blacklist.found ? "" : " not found");
+        for (unsigned i = 0; i < BLACKLIST_GAMES; i++)
+            printf(" | %s: %s", blacklist.games[i].name, blacklistWord(blacklist.games[i].status));
+        printf(" | %s\n", blacklistWarning(&blacklist) ? "warns" : "fine");
+        blacklistDescribe(&blacklist, text, sizeof(text));
+        for (char* c = text; *c; c++) if (*c == '\n') *c = '/';
+        puts(text);
+        blacklistAdvice(&blacklist, text, sizeof(text));
+        for (char* c = text; *c; c++) if (*c == '\n') *c = '/';
+        puts(text);
+        free(system);
+        free(download);
         return 0;
     }
     if (argc == 2 && !strcmp(argv[1], "backup")) {
@@ -196,33 +218,41 @@ int main(int argc, char** argv) {
     if (argc == 3 && !strcmp(argv[1], "screens")) {
         void* font = readFont(argv[2]);
         if (!uiInitialize(font, font)) return 1;
+        static Blacklist blocked, fine, unread;
+        static char details[640], advice[640] = "kaiHEN 20261201.1 was installed.\n"
+                                                "The zip could not be deleted.\n";
+        const uint8_t firmware[3] = {23, 0, 1};
+        blacklistRead(NULL, NULL, false, 0, firmware, &unread);
+        blacklistRead("{\"compatibility_version\": 1, \"version\": 10, \"records\": []}", NULL,
+                      true, 10, firmware, &fine);
+        blacklistRead(NULL, "{\"compatibility_version\": 1, \"version\": 13, \"records\": ["
+            "{\"application_id\": \"0x0100c9100b06a000\", \"function_id\": \"Launch\","
+            " \"type\": \"SystemUpdateRequired\","
+            " \"system\": {\"major\": 23, \"minor\": 0, \"micro\": 1}},"
+            "{\"application_id\": \"0x0100c3601518c000\", \"function_id\": \"Launch\","
+            " \"type\": \"ApplicationUpdateRequired\"}]}", true, 10, firmware, &blocked);
+        // As if the system's list had been read too.
+        blocked.games[2].status = blocked.games[3].status = Blacklist_Ok;
+        blacklistDescribe(&blocked, details, sizeof(details));
+        blacklistAdvice(&blocked, advice + strlen(advice), sizeof(advice) - strlen(advice));
         writeScreen("menu.ppm", (UiView){.screen = UiScreen_Menu,
-            .google = networkGoogleText((Network){Site_Ok, Site_Nok}),
-            .nintendo = networkNintendoText((Network){Site_Ok, Site_Nok})});
-        writeScreen("reachable.ppm", (UiView){.screen = UiScreen_Menu,
-            .google = networkGoogleText((Network){Site_Ok, Site_Ok}),
-            .nintendo = networkNintendoText((Network){Site_Ok, Site_Ok}), .warning = true});
+            .blacklist = &blocked});
+        writeScreen("unblocked.ppm", (UiView){.screen = UiScreen_Menu, .blacklist = &fine});
+        writeScreen("unread.ppm", (UiView){.screen = UiScreen_Menu, .blacklist = &unread});
+        writeScreen("blacklist.ppm", (UiView){.screen = UiScreen_Result, .blacklist = &blocked,
+            .title = "Nintendo's blacklist 13", .text = details, .button = "OK"});
         writeScreen("app.ppm", (UiView){.screen = UiScreen_Offer,
-            .google = networkGoogleText((Network){Site_Ok, Site_Nok}),
-            .nintendo = networkNintendoText((Network){Site_Ok, Site_Nok}),
+            .blacklist = &fine,
             .title = "KaiHEN Manager 1.3.1 is available", .button = "Download and install",
             .other = "Not now", .text = "You have 1.3.0. The new one has 0.5 MB.\n"
                                         "It replaces only this app. kaiHEN stays as it is."});
-        writeScreen("checking.ppm", (UiView){.screen = UiScreen_Menu,
-            .google = networkGoogleText((Network){Site_Checking, Site_Checking}),
-            .nintendo = networkNintendoText((Network){Site_Checking, Site_Checking})});
         writeScreen("noreboot.ppm", (UiView){.screen = UiScreen_Result, .good = true,
             .title = "Restart needed", .button = "OK",
-            .google = networkGoogleText((Network){Site_Ok, Site_Ok}),
-            .nintendo = networkNintendoText((Network){Site_Ok, Site_Ok}), .warning = true,
-            .text = "kaiHEN 20261201.1 was installed.\nThe zip could not be deleted.\n"
-                    "It needs a restart of the console, but not yet: nintendo.com can be reached, "
-                    "so a restart might block kaiHEN."});
+            .blacklist = &blocked, .text = advice});
         writeScreen("busy.ppm", (UiView){.screen = UiScreen_Busy, .title = "Downloading",
             .text = "kaiHEN 1.0.1: 12.4 of 21.0 MB", .fraction = 0.59f});
         writeScreen("offer.ppm", (UiView){.screen = UiScreen_Offer,
-            .google = networkGoogleText((Network){Site_Nok, Site_Unclear}),
-            .nintendo = networkNintendoText((Network){Site_Nok, Site_Unclear}), .warning = true,
+            .blacklist = &blocked,
             .title = "kaiHEN 20261227.chlorine is available",
             .button = "Download and install", .other = "Not now",
             .text = "From Ben216k/kaihen, 21.0 MB.\n"

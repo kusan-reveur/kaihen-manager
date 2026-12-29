@@ -286,6 +286,21 @@ static void drawProgress(const UiView* view) {
     if (bar.width >= 14) fillRect(bar, 7, UI_BLUE, 255);
 }
 
+/// Which games can start kaiHEN, on the right.
+static void drawBlacklist(const Blacklist* blacklist) {
+    float x = UI_WIDTH - 60;
+    for (int i = BLACKLIST_GAMES - 1; i >= 0; i--) {
+        const BlacklistStatus status = blacklist->games[i].status;
+        char text[64];
+        snprintf(text, sizeof(text), "%s: %s", blacklist->games[i].name, blacklistWord(status));
+        x -= textWidth(text, 20);
+        drawText(x, 68, 20, status == Blacklist_Blocked ? UI_RED : UI_SOFT, text);
+        x -= 24;
+    }
+    const char* warning = blacklistWarning(blacklist);
+    if (warning) drawText(UI_WIDTH - 60 - textWidth(warning, 20), 93, 20, UI_RED, warning);
+}
+
 void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
     g_pixels = pixels;
     g_stride = stride;
@@ -296,12 +311,9 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
     drawText(60, 74, 40, UI_TEXT, "KaiHEN Manager");
     char version[96] = "kaiHEN ";
     strncat(version, view->installed, sizeof(version) - strlen(version) - 1);
-    drawText(UI_WIDTH - 60 - textWidth(version, 24), view->google ? 42 : 72, 24, UI_SOFT, version);
-    if (view->google) {
-        drawText(UI_WIDTH - 60 - textWidth(view->google, 20), 68, 20, UI_SOFT, view->google);
-        drawText(UI_WIDTH - 60 - textWidth(view->nintendo, 20), 93, 20,
-                 view->warning ? UI_RED : UI_SOFT, view->nintendo);
-    }
+    drawText(UI_WIDTH - 60 - textWidth(version, 24), view->blacklist ? 42 : 72, 24, UI_SOFT,
+             version);
+    if (view->blacklist) drawBlacklist(view->blacklist);
     fillRect((Rect){40, 104, UI_WIDTH - 80, 2}, 0, UI_LINE, 255);
     fillRect((Rect){40, 646, UI_WIDTH - 80, 2}, 0, UI_LINE, 255);
 
@@ -309,7 +321,7 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
     switch (view->screen) {
     case UiScreen_Menu:
         drawMenu(view);
-        hint = "\xee\x83\xa3 Check connection    \xee\x83\xa0 Select    \xee\x83\xaf Exit";
+        hint = "\xee\x83\xa3 Blacklist    \xee\x83\xa0 Select    \xee\x83\xaf Exit";
         break;
     case UiScreen_Busy:
         drawCard(Panel, false);

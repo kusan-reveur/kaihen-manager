@@ -2,9 +2,7 @@
 #include "http.h"
 
 #include <errno.h>
-#include <fcntl.h>
 #include <netdb.h>
-#include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,9 +17,6 @@
 #define MAX_URL 4096
 #define MAX_REDIRECTS 5
 #define TIMEOUT_SECONDS 20
-/// For httpReach: per address, and how many of them.
-#define REACH_SECONDS 5
-#define REACH_ADDRESSES 2
 
 typedef struct {
     int socket;
@@ -109,25 +104,7 @@ static void disconnect(Connection* c) {
     free(c);
 }
 
-/// Connects, or gives up after REACH_SECONDS. The system itself can take minutes.
-static bool connectSoon(int socket, const struct sockaddr* address, socklen_t size) {
-    // The console may not allow F_GETFL, but a new socket has no flags. When this
-    // fails, connect only takes longer.
-    fcntl(socket, F_SETFL, O_NONBLOCK);
-    if (connect(socket, address, size)) {
-        struct pollfd waiting = {.fd = socket, .events = POLLOUT};
-        int problem = 0;
-        socklen_t problem_size = sizeof(problem);
-        if (errno != EINPROGRESS || poll(&waiting, 1, REACH_SECONDS * 1000) != 1 ||
-            getsockopt(socket, SOL_SOCKET, SO_ERROR, &problem, &problem_size) || problem)
-            return false;
-    }
-    return fcntl(socket, F_SETFL, 0) >= 0;
-}
-
-/// reached is null for a download. Else it is for httpReach, and gets whether
-/// something answers at all.
-static Connection* connectTo(const Url* url, bool* reached, char* error, size_t error_size) {
+static Connection* connectTo(const Url* url, char* error, size_t error_size) {
     Connection* c = calloc(1, sizeof(*c));
     if (!c) {
         snprintf(error, error_size, "Out of memory.");
@@ -143,16 +120,13 @@ static Connection* connectTo(const Url* url, bool* reached, char* error, size_t 
         disconnect(c);
         return NULL;
     }
-    const struct timeval timeout = {reached ? REACH_SECONDS : TIMEOUT_SECONDS, 0};
-    int left = REACH_ADDRESSES;
+    const struct timeval timeout = {TIMEOUT_SECONDS, 0};
     for (const struct addrinfo* a = addresses; a && c->socket < 0; a = a->ai_next) {
-        if (reached && !left--) break;
         c->socket = socket(a->ai_family, a->ai_socktype, a->ai_protocol);
         if (c->socket < 0) continue;
         setsockopt(c->socket, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
         setsockopt(c->socket, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
-        if (reached ? !connectSoon(c->socket, a->ai_addr, a->ai_addrlen)
-                    : connect(c->socket, a->ai_addr, a->ai_addrlen)) {
+        if (connect(c->socket, a->ai_addr, a->ai_addrlen)) {
             close(c->socket);
             c->socket = -1;
         }
@@ -163,7 +137,6 @@ static Connection* connectTo(const Url* url, bool* reached, char* error, size_t 
         disconnect(c);
         return NULL;
     }
-    if (reached) *reached = true;
     unsigned code = 0;
     if (c->tls && !startTls(c, url->host, &code)) {
         snprintf(error, error_size, "No secure connection to %s (0x%x). Is the console's clock "
@@ -270,7 +243,7 @@ static bool request(char* url, HttpSink sink, void* context, bool* redirected, c
         snprintf(error, error_size, "The update address is not valid.");
         return false;
     }
-    Connection* c = connectTo(&target, NULL, error, error_size);
+    Connection* c = connectTo(&target, error, error_size);
     if (!c) return false;
 
     static char line[MAX_URL + 512];
@@ -329,15 +302,4 @@ bool httpGet(const char* address, HttpSink sink, void* context, char* error, siz
     }
     snprintf(error, error_size, "The server redirects too often.");
     return false;
-}
-
-HttpReach httpReach(const char* address) {
-    Url url;
-    char error[512];
-    bool reached = false;
-    if (!parseUrl(address, &url)) return HttpReach_No;
-    Connection* c = connectTo(&url, &reached, error, sizeof(error));
-    if (!c) return reached ? HttpReach_Unproven : HttpReach_No;
-    disconnect(c);
-    return HttpReach_Yes;
 }
