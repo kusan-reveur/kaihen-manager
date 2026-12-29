@@ -10,7 +10,7 @@ here=$PWD
 work=$(mktemp -d)
 gcc -std=gnu11 -g -O1 -Wall -Wextra -Wno-deprecated-declarations \
     -Wno-format-truncation -DSD_ROOT='"sd"' -Itests -o "$work/test" \
-    tests/host_test.c source/ui.c source/update.c source/http.c -lminizip -ljson-c -lcrypto -lm
+    tests/host_test.c source/ui.c source/update.c source/sources.c source/http.c -lminizip -ljson-c -lcrypto -lm
 cd "$work"
 mkdir -p release sd/kaihen/bin/hen sd/kaihen/plugins sd/switch
 python3 "$here/tests/test_server.py" make-release "$official" 1.0.2 release > /dev/null
@@ -60,9 +60,9 @@ mkdir check
 cmp check/bootstrap.bin sd/kaihen/bin/bootstrap.bin
 diff -r check/sdcard/kaihen sd/kaihen | grep -v '^Only in sd' && { echo "FAILED: files differ"; exit 1; }
 [ "$(cat sd/kaihen/plugins/mine.nso)" = keep ]
-[ "$(cd sd && find . -type f -not -path './kaihen/*' | sort | xargs echo)" = "./hbmenu.nro ./switch/ounceshell.nro" ]
+[ "$(cd sd && find . -type f -not -path './kaihen/*' | sort | xargs echo)" = "./config/kaihen-manager/state.json ./hbmenu.nro ./switch/ounceshell.nro" ]
 [ "$(cat sd/hbmenu.nro sd/switch/ounceshell.nro | sort -u)" = mine ]
-echo "ok: changes only kaiHEN's own files"
+echo "ok: changes only kaiHEN's own files and this app's record"
 expect "is up to date afterwards" 'result 1 version 1.0.2'
 
 # installed VERSION TEXT: what the update to 1.0.2 does with it.
@@ -166,17 +166,143 @@ with zipfile.ZipFile(sys.argv[1]) as a, zipfile.ZipFile("release/kaiHEN-1.0.2.zi
         if e.filename.endswith("system.json"): d = b'{"version": "1.0.2"}'
         b.writestr(e, d)
 EOF
-expect "refuses a HEN without hot reload" 'cannot be reloaded without a restart'
-unchanged
-python3 - <<'EOF'
-import zipfile
-with zipfile.ZipFile("release/kaiHEN-1.0.2.zip", "w") as b:
+python3 - release/kaiHEN-1.0.2.zip bad.zip <<'EOF'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as a, zipfile.ZipFile(sys.argv[2], "w") as b:
+    for e in a.infolist(): b.writestr(e, a.read(e))
     b.writestr("sdcard/kaihen/../../../../escaped", "x")
 EOF
+expect "installs a HEN without hot reload" 'result 3 version 1.0.2 locked 1 error ""'
+./test reload | grep -q no
+reset
+mv bad.zip release/kaiHEN-1.0.2.zip
 expect "refuses a path outside the SD card" 'could not be unpacked'
 [ ! -e escaped ] && [ ! -e ../escaped ] && [ ! -e sd/escaped ]
 unchanged
 rm release/*
 expect "reports a server error" 'error 404'
 unchanged
+
+# Several sources. publish OWNER VERSION TIME [FILE]: a release with its own HEN.
+rm -rf sd/*
+mkdir -p sd/kaihen/bin/hen sd/kaihen/plugins sd/switch
+reset
+publish() {
+    file=release/$1/kaihen/${4:-kaiHEN-$2.zip}
+    mkdir -p "release/$1/kaihen"
+    python3 - "$official" "$file" "$1" "$2" <<'EOF'
+import sys, zipfile
+official, target, owner, version = sys.argv[1:]
+with zipfile.ZipFile(official) as a, zipfile.ZipFile(target, "w") as b:
+    for e in a.infolist():
+        d = a.read(e)
+        if e.filename.endswith("system.json"):
+            d = b'{"version": "%s", "hen_reload": 1}' % version.encode()
+        if e.filename.endswith("bin/hen/main"): d = f"{owner} {version}".encode()
+        if e.filename.endswith("bootstrap.bin"):
+            # Forks have it in other places.
+            d = f"boot {owner} {version}".encode()
+            if owner == "SeanHeuc":
+                b.writestr("sdcard/kaihen/bootstrap.bin", d)
+                continue
+        b.writestr(e, d)
+EOF
+    touch -t "$3" "$file"
+}
+server_url=http://127.0.0.1:18099
+# run TEXT-NAME TEXT COMMAND...: the command's last line must contain the text.
+run() {
+    name=$1 text=$2
+    shift 2
+    result=$(./test "$@" | tail -1)
+    check "$name" "$text"
+}
+rows() {
+    result=$(./test releases $server_url | grep '^\[' | tr '\n' ' ')
+}
+publish ouncebrew 20261201.1 202612010900
+publish SeanHeuc 20261219.1 202612190900
+publish SeanHeuc 20261127.1 202611280900
+publish SeanHeuc 20261208.1 202612080900
+publish SeanHeuc 20261208.1 202612080900 kaiHEN-20261208.1-variant.zip
+publish SeanHeuc 20261220 202612200900
+touch release/SeanHeuc/kaihen/20261220.pre
+# A release that also has another version's zip.
+echo kaiHEN-20261208.1.zip > release/SeanHeuc/kaihen/20261219.1.also
+publish Ben216k 20261227.chlorine 202612280900
+publish Ben216k 20261201.1.sysprog 202612020900
+mkdir -p release/empty/kaihen
+
+run "starts with the official source" 'count 3 chosen ouncebrew/kaihen' sources
+grep -q '^# OWNER/NAME' sd/config/kaihen-manager/sources.txt
+printf '\357\273\277https://github.com/One/kaihen.git\r\n  empty/kaihen # mine\r\n%s\n' \
+    'www.github.com/Two/ok.name/releases' 'seanheuc/KAIHEN' 'no-slash' '../..' 'a/..' '/x' 'x/' \
+    'b@d/name' '#off/kaihen' 'gone/kaihen' > sd/config/kaihen-manager/sources.txt
+result=$(./test sources | tr '\n' ' ')
+check "reads the user's sources" "ouncebrew/kaihen official SeanHeuc/kaihen Ben216k/kaihen One/kaihen added empty/kaihen added Two/ok.name added gone/kaihen added count 7 "
+
+echo '{"version": "20261130"}' > sd/kaihen/system.json
+run "chooses a source" saved choose SeanHeuc/kaihen
+run "keeps the choice" 'chosen SeanHeuc/kaihen' sources
+rows
+check "lists its releases, the newest first" "[kaiHEN-20261220.zip] 20261220 pre [kaiHEN-20261219.1.zip] 20261219.1 latest [kaiHEN-20261208.1.zip] 20261208.1 [kaiHEN-20261208.1-variant.zip] 20261208.1 "
+case "$result" in *20261127*) echo "FAILED: lists a release that is too old"; exit 1 ;; esac
+run "does not know who made the installed one" '20261130 from unknown' installed
+expect "installs its latest release" 'result 3 version 20261219.1 locked 1 error ""'
+run "knows where the installed one is from" '20261219.1 from SeanHeuc/kaihen' installed
+[ "$(cat sd/kaihen/bin/hen/main)" = "SeanHeuc 20261219.1" ]
+[ "$(cat sd/kaihen/bootstrap.bin)" = "boot SeanHeuc 20261219.1" ]
+expect "is up to date with that source" 'result 1 version 20261219.1'
+run "installs an older one" 'result 3 version 20261208.1 locked 1 error ""' \
+    install $server_url kaiHEN-20261208.1.zip
+rows
+check "marks only the installed zip" "[kaiHEN-20261220.zip] 20261220 pre [kaiHEN-20261219.1.zip] 20261219.1 latest [kaiHEN-20261208.1.zip] 20261208.1 installed [kaiHEN-20261208.1-variant.zip] 20261208.1 "
+run "offers the newer one again" 'result 2 source SeanHeuc/kaihen version 20261219.1 error' check $server_url
+run "installs a prerelease" 'result 3 version 20261220 ' install $server_url kaiHEN-20261220.zip
+run "does not go back from it" 'result 1 source SeanHeuc/kaihen version 20261219.1 older' check $server_url
+
+./test choose ouncebrew/kaihen > /dev/null
+run "offers another source's release, also with a lower version" \
+    'result 2 source ouncebrew/kaihen version 20261201.1 error' check $server_url
+expect "changes the source" 'result 3 version 20261201.1'
+run "knows the new source" '20261201.1 from ouncebrew/kaihen' installed
+[ "$(cat sd/kaihen/bin/bootstrap.bin)" = "boot ouncebrew 20261201.1" ]
+[ "$(cat sd/kaihen/bootstrap.bin)" = "boot ouncebrew 20261201.1" ]
+./test choose SeanHeuc/kaihen > /dev/null
+run "changes back" 'result 3 version 20261208.1 ' install $server_url kaiHEN-20261208.1-variant.zip
+[ "$(cat sd/kaihen/bin/bootstrap.bin)" = "boot SeanHeuc 20261208.1" ]
+[ "$(cat sd/kaihen/bootstrap.bin)" = "boot SeanHeuc 20261208.1" ]
+echo "ok: leaves no other source's bootstrap.bin"
+./test choose ben216k/kaihen > /dev/null
+expect "installs a version with a name" 'result 3 version 20261227.chlorine locked 1 error ""'
+
+# The same version with another HEN: something else installed it.
+echo other > sd/kaihen/bin/hen/main
+run "notices a kaiHEN that it did not install" '20261227.chlorine from unknown' installed
+rows
+check "only compares versions then" "[kaiHEN-20261227.chlorine.zip] 20261227.chlorine latest same [kaiHEN-20261201.1.sysprog.zip] 20261201.1.sysprog older "
+expect "and is up to date" 'result 1 version 20261227.chlorine'
+expect_after_zip() {
+    ./test install $server_url kaiHEN-20261227.chlorine.zip > /dev/null
+    cp release/SeanHeuc/kaihen/kaiHEN-20261219.1.zip sd/mine.zip
+    ./test zip mine.zip delete > /dev/null
+    run "does not guess the source of a zip" '20261219.1 from unknown' installed
+}
+expect_after_zip
+
+./test choose empty/kaihen > /dev/null
+run "says that a source has no release" 'empty/kaihen has no kaiHEN release' releases $server_url
+./test choose gone/kaihen > /dev/null
+run "says that a source does not exist" 'gone/kaihen has no releases, or is not on GitHub' releases $server_url
+rm sd/config/kaihen-manager/sources.txt
+run "uses the first source when the chosen one is gone" 'chosen ouncebrew/kaihen' sources
+echo '{ broken' > sd/config/kaihen-manager/state.json
+run "starts again after a damaged file" 'chosen ouncebrew/kaihen' sources
+run "and can save again" saved choose SeanHeuc/kaihen
+run "and keeps it" 'chosen SeanHeuc/kaihen' sources
+mv sd/config/kaihen-manager/state.json sd/config/kaihen-manager/state.json.new
+run "survives a power cut while saving" 'chosen SeanHeuc/kaihen' sources
+[ "$(cat sd/kaihen/plugins/mine.nso)" = keep ]
+[ "$(cat sd/hbmenu.nro sd/switch/ounceshell.nro | sort -u)" = mine ]
+echo "ok: the user's own files stay"
 echo "All tests passed."

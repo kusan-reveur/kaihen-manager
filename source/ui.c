@@ -2,6 +2,7 @@
 #include "ui.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -25,7 +26,8 @@ typedef struct {
 } Glyph;
 
 static const Rect MenuButtons[UI_MENU_BUTTONS] = {
-    {190, 136, 900, 112}, {190, 272, 900, 112}, {190, 408, 900, 112}};
+    {190, 124, 900, 90}, {190, 226, 900, 90}, {190, 328, 900, 90}, {190, 430, 900, 90},
+    {190, 532, 900, 90}};
 static const Rect Panel = {190, 170, 900, 340};
 static const Rect OfferButtons[] = {{190, 540, 435, 72}, {655, 540, 435, 72}};
 static const Rect FirstRow = {190, 164, 900, 84};
@@ -222,6 +224,25 @@ static void drawShortened(float x, int y, int width, int size, uint32_t color, c
     drawText(x, y, size, color, line);
 }
 
+static void drawMenu(const UiView* view) {
+    char check[80], choose[80], from[80];
+    snprintf(check, sizeof(check), "The latest release from %.48s", view->source);
+    snprintf(choose, sizeof(choose), "Any release from %.48s", view->source);
+    snprintf(from, sizeof(from), "Now: %.48s", view->source);
+    const char* const texts[UI_MENU_BUTTONS][2] = {
+        {"Check for update", check},
+        {"Choose a version", choose},
+        {"Change where kaiHEN comes from", from},
+        {"Install from release zip", "A zip on the root of the SD card"},
+        {"Reload kaiHEN", "After replacing its files yourself. This restarts all plugins."}};
+    for (unsigned i = 0; i < UI_MENU_BUTTONS; i++) {
+        const Rect r = MenuButtons[i];
+        drawCard(r, view->selected == i);
+        drawCentered(r.x + r.width / 2, r.y + 42, 31, UI_TEXT, texts[i][0]);
+        drawCentered(r.x + r.width / 2, r.y + 72, 21, UI_SOFT, texts[i][1]);
+    }
+}
+
 static Rect rowRect(unsigned place) {
     Rect r = FirstRow;
     r.y += (int)place * ROW_STEP;
@@ -279,14 +300,7 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
     const char* hint = "";
     switch (view->screen) {
     case UiScreen_Menu:
-        drawButton(MenuButtons[0], view->selected == 0, 36, "Check for update");
-        drawButton(MenuButtons[1], view->selected == 1, 36, "Install from release zip");
-        drawCard(MenuButtons[2], view->selected == 2);
-        drawCentered(center, MenuButtons[2].y + 52, 36, UI_TEXT, "Reload kaiHEN");
-        drawCentered(center, MenuButtons[2].y + 88, 23, UI_SOFT,
-                     "Run this if you manually replaced kaiHEN's files.");
-        drawCentered(center, MenuButtons[2].y + MenuButtons[2].height + 42, 23, UI_SOFT,
-                     "This reloads all plugins: any running plugin process will be restarted.");
+        drawMenu(view);
         hint = "\xee\x83\xa0 Select    \xee\x83\xaf Exit";
         break;
     case UiScreen_Busy:
@@ -318,6 +332,7 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
         break;
     }
     drawText(UI_WIDTH - 60 - textWidth(hint, 26), 690, 26, UI_TEXT, hint);
+    if (view->footer) drawText(60, 688, 21, UI_SOFT, view->footer);
 }
 
 static bool contains(Rect r, int x, int y) {

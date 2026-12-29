@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # KaiHEN Manager: a homebrew app that updates kaiHEN and reloads it without a
 # restart of the console.
-#   make REPOSITORY=NAME/kaihen   updates from a fork's releases
+#   make REPOSITORY=NAME/kaihen   makes a fork the first choice
 DEVKITPRO ?= /opt/devkitpro
 LIBOUNCE ?= $(DEVKITPRO)/libounce
 PORTLIBS ?= $(DEVKITPRO)/portlibs/switch
@@ -31,7 +31,7 @@ $(OUT)/switch.specs: $(LIBOUNCE)/switch.specs | $(OUT)
 $(OUT)/repository: FORCE | $(OUT)
 	echo '$(REPOSITORY)' | cmp -s - $@ || echo '$(REPOSITORY)' > $@
 
-$(OUT)/update.o: $(OUT)/repository
+$(OUT)/sources.o: $(OUT)/repository
 
 $(OUT)/%.o: source/%.c | $(OUT)
 	$(PREFIX)gcc $(CFLAGS) -c $< -o $@

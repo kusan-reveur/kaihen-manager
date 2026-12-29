@@ -3,6 +3,8 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
+#include "sources.h"
 
 /// Shows what is being done. fraction is negative when it is not known.
 typedef void (*UpdateProgress)(const char* title, const char* text, float fraction);
@@ -10,17 +12,33 @@ typedef void (*UpdateProgress)(const char* title, const char* text, float fracti
 typedef enum {
     UpdateResult_Failed,    ///< Nothing on the SD card has changed. error says why.
     UpdateResult_Current,   ///< No newer release.
-    UpdateResult_Available, ///< updateInstall would install the release.
+    UpdateResult_Available, ///< updateInstall can install the release.
     UpdateResult_Installed,
 } UpdateResult;
 
 typedef struct {
-    char version[64]; ///< The release that was found.
-    double megabytes; ///< The size of its download.
-    bool no_reload;   ///< updateInstallZip: the release needs a restart.
+    char version[64]; ///< What was installed.
+    bool no_reload;   ///< kaiHEN cannot reload into it: the console must restart.
     bool zip_left;    ///< updateInstallZip could not delete the zip.
     char error[512];
 } UpdateInfo;
+
+/// A release on GitHub. One with several zips counts as several.
+typedef struct {
+    char source[SOURCE_NAME_SIZE];
+    char version[64];   ///< Its tag.
+    char file[128];     ///< The zip's name.
+    char published[32]; ///< 2026-12-19T02:19:29Z
+    double megabytes;
+    bool prerelease;
+    bool latest;       ///< The newest that is not a prerelease.
+    bool installed;    ///< This app installed it, and it still is.
+    bool same_version; ///< The installed one's origin is not known, but it has this version.
+    bool older;        ///< Older than the installed one, as far as that is known.
+    char url[2048];
+    char sha256[65];
+    uint64_t size;
+} UpdateRelease;
 
 /// A zip with kaiHEN's files on the SD card's root.
 typedef struct {
@@ -37,6 +55,9 @@ typedef struct {
 /// The version in /kaihen/system.json, or "unknown".
 void updateInstalledVersion(char* version, size_t size);
 
+/// The source of the installed kaiHEN. Empty when this app did not install it.
+void updateInstalledSource(char* source, size_t size);
+
 /// Whether kaiHEN can reload into the files on the SD card. False after a
 /// release without hot reload was installed.
 bool updateCanReload(void);
@@ -44,23 +65,33 @@ bool updateCanReload(void);
 #define UPDATE_SERVER "https://api.github.com"
 
 /// Asks the server, which is UPDATE_SERVER except in the host test, for the
-/// latest release. It changes nothing.
-UpdateResult updateCheck(const char* server, UpdateProgress progress, UpdateInfo* info);
+/// chosen source's latest release. It changes nothing. Versions of different
+/// sources say nothing about each other: when the installed kaiHEN is known to
+/// be from another source, the release is always available.
+UpdateResult updateCheck(const char* server, UpdateProgress progress, UpdateRelease* release,
+                         UpdateInfo* info);
 
-/// Installs the release that updateCheck found, with the same info: downloads
-/// its zip, checks it, puts the files of its sdcard/kaihen/ folder in place,
-/// and its bootstrap.bin in /kaihen/bin, where some acquisition tools read it,
-/// and deletes what is left. No other file on the SD card changes.
+/// Asks for the chosen source's releases, the newest first. They stay until the
+/// next call. Null after a failure, or when there are none: info->error says
+/// why. It changes nothing.
+const UpdateRelease* updateListReleases(const char* server, UpdateProgress progress,
+                                        unsigned* count, UpdateInfo* info);
+
+/// Installs a release: downloads its zip, checks it, puts the files of its
+/// kaihen/ folder in place, and its bootstrap.bin in /kaihen/bin, where some
+/// acquisition tools read it, and deletes what is left. No other file on the SD
+/// card changes, except this app's own record of what it installed. It also
+/// installs a release that kaiHEN cannot reload into.
 /// before_install is called before the first file is replaced.
-UpdateResult updateInstall(UpdateProgress progress, void (*before_install)(void),
-                           UpdateInfo* info);
+UpdateResult updateInstall(const UpdateRelease* release, UpdateProgress progress,
+                           void (*before_install)(void), UpdateInfo* info);
 
 /// Looks into every zip on the SD card's root for kaiHEN's files. Returns
 /// those that have them, the newest version first, until the next call. It
 /// changes nothing.
 const UpdateZip* updateFindZips(UpdateProgress progress, unsigned* count);
 
-/// As updateInstall, with a zip that updateFindZips found. It also installs a
-/// release that kaiHEN cannot reload into. A failure never deletes the zip.
+/// As updateInstall, with a zip that updateFindZips found. A failure never
+/// deletes the zip.
 UpdateResult updateInstallZip(const UpdateZip* zip, bool delete_zip, UpdateProgress progress,
                               void (*before_install)(void), UpdateInfo* info);

@@ -28,6 +28,7 @@ typedef struct {
     u64 reload_start; ///< The tick when the reload began, or zero.
     bool finished;
     int offer;        ///< Finished, and the user may start this job. Or zero.
+    int list;         ///< The list to choose from before that. Or zero.
     bool good;
     bool exit_home;   ///< hbmenu's sessions are gone: close the whole program.
 } WorkerState;
@@ -36,9 +37,18 @@ static Mutex g_lock;
 static WorkerState g_worker;
 /// The console wants to close the program. Under g_lock.
 static bool g_closing;
-/// The first ones are the menu's buttons.
-static enum { Job_Check, Job_FindZip, Job_Reload, Job_Install, Job_InstallZip } g_job;
+/// The first ones are the menu's buttons. Job_ChooseSource needs no thread.
+static enum {
+    Job_Check, Job_ListReleases, Job_ChooseSource, Job_FindZip, Job_Reload, Job_Install,
+    Job_InstallZip
+} g_job;
+typedef enum { List_None, List_Releases, List_Sources, List_Zips } List;
 static UpdateInfo g_info;
+/// The release to install: the latest one, or what the user chose.
+static UpdateRelease g_release;
+/// What Job_ListReleases found.
+static const UpdateRelease* g_releases;
+static unsigned g_release_count;
 /// The zips that Job_FindZip found, and what the user chose.
 static const UpdateZip* g_zips;
 static unsigned g_zip_count;
@@ -228,15 +238,23 @@ static void reload(const char* prefix) {
     finish(!problem[0], true, "kaiHEN reload complete", text);
 }
 
-static void offer(int job, const char* title, const char* text) {
+static void offer(int job, List list, const char* title, const char* text) {
     mutexLock(&g_lock);
     g_worker.offer = job;
+    g_worker.list = list;
     mutexUnlock(&g_lock);
     finish(true, false, title, text);
 }
 
-static void reloadInstalled(void) {
+/// After an installation: reloads into it, or asks for a restart.
+static void finishInstalled(void) {
     char text[256];
+    if (g_info.no_reload) {
+        snprintf(text, sizeof(text), "kaiHEN %s was installed.\n%sRestart the console to use it.",
+                 g_info.version, g_info.zip_left ? "The zip could not be deleted.\n" : "");
+        finish(true, false, "Restart needed", text);
+        return;
+    }
     snprintf(text, sizeof(text), "kaiHEN %s was installed.\n%s", g_info.version,
              g_info.zip_left ? "The zip could not be deleted.\n" : "");
     reload(text);
@@ -245,24 +263,64 @@ static void reloadInstalled(void) {
 static void findZips(void) {
     g_zips = updateFindZips(showProgress, &g_zip_count);
     if (g_zip_count)
-        offer(Job_InstallZip, "", "");
+        offer(Job_InstallZip, List_Zips, "", "");
     else
         finish(false, false, "No kaiHEN zip found",
                "Put a zip with kaiHEN's files on the root of the SD card, not in a folder.");
 }
 
 static void installZip(void) {
-    if (updateInstallZip(&g_zips[g_zip], g_delete_zip, showProgress, lockHome, &g_info) !=
-        UpdateResult_Installed) {
+    if (updateInstallZip(&g_zips[g_zip], g_delete_zip, showProgress, lockHome, &g_info) ==
+        UpdateResult_Installed)
+        finishInstalled();
+    else
         finish(false, false, "The installation failed", g_info.error);
-    } else if (g_info.no_reload) {
-        char text[256];
-        snprintf(text, sizeof(text), "kaiHEN %s was installed.\n%sRestart the console to use it.",
-                 g_info.version, g_info.zip_left ? "The zip could not be deleted.\n" : "");
-        finish(true, false, "Restart needed", text);
-    } else {
-        reloadInstalled();
+}
+
+/// Says what an installation of g_release means, in the lines of a question.
+static void describeRelease(char* text, size_t size) {
+    char installed[64], source[SOURCE_NAME_SIZE];
+    updateInstalledVersion(installed, sizeof(installed));
+    updateInstalledSource(source, sizeof(source));
+    char change[256] = "";
+    if (source[0] && !sourceSame(source, g_release.source))
+        snprintf(change, sizeof(change), "It replaces kaiHEN %s from %s.\n", installed, source);
+    else if (g_release.older)
+        snprintf(change, sizeof(change), "It is older than the installed version.\n");
+    else if (g_release.installed || g_release.same_version)
+        snprintf(change, sizeof(change), "This version is installed already.\n");
+    snprintf(text, size, "From %s, %.1f MB.\n%s"
+             "All plugins will be restarted. If it has no hot reload, the console must be too.",
+             g_release.source, g_release.megabytes, change);
+}
+
+static void checkForUpdate(void) {
+    char text[640];
+    switch (updateCheck(UPDATE_SERVER, showProgress, &g_release, &g_info)) {
+    case UpdateResult_Available:
+        describeRelease(text, sizeof(text));
+        char title[64];
+        snprintf(title, sizeof(title), "kaiHEN %.32s is available", g_release.version);
+        offer(Job_Install, List_None, title, text);
+        break;
+    case UpdateResult_Current:
+        snprintf(text, sizeof(text), "The latest release from %s is %s.%s", g_release.source,
+                 g_release.version, g_release.older
+                 ? "\nThe installed version is newer. Choose a version to go back." : "");
+        finish(true, false, "kaiHEN is up to date", text);
+        break;
+    default:
+        finish(false, false, "The check failed", g_info.error);
+        break;
     }
+}
+
+static void listReleases(void) {
+    g_releases = updateListReleases(UPDATE_SERVER, showProgress, &g_release_count, &g_info);
+    if (g_releases)
+        offer(Job_Install, List_Releases, "", "");
+    else
+        finish(false, false, "No release found", g_info.error);
 }
 
 static void workerMain(void* argument) {
@@ -279,36 +337,27 @@ static void workerMain(void* argument) {
         installZip();
         return;
     }
-    char text[640];
     const Result rc = socketInitializeDefault();
     if (R_FAILED(rc)) {
+        char text[96];
         snprintf(text, sizeof(text), "The network is not available (0x%x).", rc);
-        finish(false, false, "The update failed", text);
+        finish(false, false, "No connection", text);
         return;
     }
-    const UpdateResult result = g_job == Job_Check
-        ? updateCheck(UPDATE_SERVER, showProgress, &g_info)
-        : updateInstall(showProgress, lockHome, &g_info);
-    socketExit();
-    switch (result) {
-    case UpdateResult_Failed:
-        finish(false, false, "The update failed", g_info.error);
-        break;
-    case UpdateResult_Current:
-        snprintf(text, sizeof(text), "The latest release is %s.", g_info.version);
-        finish(true, false, "kaiHEN is up to date", text);
-        break;
-    case UpdateResult_Available:
-        snprintf(text, sizeof(text), "kaiHEN %s is available (%.1f MB).\n"
-                 "Download it and reload into it?\n"
-                 "Any running plugin process will be restarted.", g_info.version,
-                 g_info.megabytes);
-        offer(Job_Install, "Update found", text);
-        break;
-    case UpdateResult_Installed:
-        reloadInstalled();
-        break;
+    if (g_job == Job_Install) {
+        const UpdateResult result = updateInstall(&g_release, showProgress, lockHome, &g_info);
+        socketExit();
+        if (result == UpdateResult_Installed)
+            finishInstalled();
+        else
+            finish(false, false, "The installation failed", g_info.error);
+        return;
     }
+    if (g_job == Job_ListReleases)
+        listReleases();
+    else
+        checkForUpdate();
+    socketExit();
 }
 
 //-----------------------------------------------------------------------------
@@ -350,12 +399,50 @@ static bool mustStayOpen(bool busy) {
     return stay;
 }
 
-/// Shows the zips, with the one at index selected.
-static void showZips(UiView* view, unsigned index) {
-    static UiRow rows[64];
-    const unsigned limit = sizeof(rows) / sizeof(rows[0]);
-    view->row_count = g_zip_count < limit ? g_zip_count : limit;
-    for (unsigned i = 0; i < view->row_count; i++) {
+#define MAX_ROWS 64
+
+static unsigned fillReleases(UiRow* rows) {
+    const unsigned count = g_release_count < MAX_ROWS ? g_release_count : MAX_ROWS;
+    for (unsigned i = 0; i < count; i++) {
+        const UpdateRelease* release = &g_releases[i];
+        const char* state = release->installed ? "Installed" :
+            release->same_version ? "Same version" : "";
+        const char* kind = release->latest ? "Latest" : release->prerelease ? "Prerelease" : "";
+        snprintf(rows[i].title, sizeof(rows[i].title), "kaiHEN %.32s", release->version);
+        snprintf(rows[i].mark, sizeof(rows[i].mark), "%s%s%s", kind, *kind && *state ? ", " : "",
+                 state);
+        snprintf(rows[i].note, sizeof(rows[i].note), "%.1f MB    %.10s", release->megabytes,
+                 release->published);
+        snprintf(rows[i].text, sizeof(rows[i].text), "%s", release->file);
+    }
+    return count;
+}
+
+/// selected gets the chosen source's row.
+static unsigned fillSources(UiRow* rows, unsigned* selected) {
+    char chosen[SOURCE_NAME_SIZE], installed[SOURCE_NAME_SIZE];
+    snprintf(chosen, sizeof(chosen), "%s", sourceSelected());
+    updateInstalledSource(installed, sizeof(installed));
+    unsigned count = 0;
+    const Source* sources = sourcesLoad(&count);
+    if (count > MAX_ROWS) count = MAX_ROWS;
+    for (unsigned i = 0; i < count; i++) {
+        const bool is_chosen = sourceSame(sources[i].name, chosen);
+        if (is_chosen) *selected = i;
+        snprintf(rows[i].title, sizeof(rows[i].title), "%.40s", sources[i].name);
+        snprintf(rows[i].mark, sizeof(rows[i].mark), "%s", is_chosen ? "Chosen" : "");
+        snprintf(rows[i].note, sizeof(rows[i].note), "%s",
+                 sourceSame(sources[i].name, installed) ? "Installed" : "");
+        snprintf(rows[i].text, sizeof(rows[i].text), "%s", sources[i].official
+                 ? "The official kaiHEN" : sources[i].added
+                 ? "A fork that you added" : "A fork, by other people than the official kaiHEN");
+    }
+    return count;
+}
+
+static unsigned fillZips(UiRow* rows) {
+    const unsigned count = g_zip_count < MAX_ROWS ? g_zip_count : MAX_ROWS;
+    for (unsigned i = 0; i < count; i++) {
         const UpdateZip* zip = &g_zips[i];
         snprintf(rows[i].title, sizeof(rows[i].title), "kaiHEN %s", zip->version);
         snprintf(rows[i].mark, sizeof(rows[i].mark), "%s%s%s", zip->latest ? "Latest" : "",
@@ -364,10 +451,62 @@ static void showZips(UiView* view, unsigned index) {
                  zip->no_reload ? "Needs a restart    " : "", zip->megabytes);
         snprintf(rows[i].text, sizeof(rows[i].text), "%s", zip->name);
     }
+    return count;
+}
+
+/// Shows a list from its top. For the sources, the chosen one is selected.
+static void showList(UiView* view, List list) {
+    static UiRow rows[MAX_ROWS];
+    static char title[96];
+    view->selected = 0;
+    view->footer = NULL;
+    if (list == List_Releases) {
+        view->row_count = fillReleases(rows);
+        snprintf(title, sizeof(title), "Releases from %.48s", g_releases[0].source);
+    } else if (list == List_Sources) {
+        view->row_count = fillSources(rows, &view->selected);
+        snprintf(title, sizeof(title), "Choose where kaiHEN comes from");
+        view->footer = "More can be added in " SOURCES_FILE " on the SD card.";
+    } else {
+        view->row_count = fillZips(rows);
+        snprintf(title, sizeof(title), "Choose a version to install");
+    }
+    view->first_row = view->selected < UI_LIST_ROWS ? 0 : view->selected - UI_LIST_ROWS + 1;
     view->rows = rows;
-    view->title = "Choose a version to install";
-    view->selected = index;
+    view->title = title;
     view->screen = UiScreen_List;
+}
+
+static void showMenu(UiView* view, unsigned selected) {
+    static char source[SOURCE_NAME_SIZE];
+    snprintf(source, sizeof(source), "%s", sourceSelected());
+    view->source = source;
+    view->footer = NULL;
+    view->selected = selected;
+    view->screen = UiScreen_Menu;
+}
+
+/// The installed version, and whose it is.
+static void readInstalled(char* text, size_t size) {
+    char version[64], source[SOURCE_NAME_SIZE];
+    updateInstalledVersion(version, sizeof(version));
+    updateInstalledSource(source, sizeof(source));
+    source[strcspn(source, "/")] = '\0';
+    snprintf(text, size, "%.32s%s%.39s", version, source[0] ? " by " : "", source);
+}
+
+/// Asks before the chosen release is installed.
+static void askAboutRelease(UiView* view) {
+    static char title[96], text[640];
+    g_release = g_releases[view->selected];
+    snprintf(title, sizeof(title), "Install kaiHEN %s", g_release.version);
+    describeRelease(text, sizeof(text));
+    view->title = title;
+    view->text = text;
+    view->button = "Download and install";
+    view->other = "Cancel";
+    view->selected = 0;
+    view->screen = UiScreen_Offer;
 }
 
 /// Asks what to do with the zip. Nothing is installed before the answer.
@@ -389,10 +528,14 @@ static void askAboutZip(UiView* view) {
 }
 
 static void runScreen(Framebuffer* framebuffer) {
-    static char installed[64];
+    static char installed[96];
     static WorkerState worker;
-    updateInstalledVersion(installed, sizeof(installed));
-    UiView view = {.installed = installed, .screen = UiScreen_Menu};
+    readInstalled(installed, sizeof(installed));
+    UiView view = {.installed = installed};
+    showMenu(&view, 0);
+    // The list on the screen, or the one that the offer on the screen is from.
+    List list = List_None;
+    unsigned list_row = 0;
     PadState pad;
     padConfigureInput(8, HidNpadStyleSet_NpadStandard);
     padInitializeAny(&pad);
@@ -424,7 +567,11 @@ static void runScreen(Framebuffer* framebuffer) {
             if ((down & HidNpadButton_AnyDown) && view.selected + 1 < UI_MENU_BUTTONS)
                 view.selected++;
             if (tapped >= 0) view.selected = (unsigned)tapped;
-            if (pressed && startWorker(&thread, (int)view.selected)) {
+            if (pressed && view.selected == Job_ChooseSource) {
+                sourcesWriteExample();
+                list = List_Sources;
+                showList(&view, list);
+            } else if (pressed && startWorker(&thread, (int)view.selected)) {
                 appletSetAutoSleepDisabled(true);
                 view.screen = UiScreen_Busy;
             }
@@ -437,22 +584,41 @@ static void runScreen(Framebuffer* framebuffer) {
             if (view.selected >= view.first_row + UI_LIST_ROWS)
                 view.first_row = view.selected - UI_LIST_ROWS + 1;
             if (down & HidNpadButton_B) {
-                view.selected = Job_FindZip;
-                view.screen = UiScreen_Menu;
+                showMenu(&view, list == List_Zips ? Job_FindZip :
+                         list == List_Sources ? Job_ChooseSource : Job_ListReleases);
+            } else if (pressed && list == List_Sources) {
+                unsigned count = 0;
+                const Source* sources = sourcesLoad(&count);
+                if (view.selected < count && !sourceSelect(sources[view.selected].name)) {
+                    view.title = "The choice was not saved";
+                    view.text = "It counts until this app closes. The SD card is full or "
+                                "write-protected.";
+                    view.button = "OK";
+                    view.footer = NULL;
+                    view.good = worker.exit_home = false;
+                    view.screen = UiScreen_Result;
+                } else {
+                    showMenu(&view, Job_Check);
+                }
             } else if (pressed) {
-                askAboutZip(&view);
+                list_row = view.selected;
+                if (list == List_Zips) askAboutZip(&view);
+                else askAboutRelease(&view);
             }
         } else if (view.screen == UiScreen_Offer) {
-            const bool zip = worker.offer == Job_InstallZip;
+            const bool zip = list == List_Zips;
             if (down & HidNpadButton_AnyLeft) view.selected = 0;
             if (down & HidNpadButton_AnyRight) view.selected = 1;
             if (tapped >= 0) view.selected = (unsigned)tapped;
             g_delete_zip = view.selected == 1;
-            if (zip && (down & HidNpadButton_B)) {
-                showZips(&view, g_zip);
-            } else if ((down & HidNpadButton_B) || (pressed && !zip && view.selected)) {
-                view.selected = 0;
-                view.screen = UiScreen_Menu;
+            const bool cancel = (down & HidNpadButton_B) || (pressed && !zip && view.selected);
+            if (cancel && list != List_None) {
+                const unsigned first_row = view.first_row;
+                showList(&view, list);
+                view.first_row = first_row;
+                view.selected = list_row;
+            } else if (cancel) {
+                showMenu(&view, Job_Check);
             } else if (pressed && startWorker(&thread, worker.offer)) {
                 appletSetAutoSleepDisabled(true);
                 view.screen = UiScreen_Busy;
@@ -463,8 +629,8 @@ static void runScreen(Framebuffer* framebuffer) {
                 __nx_applet_exit_mode = 1;
                 break;
             }
-            updateInstalledVersion(installed, sizeof(installed));
-            view.screen = UiScreen_Menu;
+            readInstalled(installed, sizeof(installed));
+            showMenu(&view, 0);
         }
 
         if (view.screen == UiScreen_Busy) {
@@ -502,15 +668,13 @@ static void runScreen(Framebuffer* framebuffer) {
             }
             if (worker.finished) {
                 appletSetAutoSleepDisabled(false);
-                view.button = worker.offer ? "Download and reload" :
+                view.button = worker.offer ? "Download and install" :
                     worker.exit_home ? "Close" : "OK";
                 view.other = "Not now";
                 view.selected = 0;
                 view.screen = worker.offer ? UiScreen_Offer : UiScreen_Result;
-                if (worker.offer == Job_InstallZip) {
-                    view.first_row = 0;
-                    showZips(&view, 0);
-                }
+                list = (List)worker.list;
+                if (list != List_None) showList(&view, list);
             }
         }
 

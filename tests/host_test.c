@@ -33,7 +33,8 @@ static void* readFont(const char* path) {
 
 static void writeScreen(const char* path, UiView view) {
     static uint32_t pixels[UI_WIDTH * UI_HEIGHT];
-    view.installed = "1.0.0";
+    view.installed = "20261219.1 by SeanHeuc";
+    view.source = "SeanHeuc/kaihen";
     view.seconds = 1.3;
     uiDraw(pixels, UI_WIDTH, &view);
     FILE* file = fopen(path, "wb");
@@ -45,12 +46,66 @@ static void writeScreen(const char* path, UiView view) {
 
 int main(int argc, char** argv) {
     if (argc == 3 && !strcmp(argv[1], "update")) {
+        static UpdateRelease release;
         UpdateInfo info;
-        UpdateResult result = updateCheck(argv[2], progress, &info);
+        UpdateResult result = updateCheck(argv[2], progress, &release, &info);
         if (result == UpdateResult_Available)
-            result = updateInstall(progress, beforeInstall, &info);
-        printf("result %d version %s locked %u error \"%s\"\n", result, info.version,
+            result = updateInstall(&release, progress, beforeInstall, &info);
+        printf("result %d version %s locked %u error \"%s\"\n", result, release.version,
                g_before, info.error);
+        return 0;
+    }
+    if (argc == 3 && !strcmp(argv[1], "check")) {
+        static UpdateRelease release;
+        UpdateInfo info;
+        const UpdateResult result = updateCheck(argv[2], progress, &release, &info);
+        printf("result %d source %s version %s%s error \"%s\"\n", result, release.source,
+               release.version, release.older ? " older" : "", info.error);
+        return 0;
+    }
+    if (argc == 3 && !strcmp(argv[1], "releases")) {
+        UpdateInfo info;
+        unsigned count = 0;
+        const UpdateRelease* releases = updateListReleases(argv[2], progress, &count, &info);
+        for (unsigned i = 0; i < count; i++)
+            printf("[%s] %s%s%s%s%s%s\n", releases[i].file, releases[i].version,
+                   releases[i].latest ? " latest" : "", releases[i].prerelease ? " pre" : "",
+                   releases[i].installed ? " installed" : "",
+                   releases[i].same_version ? " same" : "", releases[i].older ? " older" : "");
+        printf("count %u error \"%s\"\n", count, info.error);
+        return 0;
+    }
+    // install SERVER FILE
+    if (argc == 4 && !strcmp(argv[1], "install")) {
+        UpdateInfo info;
+        unsigned count = 0;
+        const UpdateRelease* release = updateListReleases(argv[2], progress, &count, &info);
+        while (count && strcmp(release->file, argv[3])) release++, count--;
+        if (!count) return 2;
+        const UpdateResult result = updateInstall(release, progress, beforeInstall, &info);
+        printf("result %d version %s%s locked %u error \"%s\"\n", result, info.version,
+               info.no_reload ? " restart" : "", g_before, info.error);
+        return 0;
+    }
+    if (argc == 2 && !strcmp(argv[1], "sources")) {
+        unsigned count = 0;
+        sourcesWriteExample();
+        const Source* sources = sourcesLoad(&count);
+        for (unsigned i = 0; i < count; i++)
+            printf("%s%s%s\n", sources[i].name, sources[i].official ? " official" : "",
+                   sources[i].added ? " added" : "");
+        printf("count %u chosen %s\n", count, sourceSelected());
+        return 0;
+    }
+    if (argc == 3 && !strcmp(argv[1], "choose")) {
+        puts(sourceSelect(argv[2]) ? "saved" : "not saved");
+        return 0;
+    }
+    if (argc == 2 && !strcmp(argv[1], "installed")) {
+        char version[64], source[SOURCE_NAME_SIZE];
+        updateInstalledVersion(version, sizeof(version));
+        updateInstalledSource(source, sizeof(source));
+        printf("%s from %s\n", version, source[0] ? source : "unknown");
         return 0;
     }
     if (argc == 2 && !strcmp(argv[1], "list")) {
@@ -86,10 +141,33 @@ int main(int argc, char** argv) {
         writeScreen("menu.ppm", (UiView){.screen = UiScreen_Menu});
         writeScreen("busy.ppm", (UiView){.screen = UiScreen_Busy, .title = "Downloading",
             .text = "kaiHEN 1.0.1: 12.4 of 21.0 MB", .fraction = 0.59f});
-        writeScreen("offer.ppm", (UiView){.screen = UiScreen_Offer, .title = "Update found",
-            .button = "Download and reload", .other = "Not now",
-            .text = "kaiHEN 1.0.1 is available (21.7 MB).\nDownload it and reload into it?\n"
-                    "Any running plugin process will be restarted."});
+        writeScreen("offer.ppm", (UiView){.screen = UiScreen_Offer,
+            .title = "kaiHEN 20261227.chlorine is available",
+            .button = "Download and install", .other = "Not now",
+            .text = "From Ben216k/kaihen, 21.0 MB.\n"
+                    "It replaces kaiHEN 20261219.1 from SeanHeuc/kaihen.\n"
+                    "All plugins will be restarted. If it has no hot reload, the console must "
+                    "be too."});
+        static const UiRow sources[4] = {
+            {"ouncebrew/kaihen", "", "", "The official kaiHEN"},
+            {"SeanHeuc/kaihen", "Chosen", "Installed",
+             "A fork, by other people than the official kaiHEN"},
+            {"Ben216k/kaihen", "", "", "A fork, by other people than the official kaiHEN"},
+            {"someone-with-a-very-long-name/kaihen-fork", "", "", "A fork that you added"}};
+        writeScreen("sources.ppm", (UiView){.screen = UiScreen_List, .rows = sources,
+            .row_count = 4, .title = "Choose where kaiHEN comes from", .selected = 1,
+            .footer = "More can be added in " SOURCES_FILE " on the SD card."});
+        static const UiRow releases[6] = {
+            {"kaiHEN 20261227.chlorine", "Latest, Same version", "21.0 MB    2026-12-28",
+             "kaiHEN-20261227.chlorine.zip"},
+            {"kaiHEN 20261214.chlorine", "Prerelease", "21.0 MB    2026-12-14",
+             "kaiHEN-20261214.chlorine.zip"},
+            {"kaiHEN 20261207.chlorine", "Installed", "21.0 MB    2026-12-07",
+             "kaiHEN-20261207.chlorine.zip"},
+            {"kaiHEN 20261201.1.sysprog", "", "21.0 MB    2026-12-02",
+             "kaiHEN-20261201.1.sysprog.zip"}};
+        writeScreen("releases.ppm", (UiView){.screen = UiScreen_List, .rows = releases,
+            .row_count = 4, .title = "Releases from Ben216k/kaihen"});
         writeScreen("nozip.ppm", (UiView){.screen = UiScreen_Result, .button = "OK",
             .title = "No kaiHEN zip found",
             .text = "Put a zip with kaiHEN's files on the root of the SD card, not in a folder."});

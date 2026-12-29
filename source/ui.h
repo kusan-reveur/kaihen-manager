@@ -9,7 +9,7 @@
 
 #define UI_WIDTH 1280
 #define UI_HEIGHT 720
-#define UI_MENU_BUTTONS 3
+#define UI_MENU_BUTTONS 5
 #define UI_LIST_ROWS 5
 #define UI_RGB(r, g, b) (0xff000000u | (uint32_t)(b) << 16 | (uint32_t)(g) << 8 | (uint32_t)(r))
 
@@ -34,6 +34,8 @@ typedef struct {
 /// Everything that the screen shows.
 typedef struct {
     const char* installed; ///< Installed version, top right.
+    const char* source;    ///< UiScreen_Menu: where kaiHEN comes from.
+    const char* footer;    ///< Bottom left, or null.
     enum { UiScreen_Menu, UiScreen_Busy, UiScreen_List, UiScreen_Offer, UiScreen_Result } screen;
     unsigned selected;     ///< The selected button or row.
     const UiRow* rows;     ///< UiScreen_List

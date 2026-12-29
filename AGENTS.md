@@ -8,7 +8,9 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 ## Layout
 
 - `source/main.c`: the worker thread, the reload of kaiHEN, input and the main loop
-- `source/update.c`: finds, downloads, checks and installs kaiHEN releases
+- `source/update.c`: finds, compares, downloads, checks and installs kaiHEN releases
+- `source/sources.c`: the list of sources, the chosen one, and what was installed
+- `source/paths.h`: paths that several files use
 - `source/http.c`: a small HTTP client
 - `source/ui.c`: draws the screens
 - `tests/`, `test.sh`: the host test, which needs no console
@@ -22,7 +24,28 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   nothing is left in it, so change both together.
 - `Update...` in the code means an update of kaiHEN, not the app's old name. It was kept
   so that upstream's changes still merge easily.
-- kaiHEN itself still comes from `ouncebrew/kaihen` (`REPOSITORY` in the Makefile).
+- A "source" is a GitHub repository with kaiHEN releases. The first one is `REPOSITORY` in
+  the Makefile, `ouncebrew/kaihen`; the others are in `BuiltIn` in `source/sources.c`.
+
+## Sources and versions
+
+- `/config/kaihen-manager/` on the SD card has `sources.txt`, which the user edits, and
+  `state.json`: the chosen source, and the release that was installed last. It cannot be in
+  `/kaihen/kaihen-manager`, which every installation deletes.
+- kaiHEN's `system.json` does not say which fork it is from, and forks reuse version
+  numbers. So `state.json` also has the SHA-256 of the installed HEN. When that or the
+  version differs, something else replaced kaiHEN, and its source counts as unknown.
+- Between releases of one source the date decides which is newer. Another source's release
+  is always offered. Only with an unknown source are version numbers compared.
+- Releases have `bootstrap.bin` in `kaihen/bin/`, in `kaihen/`, beside `sdcard/`, or in two
+  of these. `replaceOtherBootstrap` keeps an old copy from starting instead of the new one.
+- Some releases also have a zip of another version: `rankZip` leaves it out.
+- Unlike KaiHEN Updater, an online installation accepts a release without hot reload, and
+  asks for a restart. The official 20261201.1 is one.
+- Not done: files that only the previous fork had stay on the card, such as Ben216k's
+  `kaihen/bin/creport/rtld`; there is no backup of the previous kaiHEN to go back to.
+- The idea is from [nx2upload](https://github.com/nx2upload/nx2upload). It is GPL-3.0, so
+  none of its code can be copied here.
 
 ## Upstream
 
@@ -42,7 +65,10 @@ and `coreutils`).
 ## State
 
 - The repository is private: the fork is for its owner's own use.
-- The host test passes, on macOS and with a made-up kaiHEN zip.
-- The renamed app has not been built with ounce-devkit or run on a console yet.
-- The screenshots are upstream's and show the old name. The icon is upstream's too.
+- The host test passes on macOS with a made-up kaiHEN zip, also with AddressSanitizer. The
+  release lists were also checked against the three real sources.
+- All sources compile with clang for the console's processor against libounce's headers.
+  The app has not been built with ounce-devkit's GCC, which treats warnings as errors, or
+  run on a console. Reloading from one fork into another is untested.
+- The screenshots are upstream's and show the old name and menu. The icon is upstream's too.
 - There is no release and no CI.
