@@ -25,7 +25,7 @@ A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ounce
 
 Copy `kaihen-manager.nro` to `/switch/` on the SD card and open it from hbmenu. It is in the [latest release](https://github.com/kusan-reveur/kaihen-manager/releases/latest), or [build](#build) it.
 
-- **Check for update:** gets the latest release from the chosen source and reloads into it.
+- **Check for update:** gets the latest release from the chosen source, installs its kaiHEN and [hbmenu](#hbmenu), and reloads into it.
 - **Plugins:** starts, stops, restarts and deletes your plugins, and chooses which ones start with kaiHEN. It can install and update Ultrahand and Home Tiles too. It needs a [newer kaiHEN](#plugins).
 - **Choose a version:** lists the source's releases, also older ones and prereleases. Releases before 20261128 are left out: they have no version file.
 - **Change where kaiHEN comes from:** the official [ouncebrew/kaihen](https://github.com/ouncebrew/kaihen), or a fork: [SeanHeuc/kaihen](https://github.com/SeanHeuc/kaihen), [Ben216k/kaihen](https://github.com/Ben216k/kaihen), or one that you add. The app remembers the choice.
@@ -42,7 +42,13 @@ kaiHEN is gone after every restart of the console. An autoloader, such as the on
 
 [The notes of kaiHEN 1.0.0](https://github.com/ouncebrew/kaihen/releases/tag/1.0.0) say that most autoloaders need an update to start it, and that only SmileBASIC 4 is officially supported. So **look at your autoloader's page before you install 1.0.0**. The app reminds you before it installs it over an older one. If your autoloader cannot start it, go back to your old kaiHEN with a [backup](#backups): in the app while kaiHEN still runs, or else with a computer.
 
-The app installs kaiHEN itself, not the other programs in the zip, such as the new hbmenu. To get those, copy them from the zip's `sdcard` folder to the SD card with a computer.
+### hbmenu
+
+hbmenu is the menu that opens your homebrew. Every kaiHEN release has one, and 1.0.0 has a new one. The app installs it together with kaiHEN, as `/hbmenu.nro` on the SD card, and puts the old one into the backup. An older version, or a fork, brings its own hbmenu, which can be an older one.
+
+If you have another menu in that place, such as Sphaira, the app leaves it alone, and says so.
+
+The other programs in the zip, such as OunceShell, stay as you have them. To get those, copy them from the zip's `sdcard` folder to the SD card with a computer.
 
 ### Before you connect the console
 
@@ -66,7 +72,7 @@ To add a fork, write its `OWNER/NAME` on a line of `/config/kaihen-manager/sourc
 
 ### Backups
 
-Before it installs or restores anything, the app copies the installed kaiHEN to `/config/kaihen-manager/backups` on the SD card and checks the copy. Without a good copy it changes nothing. A backup has about 27 MB: kaiHEN's programs and libraries, but not your settings, plugins and mods, which no installation changes. The same kaiHEN is only backed up once, and the newest five are kept.
+Before it installs or restores anything, the app copies the installed kaiHEN to `/config/kaihen-manager/backups` on the SD card and checks the copy. Without a good copy it changes nothing. A backup has about 27 MB: kaiHEN's programs and libraries and, since 2.7.0, hbmenu, but not your settings, plugins and mods, which no installation changes. The same kaiHEN is only backed up once, and the newest five are kept.
 
 To delete a backup yourself, select it and press X. The app asks first: a deleted backup cannot be brought back. The installed kaiHEN stays as it is.
 
@@ -75,6 +81,7 @@ This app needs a kaiHEN that starts. **When kaiHEN no longer starts, use a compu
 1. Turn the console off, and put its SD card in the computer.
 2. In `/config/kaihen-manager/backups`, open the folder of a kaiHEN that worked. A higher number is newer.
 3. Open the `kaihen` folder in it. Copy what is *inside* (`bin`, `lib` and the files) into the `kaihen` folder of the SD card, and replace what is there.
+4. If there is an `hbmenu.nro` beside that `kaihen` folder, copy it to the top of the SD card, not into a folder.
 
 Do not replace the SD card's whole `kaihen` folder: your plugins, settings and mods are in it. The backups folder has these steps in `README.txt` too.
 

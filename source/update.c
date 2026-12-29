@@ -220,12 +220,31 @@ static bool isBootstrap(const char* name, const char* folder) {
         (!strncmp(name, folder, beside) && !strcmp(name + beside, "bootstrap.bin"));
 }
 
+/// Whether another menu is in hbmenu's place, such as Sphaira. A file without a name
+/// is damaged or no program.
+static bool hasOtherMenu(void) {
+    static const char Menu[] = "hbmenu"; // It calls itself nx-hbmenu.
+    char name[APP_NAME_SIZE];
+    if (!readAppName(SD_ROOT "/" HBMENU_FILE, name)) return false;
+    const size_t length = strlen(name), end = strlen(Menu);
+    return length < end || strcasecmp(name + length - end, Menu);
+}
+
+typedef struct {
+    const char* folder; ///< Where the zip has everything.
+    bool other_menu;
+} KaihenPlace;
+
 /// Takes kaiHEN itself: the kaihen/ folder in the zip's given folder, and bootstrap.bin.
-/// hbmenu and OunceShell, which a release also has, stay as the user has them.
+/// Also hbmenu, unless the user has another menu. OunceShell, which a release also has,
+/// stays as the user has it.
 static const char* placeKaihen(void* context, const char* name, const FileList* files) {
     static const char Kaihen[] = "kaihen/";
-    const char* folder = context;
+    const KaihenPlace* place = context;
+    const char* folder = place->folder;
     const size_t prefix = strlen(folder);
+    if (!strncmp(name, folder, prefix) && !strcmp(name + prefix, HBMENU_FILE))
+        return place->other_menu ? NULL : HBMENU_FILE;
     const char* relative = BOOTSTRAP_FILE;
     if (!isBootstrap(name, folder)) {
         if (strncmp(name, folder, prefix) || strncmp(name + prefix, Kaihen, strlen(Kaihen)))
@@ -277,7 +296,9 @@ static bool unpackAndInstall(const char* zip_path, const char* folder, UpdatePro
                              void (*before_install)(void), UpdateInfo* info) {
     static FileList files;
     files.count = 0;
-    if (!installUnpack(zip_path, placeKaihen, (void*)folder, &files, progress) ||
+    info->other_menu = hasOtherMenu();
+    KaihenPlace place = {folder, info->other_menu};
+    if (!installUnpack(zip_path, placeKaihen, &place, &files, progress) ||
         !replaceOtherBootstrap(&files)) {
         snprintf(info->error, sizeof(info->error), "The release could not be unpacked. "
                  "The zip is damaged, or the SD card is full.");
@@ -555,11 +576,17 @@ UpdateResult updateRestore(const Backup* chosen, UpdateProgress progress,
     if (!ok)
         snprintf(info->error, sizeof(info->error),
                  "The backup is damaged, or the SD card is full. Nothing was changed.");
+    info->other_menu = hasOtherMenu();
+    if (ok && info->other_menu && hasFile(&files, HBMENU_FILE)) {
+        installLast(&files, files.count, HBMENU_FILE);
+        files.count--;
+    }
     const unsigned new_count = files.count;
     if (ok) {
         int hen_reload = 0;
         info->no_reload = !readSystemFile(NEW_FOLDER "/" SYSTEM_FILE, version, sizeof(version),
                                           &hen_reload) || hen_reload != HEN_RELOAD_VERSION;
+        // A menu that is not in the backup stays: it is not in this list.
         ok = backupListInstalled(&installed);
         for (unsigned i = 0; ok && i < installed.count; i++)
             ok = hasFile(&files, installed.names[i]) || addFile(&files, installed.names[i]);

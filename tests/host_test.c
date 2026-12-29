@@ -59,8 +59,8 @@ int main(int argc, char** argv) {
         UpdateResult result = updateCheck(argv[2], progress, &release, &info);
         if (result == UpdateResult_Available)
             result = updateInstall(&release, progress, beforeInstall, &info);
-        printf("result %d version %s locked %u error \"%s\"\n", result, release.version,
-               g_before, info.error);
+        printf("result %d version %s locked %u error \"%s\"%s\n", result, release.version,
+               g_before, info.error, info.other_menu ? " other menu" : "");
         return 0;
     }
     if (argc == 3 && !strcmp(argv[1], "check")) {
@@ -123,8 +123,9 @@ int main(int argc, char** argv) {
         while (count && strcmp(release->file.name, argv[3])) release++, count--;
         if (!count) return 2;
         const UpdateResult result = updateInstall(release, progress, beforeInstall, &info);
-        printf("result %d version %s%s locked %u error \"%s\"\n", result, info.version,
-               info.no_reload ? " restart" : "", g_before, info.error);
+        printf("result %d version %s%s locked %u error \"%s\"%s\n", result, info.version,
+               info.no_reload ? " restart" : "", g_before, info.error,
+               info.other_menu ? " other menu" : "");
         return 0;
     }
     if (argc == 2 && !strcmp(argv[1], "sources")) {
@@ -236,8 +237,9 @@ int main(int argc, char** argv) {
         while (count && strcmp(backups->folder, argv[2])) backups++, count--;
         if (!count) return 2;
         const UpdateResult result = updateRestore(backups, progress, beforeInstall, &info);
-        printf("result %d version %s%s locked %u error \"%s\"\n", result, info.version,
-               info.no_reload ? " restart" : "", g_before, info.error);
+        printf("result %d version %s%s locked %u error \"%s\"%s\n", result, info.version,
+               info.no_reload ? " restart" : "", g_before, info.error,
+               info.other_menu ? " other menu" : "");
         return 0;
     }
     // plugins, or plugin NAME on|off|delete
@@ -342,8 +344,8 @@ int main(int argc, char** argv) {
         UpdateInfo info;
         const UpdateResult result = updateInstallZip(zips, !strcmp(argv[3], "delete"), progress,
                                                      beforeInstall, &info);
-        printf("result %d version %s locked %u error \"%s\"\n", result, info.version, g_before,
-               info.error);
+        printf("result %d version %s locked %u error \"%s\"%s\n", result, info.version, g_before,
+               info.error, info.other_menu ? " other menu" : "");
         return 0;
     }
     // screens TEXT_FONT [SYMBOL_FONT]
@@ -386,14 +388,14 @@ int main(int argc, char** argv) {
             .title = "kaiHEN 20261219.1 is available", .button = "Download and install",
             .other = "Not now", .note_count = uiSetNotes(notes),
             .text = "From SeanHeuc/kaihen, 21.0 MB. \n"
-                    "The installed kaiHEN is backed up first. All plugins will be restarted.\n"
+                    "kaiHEN and hbmenu are backed up, then replaced. All plugins will be restarted.\n"
                     "If it has no hot reload, the console must be restarted too."});
         writeScreen("loader.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install kaiHEN 1.0.0", .button = "Download and install",
             .other = "Cancel", .note_count = uiSetNotes(notes),
             .text = "From ouncebrew/kaihen, 21.5 MB. It replaces kaiHEN 20261227.chlorine from "
                     "Ben216k/kaihen.\n"
-                    "The installed kaiHEN is backed up first. All plugins will be restarted.\n"
+                    "kaiHEN and hbmenu are backed up, then replaced. All plugins will be restarted.\n"
                     "If it has no hot reload, the console must be restarted too.\n"
                     "Most autoloaders need an update to start 1.0.0 or newer: check yours first."});
         // The text at its longest, and the notes' end. First with the longest names on GitHub.
@@ -403,7 +405,7 @@ int main(int argc, char** argv) {
             .text = "From a-name-with-the-39-characters-of-github/a-repository-with-a-very-long-name, "
                     "21.0 MB. It replaces kaiHEN 20261227.chlorine from "
                     "b-name-with-the-39-characters-of-github/another-repository-with-a-long-name.\n"
-                    "The installed kaiHEN is backed up first. All plugins will be restarted.\n"
+                    "kaiHEN and hbmenu are backed up, then replaced. All plugins will be restarted.\n"
                     "If it has no hot reload, the console must be restarted too.\n"
                     "Most autoloaders need an update to start 1.0.0 or newer: check yours first."});
         const unsigned lines = uiSetNotes(notes);
@@ -413,7 +415,7 @@ int main(int argc, char** argv) {
             .first_note = lines > UI_NOTE_ROWS ? lines - UI_NOTE_ROWS : 0,
             .text = "From someone-with-a-long-name/kaihen-fork, 21.0 MB. It replaces kaiHEN "
                     "20261227.chlorine from another-one-with-a-long-name/kaihen.\n"
-                    "The installed kaiHEN is backed up first. All plugins will be restarted.\n"
+                    "kaiHEN and hbmenu are backed up, then replaced. All plugins will be restarted.\n"
                     "If it has no hot reload, the console must be restarted too."});
         writeScreen("blacklist.ppm", (UiView){.screen = UiScreen_Result, .blacklist = &blocked,
             .title = "Nintendo's blacklist 13", .text = details, .button = "OK"});
@@ -433,7 +435,7 @@ int main(int argc, char** argv) {
             .button = "Download and install", .other = "Not now",
             .text = "From Ben216k/kaihen, 21.0 MB. It replaces kaiHEN 20261208.1 from "
                     "SeanHeuc/kaihen.\n"
-                    "The installed kaiHEN is backed up first. All plugins will be restarted.\n"
+                    "kaiHEN and hbmenu are backed up, then replaced. All plugins will be restarted.\n"
                     "If it has no hot reload, the console must be restarted too."});
         #define SOURCE .controls = 1u << UiControl_Choose | 1u << UiControl_Info
         static const UiRow sources[4] = {

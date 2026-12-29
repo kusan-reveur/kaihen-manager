@@ -11,5 +11,7 @@
 /// one of them, or both.
 #define BOOTSTRAP_FILE "kaihen/bin/bootstrap.bin"
 #define OTHER_BOOTSTRAP_FILE "kaihen/bootstrap.bin"
+/// The menu, which is a separate program in kaiHEN's releases.
+#define HBMENU_FILE "hbmenu.nro"
 /// This app's own files. No installation touches them.
 #define CONFIG_FOLDER "/config/kaihen-manager"

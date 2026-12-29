@@ -129,12 +129,13 @@ bool hashFile(const char* path, char hex[SHA256_TEXT_SIZE]) {
     return hex[0];
 }
 
-bool readAppVersion(const char* path, char version[APP_VERSION_SIZE]) {
+/// Reads a text at a place in the description (NACP) of a homebrew app.
+static bool readAppText(const char* path, uint64_t place, char* text, size_t length) {
     enum { Limit = 32 << 20 };
     unsigned char header[0x20], assets[0x28];
     uint32_t size = 0;
     uint64_t description = 0;
-    version[0] = '\0';
+    text[0] = '\0';
     FILE* file = fopen(path, "rb");
     if (!file) return false;
     bool ok = fread(header, 1, sizeof(header), file) == sizeof(header) &&
@@ -145,12 +146,19 @@ bool readAppVersion(const char* path, char version[APP_VERSION_SIZE]) {
         fread(assets, 1, sizeof(assets), file) == sizeof(assets) && !memcmp(assets, "ASET", 4);
     if (ok) memcpy(&description, assets + 0x18, sizeof(description));
     ok = ok && description < Limit &&
-        !fseek(file, (long)(size + description + 0x3060), SEEK_SET) &&
-        fread(version, 1, APP_VERSION_SIZE, file) == APP_VERSION_SIZE &&
-        !version[APP_VERSION_SIZE - 1] && version[0];
+        !fseek(file, (long)(size + description + place), SEEK_SET) &&
+        fread(text, 1, length, file) == length && !text[length - 1] && text[0];
     fclose(file);
-    if (!ok) version[0] = '\0';
+    if (!ok) text[0] = '\0';
     return ok;
+}
+
+bool readAppVersion(const char* path, char version[APP_VERSION_SIZE]) {
+    return readAppText(path, 0x3060, version, APP_VERSION_SIZE);
+}
+
+bool readAppName(const char* path, char name[APP_NAME_SIZE]) {
+    return readAppText(path, 0, name, APP_NAME_SIZE);
 }
 
 bool safeName(const char* name) {

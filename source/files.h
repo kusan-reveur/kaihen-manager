@@ -43,6 +43,9 @@ bool hashFile(const char* path, char hex[SHA256_TEXT_SIZE]);
 /// Reads the version in the description of a homebrew app (NRO). False, with an empty
 /// version, when the file is none.
 bool readAppVersion(const char* path, char version[APP_VERSION_SIZE]);
+#define APP_NAME_SIZE 0x200
+/// The same for its name.
+bool readAppName(const char* path, char name[APP_NAME_SIZE]);
 
 /// A relative path that stays below the folder it is put in.
 bool safeName(const char* name);

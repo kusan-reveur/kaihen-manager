@@ -55,6 +55,10 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   is always offered. Only with an unknown source are version numbers compared.
 - Releases have `bootstrap.bin` in `kaihen/bin/`, in `kaihen/`, beside `sdcard/`, or in two
   of these. `replaceOtherBootstrap` keeps an old copy from starting instead of the new one.
+- The owner wants hbmenu updated with kaiHEN, since 2.7.0. Every release's `sdcard/hbmenu.nro`
+  goes to `/hbmenu.nro` (`HBMENU_FILE`), also an older one from a fork. `hasOtherMenu` keeps a
+  menu whose name does not end with "hbmenu": ouncebrew's is "nx-hbmenu", and Sphaira is
+  "sphaira". By its source, the new menu copes with a kaiHEN that lacks its commands.
 - Some releases also have a zip of another version: `rankZip` leaves it out. The official 1.0.0
   has `kaihen_1_0_0.zip`, not `kaiHEN-1.0.0.zip`: up to 2.6.0 the app did not see that release.
 - After a console restart another program, the autoloader, starts kaiHEN: it runs `bootstrap.bin`
@@ -81,10 +85,12 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   the SD card, for a person with a computer when kaiHEN does not start, and `backup.json`
   with each file's SHA-256. That is written last and deleted first: a folder without it is
   half a backup, and the next backup removes it.
-- It has everything in `kaihen/bin` and `kaihen/lib`, `system.json`, `bootstrap.bin`, and any
-  other file that the installation is about to replace.
+- It has everything in `kaihen/bin` and `kaihen/lib`, `system.json`, `bootstrap.bin`,
+  `/hbmenu.nro` beside its `kaihen` folder, and any other file that the installation is about to
+  replace. This app up to 2.6.0 calls a backup with `hbmenu.nro` damaged, and changes nothing.
 - A restoration leaves exactly the backup's files in those places, also without files that
-  came later. They are in the backup that was made just before.
+  came later. They are in the backup that was made just before. Only hbmenu stays when the backup
+  has none, as those of 2.6.0 and older: `backupListInstalled` must not list it.
 - `backupDelete` only takes the name of a backup's folder: with an empty one it would delete
   all of them. The question about it begins on "Cancel".
 - The SD card ignores case in names, so `hasFile` does too.
@@ -241,7 +247,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 2.6.1 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 2.7.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -348,8 +354,9 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 - 2.6.0, with Home Tiles and the blocked Plugins screen, was released on 2026-12-29 too. The
   real list of releases was read correctly, and gave 0.2.0. The installation was only tested with
   made-up files, not with the real ones or on a console.
-- 2.6.1, which warns about SeedSwap's plugin, no longer asks for a needless console restart, finds
-  kaiHEN 1.0.0 and warns about its autoloader, was built on 2026-12-29 and is not released yet. The
+- 2.7.0 warns about SeedSwap's plugin, no longer asks for a needless console restart, finds kaiHEN
+  1.0.0 and warns about its autoloader, and installs hbmenu. It was built on 2026-12-29, and
+  replaces 2.6.1, which was never released: the owner had two builds with that number. The
   real list of releases was read correctly. The real `kaihen_1_0_0.zip` was not opened: if its
   `system.json` has another version than "1.0.0", `unpackAndInstall` refuses it.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published

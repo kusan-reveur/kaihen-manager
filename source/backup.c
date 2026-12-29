@@ -244,17 +244,18 @@ static bool writeDescription(const char* folder, const char* version, const File
 
 /// For the time when kaiHEN does not start, and this app with it. Finder replaces
 /// a whole folder, so copying kaihen itself would lose the plugins and settings.
+/// Written each time, as earlier versions of this app left other ones.
 static void writeInstructions(void) {
-    static const char Path[] = SD_ROOT BACKUPS_FOLDER "/README.txt";
-    if (!fileExists(Path))
-        replaceText(Path,
-            "If kaiHEN no longer starts, put a backup back with a computer:\r\n\r\n"
-            "1. Turn the console off, and put its SD card in the computer.\r\n"
-            "2. Here, open the folder of a kaiHEN that worked. A higher number is newer.\r\n"
-            "3. Open the kaihen folder in it. Copy what is INSIDE (bin, lib and the files)\r\n"
-            "   into the kaihen folder of the SD card, and replace what is there.\r\n\r\n"
-            "Do not replace the SD card's whole kaihen folder: your plugins, settings and\r\n"
-            "mods are in it, and they are not in the backups.\r\n");
+    replaceText(SD_ROOT BACKUPS_FOLDER "/README.txt",
+        "If kaiHEN no longer starts, put a backup back with a computer:\r\n\r\n"
+        "1. Turn the console off, and put its SD card in the computer.\r\n"
+        "2. Here, open the folder of a kaiHEN that worked. A higher number is newer.\r\n"
+        "3. Open the kaihen folder in it. Copy what is INSIDE (bin, lib and the files)\r\n"
+        "   into the kaihen folder of the SD card, and replace what is there.\r\n"
+        "4. When there is a " HBMENU_FILE " beside that kaihen folder, copy it to the top of\r\n"
+        "   the SD card, not into a folder, and replace the one there.\r\n\r\n"
+        "Do not replace the SD card's whole kaihen folder: your plugins, settings and\r\n"
+        "mods are in it, and they are not in the backups.\r\n");
 }
 
 bool backupMake(const char* version, const FileList* other, UpdateProgress progress,
@@ -265,7 +266,8 @@ bool backupMake(const char* version, const FileList* other, UpdateProgress progr
     *existed = false;
     if (!fileExists(SD_ROOT "/" HEN_FILE)) return true;
     progress("Backing up", "Looking at the installed kaiHEN", -1);
-    if (!backupListInstalled(&files)) return false;
+    if (!backupListInstalled(&files) ||
+        (fileExists(SD_ROOT "/" HBMENU_FILE) && !addFile(&files, HBMENU_FILE))) return false;
     int64_t bytes = 0;
     for (unsigned i = 0; other && i < other->count; i++) {
         char path[MAX_PATH_LENGTH];
@@ -317,8 +319,8 @@ bool backupUnpack(const Backup* backup, const char* target, FileList* files,
         json_object* file = json_object_array_get_idx(array, i);
         const char* name = getString(file, "name");
         char from[MAX_PATH_LENGTH], to[MAX_PATH_LENGTH], hash[SHA256_TEXT_SIZE];
-        ok = safeName(name) && !strncmp(name, "kaihen/", 7) && !hasFile(files, name) &&
-            addFile(files, name);
+        ok = safeName(name) && (!strncmp(name, "kaihen/", 7) || !strcmp(name, HBMENU_FILE)) &&
+            !hasFile(files, name) && addFile(files, name);
         if (!ok) break;
         progress("Reading the backup", name, (float)i / (float)count);
         backupPath(from, backup->folder, name);

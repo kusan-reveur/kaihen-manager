@@ -22,6 +22,7 @@ typedef struct {
     bool no_reload;   ///< kaiHEN cannot reload into it: the console must restart.
     bool zip_left;    ///< updateInstallZip could not delete the zip.
     bool had_backup;  ///< updateBackup: there was one with the same files already.
+    bool other_menu;  ///< The user has another menu in hbmenu's place, which stays.
     char error[512];
 } UpdateInfo;
 

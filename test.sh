@@ -62,8 +62,9 @@ cmp check/bootstrap.bin sd/kaihen/bin/bootstrap.bin
 diff -r check/sdcard/kaihen sd/kaihen | grep -v '^Only in sd' && { echo "FAILED: files differ"; exit 1; }
 [ "$(cat sd/kaihen/plugins/mine.nso)" = keep ]
 [ "$(cd sd && find . -type f -not -path './kaihen/*' -not -path '*/backups/*' | sort | xargs echo)" = "./config/kaihen-manager/state.json ./hbmenu.nro ./switch/ounceshell.nro" ]
-[ "$(cat sd/hbmenu.nro sd/switch/ounceshell.nro | sort -u)" = mine ]
-echo "ok: changes only kaiHEN's own files and this app's record"
+cmp check/sdcard/hbmenu.nro sd/hbmenu.nro
+[ "$(cat sd/switch/ounceshell.nro)" = mine ]
+echo "ok: changes only kaiHEN's own files, hbmenu and this app's record"
 expect "is up to date afterwards" 'result 1 version 1.0.2'
 
 # installed VERSION TEXT: what the update to 1.0.2 does with it.
@@ -117,6 +118,7 @@ for name in bare deep; do
     expect_zip "installs $name.zip and keeps it" $name.zip keep 'result 3 version 1.0.2 locked 1 error ""'
     [ -e sd/$name.zip ]
     cmp check/bootstrap.bin sd/kaihen/bin/bootstrap.bin
+    cmp check/sdcard/hbmenu.nro sd/hbmenu.nro
     ./test reload | grep -q yes
     diff -r check/sdcard/kaihen sd/kaihen | grep -v '^Only in sd' && { echo "FAILED: files differ"; exit 1; }
     reset
@@ -127,7 +129,7 @@ before=$(ls sd/*.zip sd/*.ZIP | sort -u | wc -l)
 expect_zip "installs the chosen zip and deletes it" kaiHEN-1.0.3.zip delete 'result 3 version 1.0.3 '
 [ ! -e sd/kaiHEN-1.0.3.zip ]
 [ "$(ls sd/*.zip sd/*.ZIP | sort -u | wc -l)" = $((before - 1)) ]
-[ "$(cat sd/hbmenu.nro sd/switch/ounceshell.nro | sort -u)" = mine ]
+[ "$(cat sd/switch/ounceshell.nro)" = mine ]
 echo "ok: deletes only that zip"
 reset
 python3 - <<'EOF'
@@ -347,7 +349,7 @@ run "and keeps it" 'chosen SeanHeuc/kaihen' sources
 mv sd/config/kaihen-manager/state.json sd/config/kaihen-manager/state.json.new
 run "survives a power cut while saving" 'chosen SeanHeuc/kaihen' sources
 [ "$(cat sd/kaihen/plugins/mine.nso)" = keep ]
-[ "$(cat sd/hbmenu.nro sd/switch/ounceshell.nro | sort -u)" = mine ]
+[ "$(cat sd/switch/ounceshell.nro)" = mine ]
 echo "ok: the user's own files stay"
 
 # Nintendo's blacklist. These lists have its format, with made-up versions of the
@@ -529,9 +531,11 @@ result=$(./test backups | head -1)
 check "describes the backup" "[$first] 20261130 unknown"
 cmp $backups/$first/kaihen/bin/hen/main original/bin/hen/main
 cmp $backups/$first/kaihen/bootstrap.bin original/bootstrap.bin
+[ "$(cat $backups/$first/hbmenu.nro)" = mine ]
 [ ! -e $backups/$first/kaihen/plugins ]
 echo "ok: has kaiHEN's files as on the SD card, without the plugins"
 grep -q 'what is INSIDE' $backups/README.txt
+grep -q 'hbmenu.nro beside' $backups/README.txt
 # On a computer, as README.txt says: each thing in the backup's kaihen folder
 # replaces the one on the SD card, as Finder does it.
 cp -r sd/kaihen by-hand
@@ -548,6 +552,7 @@ cp -r sd/kaihen newer
 echo changed > sd/kaihen/plugins/mine.nso
 run "restores it" 'result 3 version 20261130 restart locked 1 error ""' restore $first
 [ "$(cat sd/kaihen/plugins/mine.nso)" = changed ]
+[ "$(cat sd/hbmenu.nro)" = mine ]
 echo keep > sd/kaihen/plugins/mine.nso
 back_to original
 echo "ok: with exactly the same files, and leaves the plugins alone"
@@ -598,6 +603,55 @@ echo 6 > sd/kaihen/bin/extra3
 run "restores the oldest" 'result 3 version 20261219.1 locked 1 error ""' restore "$oldest"
 run "and keeps it as well" 'count 6' backups
 [ -e "$backups/$oldest/backup.json" ]
+
+# hbmenu: menu NAME writes a menu that calls itself so.
+menu() {
+    python3 - "$1" > sd/hbmenu.nro <<'EOF'
+import struct, sys
+name = sys.argv[1].encode()
+code = b"\0" * 16 + b"NRO0" + struct.pack("<II", 0, 0x200) + b"\0" * (0x200 - 28)
+head = b"ASET" + struct.pack("<I6Q", 0, 0x38, 4, 0x3c, 0x4000, 0, 0)
+sys.stdout.buffer.write(code + head + b"icon" + name.ljust(0x4000, b"\0"))
+EOF
+}
+cp -r sd sd-before
+rm -rf $backups
+new_menu=check/sdcard/hbmenu.nro
+menu nx-hbmenu
+cp sd/hbmenu.nro old-menu
+./test backup > /dev/null
+with_menu=$(./test backups | sed -n '1s/^\[\(.*\)\].*/\1/p')
+cmp old-menu "$backups/$with_menu/hbmenu.nro"
+echo "ok: backs hbmenu up"
+run "replaces hbmenu" 'error ""' install $server_url kaiHEN-20261208.1.zip
+case "$result" in *"other menu"*) echo "FAILED: takes hbmenu for another menu"; exit 1 ;; esac
+cmp $new_menu sd/hbmenu.nro
+run "restores kaiHEN with its hbmenu" 'locked 1 error ""' restore "$with_menu"
+cmp old-menu sd/hbmenu.nro
+menu sphaira
+cp sd/hbmenu.nro other-menu
+run "leaves another menu alone" 'result 3 version 20261208.1 locked 1 error "" other menu' \
+    install $server_url kaiHEN-20261208.1.zip
+cmp other-menu sd/hbmenu.nro
+run "also when it restores a backup" 'locked 1 error "" other menu' restore "$with_menu"
+cmp other-menu sd/hbmenu.nro
+rm sd/hbmenu.nro
+run "installs hbmenu when there is none" 'error ""' install $server_url kaiHEN-20261208.1.zip
+cmp $new_menu sd/hbmenu.nro
+# A backup of 2.6.0 or older has no menu.
+python3 - "$backups/$with_menu" <<'EOF'
+import json, os, sys
+path = sys.argv[1] + "/backup.json"
+with open(path) as f: backup = json.load(f)
+backup["files"] = [f for f in backup["files"] if f["name"] != "hbmenu.nro"]
+with open(path, "w") as f: json.dump(backup, f)
+os.remove(sys.argv[1] + "/hbmenu.nro")
+EOF
+run "restores a backup without a menu" 'locked 1 error ""' restore "$with_menu"
+cmp $new_menu sd/hbmenu.nro
+echo "ok: and keeps the menu then"
+rm -rf sd
+mv sd-before sd
 
 # Deleting one by hand.
 # deletes NAME RESULT FOLDER

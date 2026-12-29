@@ -28,15 +28,15 @@ typedef struct {
 } Backup;
 
 /// Lists the files that kaiHEN has on the SD card: its programs and libraries,
-/// not the settings, plugins and mods.
+/// not the settings, plugins and mods. The menu is not in the list.
 bool backupListInstalled(FileList* files);
 
 /// The complete backups, the newest first. They stay until the next call.
 /// version is the installed one.
 const Backup* backupsLoad(const char* version, unsigned* count);
 
-/// Copies the installed kaiHEN, and those of the other files that are on the SD
-/// card, and reads the copies again to check them. folder gets the backup's name,
+/// Copies the installed kaiHEN, the menu, and those of the other files that are on
+/// the SD card, and reads the copies again to check them. folder gets the backup's name,
 /// with *existed when there was one with the same files already. Without a kaiHEN
 /// it does nothing and folder is empty. False when it could not: nothing is left.
 bool backupMake(const char* version, const FileList* other, UpdateProgress progress,

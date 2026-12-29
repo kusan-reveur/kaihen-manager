@@ -531,13 +531,14 @@ static void deletePlugin(void) {
 static void finishInstalled(void) {
     char text[640];
     const char* done = g_job == Job_Restore ? "restored" : "installed";
+    const char* menu = g_info.other_menu ? "Your own menu, " HBMENU_FILE ", stays as it was.\n" : "";
     if (g_info.no_reload) {
-        snprintf(text, sizeof(text), "kaiHEN %s was %s.\n%s%s", g_info.version, done,
+        snprintf(text, sizeof(text), "kaiHEN %s was %s.\n%s%s%s", g_info.version, done, menu,
                  g_info.zip_left ? "The zip could not be deleted.\n" : "", restartAdvice());
         finish(true, false, "Restart needed", text);
         return;
     }
-    snprintf(text, sizeof(text), "kaiHEN %s was %s.\n%s", g_info.version, done,
+    snprintf(text, sizeof(text), "kaiHEN %s was %s.\n%s%s", g_info.version, done, menu,
              g_info.zip_left ? "The zip could not be deleted.\n" : "");
     reload(text);
 }
@@ -593,7 +594,7 @@ static void describeRelease(char* text, size_t size) {
     else if (g_release.installed || g_release.same_version)
         snprintf(change, sizeof(change), "This version is installed already.");
     snprintf(text, size, "From %s, %.1f MB. %s\n"
-             "The installed kaiHEN is backed up first. All plugins will be restarted.\n"
+             "kaiHEN and hbmenu are backed up, then replaced. All plugins will be restarted.\n"
              "If it has no hot reload, the console must be restarted too.%s",
              g_release.source, g_release.megabytes, change,
              updateNeedsNewLoader(g_release.version) ? LOADER_WARNING : "");
@@ -1262,7 +1263,7 @@ static bool askAboutBackup(UiView* view, bool delete) {
     if (view->selected > count) return false;
     g_backup = backups[view->selected - 1];
     snprintf(title, sizeof(title), "Restore kaiHEN %s", g_backup.version);
-    snprintf(text, sizeof(text), "%sBacked up on %s.\nThe installed kaiHEN is backed up first.\n"
+    snprintf(text, sizeof(text), "%sBacked up on %s.\nkaiHEN and hbmenu are backed up first.\n"
              "All plugins will be restarted. If it has no hot reload, the console must be too.",
              g_backup.installed ? "This version is installed already.\n" : "", g_backup.made);
     if (delete) {
