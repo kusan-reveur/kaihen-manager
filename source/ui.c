@@ -56,7 +56,7 @@ static const Rect FirstRow = {MARGIN, 160, FULL_WIDTH, 84};
 #define ROW_STEP 94
 /// The controls of a row, below its top. The switch is in the middle of its place.
 static const Rect Controls[UiControl_Count] = {
-    {748, 16, 112, 52}, {872, 16, 112, 52}, {998, 16, 150, 52}, {1162, 16, 52, 52}};
+    {624, 16, 112, 52}, {748, 16, 112, 52}, {872, 16, 112, 52}, {998, 16, 150, 52}, {1162, 16, 52, 52}};
 static const Rect CloseButton = {490, 554, 300, 72};
 
 static stbtt_fontinfo g_text_font, g_symbol_font;
@@ -552,8 +552,8 @@ static void drawControls(Rect r, const UiRow* row, unsigned selected) {
             drawIcon(button.x + 13, button.y + 13, 26, Icon_Delete,
                      i == selected ? UI_WHITE : UI_RED, UI_WHITE);
         } else {
-            const char* text = i == UiControl_Restart ? "Restart" : row->button[0]
-                ? row->button : row->runs ? "Stop" : "Start";
+            const char* text = i == UiControl_Update ? row->button : i == UiControl_Restart
+                ? "Restart" : row->runs ? "Stop" : "Start";
             const int size = fittingSize(text, 22, 14, button.width - 16);
             drawCentered(middle, button.y + 34, size, UI_TEXT, text);
         }

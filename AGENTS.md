@@ -123,6 +123,9 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   `update.ini` of Ultrahand's own update.
 - `pluginPlace` puts the plugin where the installed kaiHEN looks for it: kaiHENs without plugin
   folders do not start one that is only unpacked, as its README says to do.
+- Its row has the plugin's buttons too, as the owner missed them there in 2.4.0. `fillPlugins` then
+  leaves out the row of `nx-ovlloader`, and `g_row_plugins` says which plugin a row has. The user
+  only sees the name Ultrahand (`pluginTitle`). `ultrahandDelete` leaves what is the user's.
 - The way to open it is `ULTRAHAND_OPEN`: from its README, and the user can change it.
 
 ## The update check beside the menu, and release notes
@@ -166,7 +169,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 2.4.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 2.4.1 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -266,6 +269,7 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 - 2.4.0, with Ultrahand, was released on 2026-12-29 too. Ultrahand's real list of releases was read
   correctly, and gave the prerelease 2.7.0. The installation was only tested with made-up zips that
   have the names of the real one's files, not with the real one or on a console.
+- 2.4.1, with all buttons in Ultrahand's row, is not released.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
   were read correctly on 2026-12-29.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep

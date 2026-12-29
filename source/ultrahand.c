@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include "install.h"
 #include "plugins.h"
 
@@ -11,6 +12,7 @@
 #define ZIP_NAME "sdout-ounce.zip"
 #define MAX_ZIP (64ull << 20)
 #define MENU_FILE "switch/.overlays/ovlmenu.ovl"
+#define RELOAD_FOLDER "switch/Ultrahand-Reload"
 #define PLUGIN_FOLDER "kaihen/plugins/" ULTRAHAND_PLUGIN "/"
 #define PLUGIN_FILE PLUGIN_FOLDER ULTRAHAND_PLUGIN ".nso"
 #define SETTINGS_FILE "config/ultrahand/config.ini"
@@ -32,6 +34,14 @@ bool ultrahandInstalled(char version[APP_VERSION_SIZE]) {
     if (!isMenu(SD_ROOT "/" MENU_FILE) || !pluginExists(ULTRAHAND_PLUGIN)) return false;
     readAppVersion(SD_ROOT "/" MENU_FILE, version);
     return true;
+}
+
+bool ultrahandDelete(void) {
+    if (!pluginDelete(ULTRAHAND_PLUGIN)) return false;
+    unlink(SD_ROOT "/" RELOAD_FOLDER "/Ultrahand-Reload.nro");
+    rmdir(SD_ROOT "/" RELOAD_FOLDER);
+    unlink(SD_ROOT "/" MENU_FILE);
+    return !fileExists(SD_ROOT "/" MENU_FILE);
 }
 
 /// Compares versions such as 2.7.0 and 2.10, number by number.
@@ -118,7 +128,7 @@ static bool isIn(const char* name, const char* const* starts) {
 static const char* place(void* context, const char* name, const FileList* files) {
     static const char* const Own[] = {"config/ultrahand/assets/", "config/ultrahand/lang/",
         "config/ultrahand/themes/", "config/ultrahand/wallpapers/", "config/ultrahand/.sounds/",
-        SOUNDS_FOLDER, MENU_FILE, "switch/Ultrahand-Reload/", NULL};
+        SOUNDS_FOLDER, MENU_FILE, RELOAD_FOLDER "/", NULL};
     static const char* const Shared[] = {"config/ultrahand/", "config/" ULTRAHAND_PLUGIN "/",
         "switch/.overlays/", "switch/.packages/", PLUGIN_FOLDER, NULL};
     Unpacking* unpacking = context;

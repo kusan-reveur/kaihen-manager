@@ -30,6 +30,10 @@ bool ultrahandInstalled(char version[APP_VERSION_SIZE]);
 UpdateResult ultrahandCheck(const char* server, UpdateProgress progress,
                             UltrahandRelease* release, char* error, size_t error_size);
 
+/// Deletes the plugin, which no longer runs, and the menu. The user's settings, packages
+/// and other overlays stay.
+bool ultrahandDelete(void);
+
 /// Installs the release's files. The user's settings, packages and sounds stay, and
 /// whether the plugin starts by itself. False when nothing has changed: error says why.
 /// Calls before_install before the first file is replaced.

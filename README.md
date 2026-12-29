@@ -84,11 +84,12 @@ Each plugin has its buttons in its row. Touch one, or choose it with the arrows 
 
 [Ultrahand](https://github.com/ppkantorski/Ultrahand-Overlay) is a menu by ppkantorski that opens over any game. The first row of the Plugins screen installs it, and updates it later. **To open it, press ZL + ZR + Down, or hold the C button for half a second.** Both can be changed in its settings.
 
-- It says that it needs kaiHEN 1.0.0 or newer. No such version was out on 2026-12-29, so it may not work yet: the app warns you before it installs it. If it makes trouble, turn off or delete the plugin `nx-ovlloader` in the list.
+- It says that it needs kaiHEN 1.0.0 or newer. No such version was out on 2026-12-29, so it may not work yet: the app warns you before it installs it. If it makes trouble, turn off its automatic start or delete it in the list.
 - The app takes the newest release that has files for Switch 2 (`sdout-ounce.zip`) from its GitHub page, and checks the download. It takes a prerelease only when no other release has these files.
 - An update keeps your settings, packages, other overlays and chosen sounds.
+- Its row has the same buttons as the other plugins. kaiHEN runs it as the plugin `nx-ovlloader`, which is not in the list a second time.
 - When the running kaiHEN can start plugins, Ultrahand runs at once. Otherwise choose **Reload kaiHEN** in the menu.
-- Deleting `nx-ovlloader` turns Ultrahand off for good. Its files in `/switch/.overlays`, `/switch/.packages` and `/config/ultrahand` stay.
+- **The trash can** deletes its menu and its plugin. Your settings, packages and other overlays stay.
 
 #### When something does not work
 

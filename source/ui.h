@@ -43,6 +43,7 @@
 
 /// What a row of UiScreen_List can have at its right, in this order.
 typedef enum {
+    UiControl_Update,  ///< A button that installs or updates.
     UiControl_Run,     ///< A button that starts or stops.
     UiControl_Restart,
     UiControl_Switch,
@@ -57,7 +58,7 @@ typedef struct {
     char note[64]; ///< On the right, or after the title when there are controls.
     char text[256];
     unsigned controls; ///< The sum of 1 << UiControl. With 0 the whole row is a button.
-    char button[16];   ///< What UiControl_Run says, or empty for "Start" or "Stop".
+    char button[16];   ///< What UiControl_Update says.
     bool runs;         ///< UiControl_Run stops it.
     bool on;           ///< UiControl_Switch
 } UiRow;

@@ -410,7 +410,7 @@ run_line 1 "survives odd lists and records" '20 | SmileBASIC: blocked | Civ 7: a
 
 # The menu: left, right, up and down from each button, then what a finger touches.
 run "moves through a row's buttons" \
-    '15:001 012 123 233 13:002 002 023 233 12:222 222 223 233 8:333 333 333 333 0:000 111 222 333 0123-1-13-1-1' \
+    '31:001 012 123 234 344 30:111 112 123 234 344 26:111 113 113 134 344 24:333 333 333 334 344 16:444 444 444 444 444 1:000 000 000 000 000 0:000 111 222 333 444 01234-1-14-1-1' \
     controls
 run "moves through the menu" '0102 0113 2304 2315 4526 4537 6746 6757 01234567-1-1-1-1' move
 
@@ -1041,6 +1041,22 @@ publish v2.7.1
 ultrahand "updates it again" 'now has 2.7.1' install
 [ "$(cat sd/config/ultrahand/sounds/on.wav)" = new ]
 echo "ok: replaces the usual sounds"
+
+# Deleting it leaves what is the user's.
+cp -r sd sd-with-ultrahand
+echo mine > sd/switch/Ultrahand-Reload/mine
+run "deletes Ultrahand" deleted ultrahand_delete
+[ ! -e $menu ] && [ ! -e "$plugins/nx-ovlloader" ] && [ ! -e sd/switch/Ultrahand-Reload/Ultrahand-Reload.nro ]
+for file in switch/Ultrahand-Reload/mine switch/.packages/package.ini switch/.overlays/other.ovl config/ultrahand/theme.ini config/nx-ovlloader/heap_size.bin; do
+    [ "$(cat sd/$file)" = mine ] || { echo "FAILED: $file is gone"; exit 1; }
+done
+plugins_are "and no other plugin" '[loose] on|[zebra] on|count 2'
+rm -rf sd
+cp -r sd-with-ultrahand sd
+run "deletes it with its folder" deleted ultrahand_delete
+[ ! -e sd/switch/Ultrahand-Reload ]
+rm -rf sd
+mv sd-with-ultrahand sd
 
 # The files that it began with come back when one cannot be replaced.
 publish v2.7.2

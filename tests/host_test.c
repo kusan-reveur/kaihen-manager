@@ -172,6 +172,10 @@ int main(int argc, char** argv) {
                after ? "has" : "none", installed, g_before, error);
         return 0;
     }
+    if (argc == 2 && !strcmp(argv[1], "ultrahand_delete")) {
+        puts(ultrahandDelete() ? "deleted" : "not deleted");
+        return 0;
+    }
     // blacklist SYSTEM DOWNLOAD LOADED FIRMWARE: files, or "none". A file that is
     // not there could not be read.
     if (argc == 6 && !strcmp(argv[1], "blacklist")) {
@@ -273,19 +277,19 @@ int main(int argc, char** argv) {
     }
     // controls: the same for the buttons in a row, for rows with some of them.
     if (argc == 2 && !strcmp(argv[1], "controls")) {
-        static const unsigned Some[] = {15, 13, 12, 8, 0};
-        for (int i = 0; i < 5; i++) {
+        static const unsigned Some[] = {31, 30, 26, 24, 16, 1, 0};
+        for (int i = 0; i < 7; i++) {
             const UiRow row = {.controls = Some[i]};
             printf("%u:", Some[i]);
             for (unsigned j = 0; j < UiControl_Count; j++)
                 printf("%u%u%u ", uiControlMove(&row, j, -1), uiControlMove(&row, j, 0),
                        uiControlMove(&row, j, 1));
         }
-        const UiRow rows[7] = {[2] = {.controls = 15}, [3] = {.controls = 8}};
+        const UiRow rows[7] = {[2] = {.controls = 31}, [3] = {.controls = 16}};
         const UiView view = {.screen = UiScreen_List, .rows = rows, .row_count = 7, .first_row = 2};
-        static const int Points[][2] = {{800, 200}, {930, 200}, {1073, 200}, {1188, 200}, {400, 200},
+        static const int Points[][2] = {{680, 200}, {800, 200}, {930, 200}, {1073, 200}, {1188, 200}, {400, 200},
                                         {800, 294}, {1188, 294}, {1188, 249}, {1188, 388}};
-        for (int i = 0; i < 9; i++) printf("%d", uiControlAt(&view, Points[i][0], Points[i][1]));
+        for (int i = 0; i < 10; i++) printf("%d", uiControlAt(&view, Points[i][0], Points[i][1]));
         puts("");
         return 0;
     }
@@ -439,11 +443,11 @@ int main(int argc, char** argv) {
 #define PLUGIN(...) (1u << UiControl_Switch | 1u << UiControl_Delete | __VA_ARGS__)
 #define RUN 1u << UiControl_Run
 #define RESTART 1u << UiControl_Restart
-        static const UiRow plugins[8] = {
-            {"Ultrahand", "", "2.7.0", "To open it: " ULTRAHAND_OPEN, RUN, "Update"},
+        static const UiRow plugins[7] = {
+            {"Ultrahand", "Running", "2.7.0", "To open it: " ULTRAHAND_OPEN,
+             PLUGIN(1u << UiControl_Update | RUN | RESTART), "Update", .runs = true, .on = true},
             {"edizon-overlay", "", "1.0.13", "0.6 MB", PLUGIN(RUN), .runs = false, .on = false},
             {"fps-counter", "", "", "0.1 MB, works inside games", PLUGIN(0), .runs = false, .on = true},
-            {"nx-ovlloader", "Running", "2.1.0", "0.4 MB", PLUGIN(RUN | RESTART), .runs = true, .on = true},
             {"remote-ops", "", "",
              "Did not start: remote-ops.nso is incomplete or not an NSO",
              PLUGIN(RUN), .runs = false, .on = true},
@@ -455,21 +459,23 @@ int main(int argc, char** argv) {
             {"unpacked", "", "", "Not complete: there is no unpacked.nso in its folder",
              1u << UiControl_Delete, .runs = false, .on = false}};
         writeScreen("plugins.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
-            .blacklist = &blocked, .row_count = 5, .title = "Plugins", .selected = 3,
+            .blacklist = &blocked, .row_count = 5, .title = "Plugins", .selected = 0,
+            .control = UiControl_Restart,
             .footer = "Put new ones into " PLUGINS_FOLDER " on the SD card."});
         writeScreen("plugins2.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
-            .blacklist = &blocked, .row_count = 8, .title = "Plugins", .selected = 6, .first_row = 3,
+            .blacklist = &blocked, .row_count = 7, .title = "Plugins", .selected = 5, .first_row = 2,
             .control = UiControl_Delete, .hint = "Please wait.",
             .footer = "Put new ones into " PLUGINS_FOLDER " on the SD card."});
         static UiRow old_plugins[4];
         memcpy(old_plugins, plugins, sizeof(old_plugins));
         strcpy(old_plugins[0].button, "Install");
         strcpy(old_plugins[0].text, "A popular menu that opens over any game");
-        old_plugins[0].note[0] = 0;
+        old_plugins[0].note[0] = old_plugins[0].mark[0] = 0;
+        old_plugins[0].controls = 1u << UiControl_Update;
         for (int i = 1; i < 4; i++) old_plugins[i].controls = PLUGIN(0), old_plugins[i].mark[0] = 0;
         writeScreen("plugins3.ppm", (UiView){.screen = UiScreen_List, .rows = old_plugins,
             .blacklist = &blocked, .row_count = 4, .title = "Plugins", .selected = 0,
-            .control = UiControl_Run, .footer = "A change counts from the console's next restart."});
+            .control = UiControl_Update, .footer = "A change counts from the console's next restart."});
         static char about[NOTES_SIZE];
         notesRead("- `volume <0-100>` now sets the system volume.\n"
             "- Track bars can start at a live value.\n- New menu settings.\n", about, sizeof(about));
@@ -483,6 +489,11 @@ int main(int argc, char** argv) {
             .blacklist = &blocked, .title = "Ultrahand 2.7.0 was installed", .button = "OK",
             .text = "It starts when the console has restarted and kaiHEN runs again.\n"
             "Then open it: " ULTRAHAND_OPEN " for half a second."});
+        writeScreen("ultrahand_delete.ppm", (UiView){.screen = UiScreen_Offer, .danger = true,
+            .blacklist = &blocked, .title = "Delete Ultrahand?", .text = "Its menu and its plugin "
+            "nx-ovlloader. Your settings, packages and other overlays stay.\nIt is stopped first.\n"
+            "You can install it again here.", .button = "Delete", .other = "Cancel",
+            .selected = 1});
         writeScreen("plugin_delete.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Delete a-plugin-with-the-longest-name-that-kaihen-can-start-of-63-chars?",
             .button = "Delete", .other = "Cancel", .danger = true, .selected = 1,
