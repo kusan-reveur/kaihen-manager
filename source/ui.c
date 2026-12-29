@@ -48,6 +48,7 @@ static const Rect OfferButtons[] = {{190, 554, 443, 72}, {647, 554, 443, 72}};
 static const Rect NotesPanel = {452, 112, 780, 440};
 static const Rect NotesButtons[] = {{MARGIN, 566, COLUMN_WIDTH, 66},
                                     {RIGHT_COLUMN, 566, COLUMN_WIDTH, 66}};
+static const Rect InfoButton = {MARGIN, 566, FULL_WIDTH, 66};
 static const Rect NotesArea = {484, 172, 700, UI_NOTE_ROWS * UI_NOTE_STEP};
 #define QUESTION_WIDTH 376
 #define NOTE_SIZE 20
@@ -56,7 +57,9 @@ static const Rect FirstRow = {MARGIN, 160, FULL_WIDTH, 84};
 #define ROW_STEP 94
 /// The controls of a row, below its top. The switch is in the middle of its place.
 static const Rect Controls[UiControl_Count] = {
-    {624, 16, 112, 52}, {748, 16, 112, 52}, {872, 16, 112, 52}, {998, 16, 150, 52}, {1162, 16, 52, 52}};
+    {936, 16, 132, 52}, {528, 16, 84, 52}, {624, 16, 112, 52}, {748, 16, 112, 52}, {872, 16, 112, 52}, {998, 16, 150, 52}, {1162, 16, 52, 52}};
+/// UiControl_Info in a row with UiControl_Choose.
+static const Rect InfoAtEnd = {1082, 16, 132, 52};
 static const Rect CloseButton = {490, 554, 300, 72};
 
 static stbtt_fontinfo g_text_font, g_symbol_font;
@@ -526,9 +529,10 @@ static void drawScrollBar(Rect bar, unsigned first, unsigned shown, unsigned cou
     fillRect(bar, 4, UI_BLUE, 255);
 }
 
-static Rect controlRect(Rect row, unsigned control) {
-    Rect r = Controls[control];
-    r.y += row.y;
+static Rect controlRect(const UiRow* row, Rect place, unsigned control) {
+    const bool at_end = control == UiControl_Info && row->controls & 1u << UiControl_Choose;
+    Rect r = at_end ? InfoAtEnd : Controls[control];
+    r.y += place.y;
     return r;
 }
 
@@ -536,7 +540,7 @@ static Rect controlRect(Rect row, unsigned control) {
 static void drawControls(Rect r, const UiRow* row, unsigned selected) {
     for (unsigned i = 0; i < UiControl_Count; i++) {
         if (!(row->controls & 1u << i)) continue;
-        Rect button = controlRect(r, i);
+        Rect button = controlRect(row, r, i);
         const int middle = button.x + button.width / 2;
         if (i == UiControl_Switch) button = (Rect){middle - 46, button.y, 92, button.height};
         if (i == selected)
@@ -552,8 +556,9 @@ static void drawControls(Rect r, const UiRow* row, unsigned selected) {
             drawIcon(button.x + 13, button.y + 13, 26, Icon_Delete,
                      i == selected ? UI_WHITE : UI_RED, UI_WHITE);
         } else {
-            const char* text = i == UiControl_Update ? row->button : i == UiControl_Restart
-                ? "Restart" : row->runs ? "Stop" : "Start";
+            const char* text = i == UiControl_Choose ? "Choose" : i == UiControl_Info ? "Info" :
+                i == UiControl_Update ? row->button : i == UiControl_Restart ? "Restart" :
+                row->runs ? "Stop" : "Start";
             const int size = fittingSize(text, 22, 14, button.width - 16);
             drawCentered(middle, button.y + 34, size, UI_TEXT, text);
         }
@@ -572,7 +577,8 @@ static void drawList(const UiView* view) {
         const uint32_t soft = selected ? UI_SELECTED_SOFT : UI_SOFT;
         int right = r.x + r.width - 28 - (int)textWidth(row->note, 22);
         for (unsigned j = UiControl_Count; j-- > 0;)
-            if (row->controls & 1u << j) right = Controls[j].x;
+            if (row->controls & 1u << j && controlRect(row, r, j).x < right)
+                right = controlRect(row, r, j).x;
         const int mark = row->mark[0] ? (int)textWidth(row->mark, 19) + 28 : 0;
         int note = row->controls && row->note[0] ? (int)textWidth(row->note, 20) + 1 : 0;
         if (note > 170) note = 170;
@@ -654,12 +660,8 @@ unsigned uiSetNotes(const char* notes) {
     return g_note_count;
 }
 
-/// The question, and beside it what the release's authors say about it.
+/// What the release's authors say about it.
 static void drawNotes(const UiView* view) {
-    drawIcon(MARGIN, 120, 64, Icon_Update, UI_WHITE, UI_BLUE);
-    const int y = drawLines(MARGIN, 226, 38, QUESTION_WIDTH, 30, UI_TEXT, false, view->title);
-    drawTextBlock(MARGIN, y + 6, NotesPanel.y + NotesPanel.height - 6, 27, QUESTION_WIDTH,
-                  NOTE_SIZE, UI_SOFT, false, view->text);
     drawCard(NotesPanel, false);
     drawText((float)NotesArea.x, NotesPanel.y + 40, 24, UI_TEXT, "Release notes");
     for (unsigned i = 0; i < UI_NOTE_ROWS && view->first_note + i < g_note_count; i++) {
@@ -672,8 +674,44 @@ static void drawNotes(const UiView* view) {
     }
     drawScrollBar((Rect){NotesArea.x + NotesArea.width + 20, NotesArea.y, 8, NotesArea.height},
                   view->first_note, UI_NOTE_ROWS, view->note_count);
+}
+
+/// The question, and the notes beside it.
+static void drawQuestion(const UiView* view) {
+    drawIcon(MARGIN, 120, 64, Icon_Update, UI_WHITE, UI_BLUE);
+    const int y = drawLines(MARGIN, 226, 38, QUESTION_WIDTH, 30, UI_TEXT, false, view->title);
+    drawTextBlock(MARGIN, y + 6, NotesPanel.y + NotesPanel.height - 6, 27, QUESTION_WIDTH,
+                  NOTE_SIZE, UI_SOFT, false, view->text);
+    drawNotes(view);
     drawButton(NotesButtons[0], view->selected == 0, view->danger, 28, view->button);
     drawButton(NotesButtons[1], view->selected == 1, false, 28, view->other);
+}
+
+/// Dark on bright, as scanners want it, and as large as the space allows.
+static void drawCode(int x, int y, int space, const QrCode* code) {
+    const int square = code->size ? space / (code->size + 8) : 0;
+    if (square < 3) return;
+    const int width = square * (code->size + 8);
+    fillRect((Rect){x, y, width, width}, 12, UI_WHITE, 255);
+    for (int row = 0; row < code->size * square; row++)
+        for (int column = 0; column < code->size; column++) {
+            const int left = x + (column + 4) * square;
+            if (code->dark[row / square][column])
+                blendRow(y + 4 * square + row, left, left + square, UI_NIGHT_END, 255);
+        }
+}
+
+/// A project's latest release notes, and the way to its full page.
+static void drawInfo(const UiView* view) {
+    const int end = NotesPanel.y + NotesPanel.height;
+    int y = drawLines(MARGIN, 144, 38, QUESTION_WIDTH, 30, UI_TEXT, false, view->title);
+    y = drawLines(MARGIN, y + 2, 27, QUESTION_WIDTH, NOTE_SIZE, UI_SOFT, false, view->text) - 8;
+    const int size = fittingSize(view->address, 19, 13, QUESTION_WIDTH);
+    drawShortened(MARGIN, end - 4, QUESTION_WIDTH, size, UI_SOFT, view->address);
+    const int space = end - 30 - y;
+    drawCode(MARGIN, y, space < 280 ? space : 280, view->code);
+    drawNotes(view);
+    drawButton(InfoButton, true, false, 28, view->button);
 }
 
 /// A ring that closes, or one that turns when nobody knows how long it takes.
@@ -787,7 +825,7 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
             ? "Up/Down Scroll    " UI_A " Select    " UI_B " Back"
             : UI_A " Select    " UI_B " Back";
         if (view->note_count) {
-            drawNotes(view);
+            drawQuestion(view);
             break;
         }
         drawMessage(view, Icon_Question, view->danger ? UI_RED : UI_BLUE);
@@ -798,6 +836,10 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
         drawMessage(view, view->good ? Icon_Good : Icon_Bad, view->good ? UI_GREEN : UI_RED);
         drawButton(CloseButton, true, false, 30, view->button);
         hint = UI_A " Select";
+        break;
+    case UiScreen_Info:
+        drawInfo(view);
+        hint = view->note_count > UI_NOTE_ROWS ? "Up/Down Scroll    " UI_B " Back" : UI_B " Back";
         break;
     }
     const float hint_x = UI_WIDTH - MARGIN - textWidth(hint, 25);
@@ -810,7 +852,8 @@ static bool contains(Rect r, int x, int y) {
 }
 
 bool uiIsOnNotes(const UiView* view, int x, int y) {
-    return view->screen == UiScreen_Offer && view->note_count && contains(NotesArea, x, y);
+    return (view->screen == UiScreen_Offer || view->screen == UiScreen_Info) &&
+        view->note_count && contains(NotesArea, x, y);
 }
 
 unsigned uiControlMove(const UiRow* row, unsigned control, int x) {
@@ -831,7 +874,7 @@ int uiControlAt(const UiView* view, int x, int y) {
     if (index < 0) return -1;
     for (unsigned i = 0; i < UiControl_Count; i++) {
         // As high as the row: easier to touch.
-        const Rect r = Controls[i];
+        const Rect r = controlRect(&view->rows[index], (Rect){0}, i);
         if (view->rows[index].controls & 1u << i && x >= r.x - 6 && x < r.x + r.width + 6)
             return (int)i;
     }
@@ -848,5 +891,6 @@ int uiButtonAt(const UiView* view, int x, int y) {
     for (unsigned i = 0; view->screen == UiScreen_List && i < UI_LIST_ROWS &&
          view->first_row + i < view->row_count; i++)
         if (contains(rowRect(i), x, y)) return (int)(view->first_row + i);
-    return view->screen == UiScreen_Result && contains(CloseButton, x, y) ? 0 : -1;
+    return (view->screen == UiScreen_Result && contains(CloseButton, x, y)) ||
+        (view->screen == UiScreen_Info && contains(InfoButton, x, y)) ? 0 : -1;
 }

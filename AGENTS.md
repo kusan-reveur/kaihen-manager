@@ -14,6 +14,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `source/plugins.c`: the plugins on the SD card, their versions and automatic start, and
   deleting them
 - `source/ultrahand.c`: installs and updates Ultrahand
+- `source/qr.c`: makes QR codes for web addresses
 - `source/install.c`: unpacks a zip and puts its files in place, for kaiHEN and Ultrahand
 - `source/files.c`, `source/paths.h`: files and paths that several of these use
 - `source/manager.c`: the updates of this app itself
@@ -25,6 +26,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `tests/`, `test.sh`: the host test, which needs no console
 - `tests/nso.py`: writes made-up plugins for it, with and without a version
 - `tests/ultrahand.py`: writes made-up Ultrahand zips for it
+- `tests/qr.py`: reads the QR codes of `source/qr.c` in its own way
 - `tests/screenshots.py`: draws the pictures in `screenshots/`
 - `third_party/`: copies of other projects' files; do not edit them
 
@@ -128,6 +130,16 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   only sees the name Ultrahand (`pluginTitle`). `ultrahandDelete` leaves what is the user's.
 - The way to open it is `ULTRAHAND_OPEN`: from its README, and the user can change it.
 
+## The Info page
+
+- `loadInfo` in `source/main.c`, `drawInfo` in `source/ui.c`. The owner wanted it for Ultrahand and
+  the sources of kaiHEN, with only the latest release notes, and a QR code for everything else.
+- libounce has functions for the console's own browser (`webPageCreate`). They are not used: nobody
+  has tried them on Switch 2, and it is unknown what else that browser contacts.
+- The rows of the sources have two buttons since then, Choose and Info. Info is at the row's end
+  there, and at the left of the buttons for Ultrahand (`controlRect` in `source/ui.c`).
+- macOS's own scanner read the codes on the drawn screens, on 2026-12-29.
+
 ## The update check beside the menu, and release notes
 
 - `lookMain` in `source/main.c` runs in a thread of its own when the app opens, when another
@@ -169,7 +181,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 2.4.1 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 2.5.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -271,6 +283,7 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
   have the names of the real one's files, not with the real one or on a console.
 - 2.4.1, with all buttons in Ultrahand's row, was released on 2026-12-29 too. Nobody has confirmed
   yet that these buttons work on a console.
+- 2.5.0, with the Info page, is not released.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
   were read correctly on 2026-12-29.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep

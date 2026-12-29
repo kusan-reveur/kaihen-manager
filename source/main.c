@@ -55,7 +55,7 @@ static enum {
     Job_Check, Job_ListPlugins, Job_ListReleases, Job_ChooseSource, Job_FindZip, Job_ListBackups,
     Job_Reload, Job_CheckApp, Job_Install, Job_InstallZip, Job_Backup, Job_Restore,
     Job_DeleteBackup, Job_InstallApp, Job_RunPlugin, Job_DeletePlugin, Job_CheckUltrahand,
-    Job_InstallUltrahand
+    Job_InstallUltrahand, Job_LoadInfo
 } g_job;
 typedef enum {
     List_None, List_Releases, List_Sources, List_Zips, List_Backups, List_Plugins
@@ -81,6 +81,15 @@ static HenPluginAction g_plugin_action;
 /// This app's file, or empty, and the release that can replace it.
 static char g_app[MAX_PATH_LENGTH];
 static ManagerRelease g_app_release;
+/// The project that UiScreen_Info is about: Ultrahand, or a source of kaiHEN.
+static struct {
+    bool ultrahand;
+    char repository[SOURCE_NAME_SIZE];
+    char address[SOURCE_NAME_SIZE + 32]; ///< Of its page on GitHub.
+    QrCode code;
+    char error[640];
+    const char* notes;
+} g_info_page;
 /// The Ultrahand to install.
 static UltrahandRelease g_ultrahand;
 /// The latest releases, for the menu. The thread that looks for them beside the
@@ -682,6 +691,37 @@ static void checkForUltrahand(void) {
     }
 }
 
+/// The latest release's notes. Without them, the page still has the code.
+static void loadInfo(void) {
+    const char* name = g_info_page.repository;
+    const char *version = g_release.version, *notes = g_release.notes;
+    char text[256], error[512] = "";
+    bool found;
+    if (g_info_page.ultrahand) {
+        found = ultrahandCheck(GITHUB_SERVER, showProgress, &g_ultrahand, error, sizeof(error)) !=
+            UpdateResult_Failed;
+        version = g_ultrahand.version;
+        notes = g_ultrahand.notes;
+    } else {
+        showProgress("Looking for the latest release", name, -1);
+        found = updateLatest(GITHUB_SERVER, name, &g_release, error, sizeof(error));
+    }
+    snprintf(g_info_page.address, sizeof(g_info_page.address), "https://github.com/%s", name);
+    qrMake(g_info_page.address, &g_info_page.code);
+    if (found) {
+        snprintf(text, sizeof(text), "The latest release%s is %s%s.\nScan the code for the full "
+                 "page.", g_info_page.ultrahand ? " for Switch 2" : "", version,
+                 g_info_page.ultrahand && g_ultrahand.prerelease ? ", a prerelease" : "");
+        g_info_page.notes = *notes ? notes : "There are no notes for this release.";
+    } else {
+        snprintf(text, sizeof(text), "Scan the code for the full page.");
+        snprintf(g_info_page.error, sizeof(g_info_page.error), "The release notes could not be "
+                 "loaded.\n%s", error);
+        g_info_page.notes = g_info_page.error;
+    }
+    offer(Job_LoadInfo, List_None, g_info_page.ultrahand ? "Ultrahand" : name, text);
+}
+
 /// Then starts its plugin, if the running HEN can, but not one that the user has stopped.
 static void installUltrahand(void) {
     char installed[APP_VERSION_SIZE], title[64], text[640], reason[256];
@@ -790,6 +830,8 @@ static void workerMain(void* argument) {
         checkForUltrahand();
     else if (g_job == Job_InstallUltrahand)
         installUltrahand();
+    else if (g_job == Job_LoadInfo)
+        loadInfo();
     else
         checkForUpdate();
     socketExit();
@@ -871,6 +913,7 @@ static unsigned fillSources(UiRow* rows, unsigned* selected) {
         snprintf(rows[i].text, sizeof(rows[i].text), "%s", sources[i].official
                  ? "The official kaiHEN" : sources[i].added
                  ? "A fork that you added" : "A fork, by other people than the official kaiHEN");
+        rows[i].controls = 1u << UiControl_Choose | 1u << UiControl_Info;
     }
     return count;
 }
@@ -975,7 +1018,7 @@ static unsigned fillPlugins(UiRow* rows, bool* can_run) {
     snprintf(rows[0].text, sizeof(rows[0].text), "%s", installed ? "To open it: " ULTRAHAND_OPEN
              : "A popular menu that opens over any game");
     snprintf(rows[0].button, sizeof(rows[0].button), installed ? "Update" : "Install");
-    rows[0].controls = 1u << UiControl_Update;
+    rows[0].controls = 1u << UiControl_Info | 1u << UiControl_Update;
     g_row_plugins[0] = NULL;
     *can_run = false;
     for (unsigned i = 0; i < plugin_count; i++) {
@@ -994,6 +1037,12 @@ static unsigned fillPlugins(UiRow* rows, bool* can_run) {
 static void choosePlugin(unsigned row) {
     g_plugin = *g_row_plugins[row];
     g_plugin_ultrahand = !row;
+}
+
+/// The project that the page is about.
+static void chooseInfo(bool ultrahand, const char* repository) {
+    g_info_page.ultrahand = ultrahand;
+    snprintf(g_info_page.repository, sizeof(g_info_page.repository), "%s", repository);
 }
 
 /// Selects a row of the list on the screen, or the last one when there are fewer.
@@ -1048,6 +1097,23 @@ static void showPlugins(UiView* view, unsigned row) {
     if (first_row > last) first_row = last;
     if (first_row <= view->selected && view->selected - first_row < UI_LIST_ROWS)
         view->first_row = first_row;
+}
+
+/// Shows another list again, scrolled as before.
+static void showAgain(UiView* view, List list, unsigned row) {
+    const unsigned first_row = view->first_row;
+    showList(view, list);
+    view->first_row = first_row;
+    view->selected = row;
+}
+
+/// Moves between the controls of the selected row. Returns whether one was pressed: a
+/// touch beside them only selects the row.
+static bool pressControl(UiView* view, u64 down, int tapped) {
+    view->control = uiControlMove(&view->rows[view->selected], view->control,
+        !!(down & HidNpadButton_AnyRight) - !!(down & HidNpadButton_AnyLeft));
+    if (tapped >= 0) view->control = (unsigned)tapped;
+    return (down & HidNpadButton_A) || tapped >= 0;
 }
 
 /// Says in the menu what is known about updates.
@@ -1293,6 +1359,13 @@ static void runScreen(Framebuffer* framebuffer) {
         touched = touch.count != 0;
         const bool pressed = (down & HidNpadButton_A) || tapped >= 0;
 
+        if (view.screen == UiScreen_Offer || view.screen == UiScreen_Info) {
+            if (scroll & HidNpadButton_AnyUp) scrollNotes(&view, (int)view.first_note - 1);
+            if (scroll & HidNpadButton_AnyDown) scrollNotes(&view, (int)view.first_note + 1);
+            if (pulling && touched)
+                scrollNotes(&view, pull_first +
+                            (pull_y - (int)touch.touches[0].y) / UI_NOTE_STEP);
+        }
         if (view.screen == UiScreen_Menu) {
             plugins = false;
             // The worker thread does not run now, so nothing else reads them.
@@ -1325,6 +1398,7 @@ static void runScreen(Framebuffer* framebuffer) {
             } else if (pressed && view.selected == Job_ChooseSource) {
                 sourcesWriteExample();
                 list = List_Sources;
+                view.control = UiControl_Choose;
                 showList(&view, list);
             } else if (pressed && view.selected == Job_ListBackups) {
                 list = List_Backups;
@@ -1350,15 +1424,13 @@ static void runScreen(Framebuffer* framebuffer) {
             } else if (list == List_Plugins) {
                 const unsigned row = view.selected;
                 list_row = row;
-                view.control = uiControlMove(&g_rows[row], view.control,
-                    !!(down & HidNpadButton_AnyRight) - !!(down & HidNpadButton_AnyLeft));
-                if (tapped_control >= 0) view.control = (unsigned)tapped_control;
                 static char error[256];
-                const bool chosen = (down & HidNpadButton_A) || tapped_control >= 0;
-                if (!chosen) {
-                    // A touch beside the controls only selects the row.
-                } else if (view.control == UiControl_Update) {
-                    if (startWorker(&thread, Job_CheckUltrahand)) {
+                if (!pressControl(&view, down, tapped_control)) {
+                    // Nothing to do.
+                } else if (view.control == UiControl_Info || view.control == UiControl_Update) {
+                    const bool info = view.control == UiControl_Info;
+                    if (info) chooseInfo(true, ULTRAHAND_REPOSITORY);
+                    if (startWorker(&thread, info ? Job_LoadInfo : Job_CheckUltrahand)) {
                         appletSetAutoSleepDisabled(true);
                         view.footer = NULL;
                         view.screen = UiScreen_Busy;
@@ -1396,10 +1468,22 @@ static void runScreen(Framebuffer* framebuffer) {
                         view.screen = UiScreen_Busy;
                     }
                 }
-            } else if (pressed && list == List_Sources) {
+            } else if (list == List_Sources) {
                 unsigned count = 0;
-                const Source* sources = sourcesLoad(&count);
-                if (view.selected < count && !sourceSelect(sources[view.selected].name)) {
+                const Source* sources = NULL;
+                list_row = view.selected;
+                const bool chosen = pressControl(&view, down, tapped_control);
+                if (chosen) sources = sourcesLoad(&count);
+                if (!chosen) {
+                    // Nothing to do.
+                } else if (view.selected < count && view.control == UiControl_Info) {
+                    chooseInfo(false, sources[view.selected].name);
+                    if (startWorker(&thread, Job_LoadInfo)) {
+                        appletSetAutoSleepDisabled(true);
+                        view.footer = NULL;
+                        view.screen = UiScreen_Busy;
+                    }
+                } else if (view.selected < count && !sourceSelect(sources[view.selected].name)) {
                     view.title = "The choice was not saved";
                     view.text = "It counts until this app closes. The SD card is full or "
                                 "write-protected.";
@@ -1428,12 +1512,13 @@ static void runScreen(Framebuffer* framebuffer) {
                 if (list == List_Zips) askAboutZip(&view);
                 else askAboutRelease(&view);
             }
+        } else if (view.screen == UiScreen_Info) {
+            if (pressed || (down & HidNpadButton_B)) {
+                list = plugins ? List_Plugins : List_Sources;
+                if (plugins) showPlugins(&view, list_row);
+                else showAgain(&view, list, list_row);
+            }
         } else if (view.screen == UiScreen_Offer) {
-            if (scroll & HidNpadButton_AnyUp) scrollNotes(&view, (int)view.first_note - 1);
-            if (scroll & HidNpadButton_AnyDown) scrollNotes(&view, (int)view.first_note + 1);
-            if (pulling && touched)
-                scrollNotes(&view, pull_first +
-                            (pull_y - (int)touch.touches[0].y) / UI_NOTE_STEP);
             if (down & HidNpadButton_AnyLeft) view.selected = 0;
             if (down & HidNpadButton_AnyRight) view.selected = 1;
             if (tapped >= 0) view.selected = (unsigned)tapped;
@@ -1444,10 +1529,7 @@ static void runScreen(Framebuffer* framebuffer) {
                 list = List_Plugins;
                 showPlugins(&view, list_row);
             } else if (cancel && list != List_None) {
-                const unsigned first_row = view.first_row;
-                showList(&view, list);
-                view.first_row = first_row;
-                view.selected = list_row;
+                showAgain(&view, list, list_row);
             } else if (cancel) {
                 showMenu(&view, offered == Job_InstallApp ? Job_CheckApp : Job_Check);
                 check = true;
@@ -1514,15 +1596,20 @@ static void runScreen(Framebuffer* framebuffer) {
             if (worker.finished) {
                 appletSetAutoSleepDisabled(false);
                 view.button = worker.offer == Job_RunPlugin ? "End it at once" :
+                    worker.offer == Job_LoadInfo ? "Back" :
                     worker.offer ? "Download and install" :
                     worker.exit_home ? "Close" : !worker.new_app ? "OK" :
                     envHasNextLoad() ? "Restart app" : "Close";
                 view.other = "Not now";
                 view.selected = worker.offer == Job_RunPlugin || worker.careful;
-                view.screen = worker.offer ? UiScreen_Offer : UiScreen_Result;
+                view.screen = worker.offer == Job_LoadInfo ? UiScreen_Info :
+                    worker.offer ? UiScreen_Offer : UiScreen_Result;
+                view.address = g_info_page.address + strlen("https://");
+                view.code = &g_info_page.code;
                 offered = worker.offer;
                 showNotes(&view, offered == Job_InstallApp ? g_app_release.notes :
                           offered == Job_InstallUltrahand ? g_ultrahand.notes :
+                          offered == Job_LoadInfo ? g_info_page.notes :
                           offered == Job_Install ? g_release.notes : "");
                 list = (List)worker.list;
                 if (list == List_Plugins) showPlugins(&view, list_row);

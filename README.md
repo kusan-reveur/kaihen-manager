@@ -17,7 +17,7 @@ A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ounce
 <img src="screenshots/menu.png" width="49%" alt="The menu, with an available update, and the blacklist's status at the top right"> <img src="screenshots/update.png" width="49%" alt="An update with its release notes">
 <img src="screenshots/releases.png" width="49%" alt="The list of a fork's releases"> <img src="screenshots/sources.png" width="49%" alt="The list of sources">
 <img src="screenshots/backups.png" width="49%" alt="The list of backups"> <img src="screenshots/blacklist.png" width="49%" alt="What the blacklist says about each game">
-<img src="screenshots/plugins.png" width="49%" alt="Ultrahand and the list of plugins, with buttons to start, stop, restart and delete them and a switch for the automatic start">
+<img src="screenshots/plugins.png" width="49%" alt="Ultrahand and the list of plugins, with buttons to start, stop, restart and delete them and a switch for the automatic start"> <img src="screenshots/info.png" width="49%" alt="The Info page: a project's latest release notes, and a QR code for its GitHub page">
 
 (Drawn on a computer by the app's own code, with example data. The console's font and button symbols look a little different.)
 
@@ -51,6 +51,8 @@ When the app opens, it asks GitHub for the latest release of kaiHEN from the cho
 Before every installation from GitHub, also of an older version, the app shows what the release's authors wrote about it. Scroll with Up and Down, or with a finger. Very long notes are cut off: the rest is on GitHub.
 
 ### Sources
+
+In the list of sources, **Choose** picks one. **Info** shows the notes of its latest release, and a QR code that opens its full GitHub page on a phone. The console itself does not open web pages.
 
 To add a fork, write its `OWNER/NAME` on a line of `/config/kaihen-manager/sources.txt` on the SD card. It needs GitHub releases with a zip of kaiHEN's files. **A kaiHEN can do anything on your console, so only add forks of people that you trust.**
 
@@ -86,6 +88,7 @@ Each plugin has its buttons in its row. Touch one, or choose it with the arrows 
 
 - It says that it needs kaiHEN 1.0.0 or newer. No such version was out on 2026-12-29, so it may not work yet: the app warns you before it installs it. If it makes trouble, turn off its automatic start or delete it in the list.
 - The app takes the newest release that has files for Switch 2 (`sdout-ounce.zip`) from its GitHub page, and checks the download. It takes a prerelease only when no other release has these files.
+- **Info** shows the notes of that release, and a QR code for its full GitHub page. This works before you install it, too.
 - An update keeps your settings, packages, other overlays and chosen sounds.
 - Its row has the same buttons as the other plugins. kaiHEN runs it as the plugin `nx-ovlloader`, which is not in the list a second time.
 - When the running kaiHEN can start plugins, Ultrahand runs at once. Otherwise choose **Reload kaiHEN** in the menu.

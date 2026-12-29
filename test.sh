@@ -410,9 +410,18 @@ run_line 1 "survives odd lists and records" '20 | SmileBASIC: blocked | Civ 7: a
 
 # The menu: left, right, up and down from each button, then what a finger touches.
 run "moves through a row's buttons" \
-    '31:001 012 123 234 344 30:111 112 123 234 344 26:111 113 113 134 344 24:333 333 333 334 344 16:444 444 444 444 444 1:000 000 000 000 000 0:000 111 222 333 444 01234-1-14-1-1' \
+    '126:111 112 123 234 345 456 566 6:111 112 122 222 222 222 222 3:001 011 111 111 111 111 111 102:111 112 125 225 255 256 566 64:666 666 666 666 666 666 666 0:000 111 222 333 444 555 666 123456-1-16-101-1' \
     controls
 run "moves through the menu" '0102 0113 2304 2315 4526 4537 6746 6757 01234567-1-1-1-1' move
+
+# QR codes. qr.py reads them in its own way.
+for length in 0 1 17 18 32 33 53 54 78 79 105 106; do
+    text=$(python3 -c "print(('https://github.com/Some_One/kaihen-fork.' * 3)[:$length])")
+    result=$(./test qr "$text" | python3 "$here/tests/qr.py")
+    [ "$result" = "$text" ] || { echo "FAILED: QR code of $length bytes: $result"; exit 1; }
+done
+echo "ok: makes QR codes of all sizes"
+run "but none of a text that is too long" 'too long' qr "$(python3 -c 'print("x" * 107)')"
 
 # Release notes: GitHub's Markdown becomes plain lines. "#" stands for a heading.
 notes_are() { # notes_are NAME TEXT, with | between the lines; the Markdown is on stdin

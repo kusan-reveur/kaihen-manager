@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "blacklist.h"
+#include "qr.h"
 
 #define UI_WIDTH 1280
 #define UI_HEIGHT 720
@@ -43,6 +44,8 @@
 
 /// What a row of UiScreen_List can have at its right, in this order.
 typedef enum {
+    UiControl_Choose,  ///< A button, only beside UiControl_Info.
+    UiControl_Info,    ///< A button for UiScreen_Info.
     UiControl_Update,  ///< A button that installs or updates.
     UiControl_Run,     ///< A button that starts or stops.
     UiControl_Restart,
@@ -74,7 +77,8 @@ typedef struct {
     bool app_update_ready;
     const char* footer;    ///< Bottom left, or null. In two lines when it is long.
     const Blacklist* blacklist; ///< Shown below the installed version, or null.
-    enum { UiScreen_Menu, UiScreen_Busy, UiScreen_List, UiScreen_Offer, UiScreen_Result } screen;
+    enum { UiScreen_Menu, UiScreen_Busy, UiScreen_List, UiScreen_Offer, UiScreen_Result,
+           UiScreen_Info } screen;
     unsigned selected;     ///< The selected button or row.
     const UiRow* rows;     ///< UiScreen_List
     unsigned row_count;
@@ -86,10 +90,12 @@ typedef struct {
     float fraction;        ///< UiScreen_Busy: 0 to 1, or negative when unknown.
     bool locked;           ///< UiScreen_Busy: the HOME Button is blocked.
     bool good;             ///< UiScreen_Result
-    const char* button;    ///< UiScreen_Result, and UiScreen_Offer's first one.
+    const char* button;    ///< UiScreen_Result, UiScreen_Info, and UiScreen_Offer's first one.
     const char* other;     ///< UiScreen_Offer's second one.
     bool danger;           ///< UiScreen_Offer: the first one deletes something.
-    unsigned note_count;   ///< UiScreen_Offer: what uiSetNotes returned, or 0.
+    const char* address;   ///< UiScreen_Info: of the full page, without "https://",
+    const QrCode* code;    ///< and the code for it.
+    unsigned note_count;   ///< UiScreen_Offer, UiScreen_Info: what uiSetNotes returned, or 0.
     unsigned first_note;   ///< The topmost line of the notes on the screen.
     double seconds;        ///< For the animations.
 } UiView;

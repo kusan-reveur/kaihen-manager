@@ -277,20 +277,30 @@ int main(int argc, char** argv) {
     }
     // controls: the same for the buttons in a row, for rows with some of them.
     if (argc == 2 && !strcmp(argv[1], "controls")) {
-        static const unsigned Some[] = {31, 30, 26, 24, 16, 1, 0};
-        for (int i = 0; i < 7; i++) {
+        static const unsigned Some[] = {126, 6, 3, 102, 64, 0};
+        for (int i = 0; i < 6; i++) {
             const UiRow row = {.controls = Some[i]};
             printf("%u:", Some[i]);
             for (unsigned j = 0; j < UiControl_Count; j++)
                 printf("%u%u%u ", uiControlMove(&row, j, -1), uiControlMove(&row, j, 0),
                        uiControlMove(&row, j, 1));
         }
-        const UiRow rows[7] = {[2] = {.controls = 31}, [3] = {.controls = 16}};
+        const UiRow rows[7] = {[2] = {.controls = 126}, [3] = {.controls = 64}, [4] = {.controls = 3}};
         const UiView view = {.screen = UiScreen_List, .rows = rows, .row_count = 7, .first_row = 2};
-        static const int Points[][2] = {{680, 200}, {800, 200}, {930, 200}, {1073, 200}, {1188, 200}, {400, 200},
-                                        {800, 294}, {1188, 294}, {1188, 249}, {1188, 388}};
-        for (int i = 0; i < 10; i++) printf("%d", uiControlAt(&view, Points[i][0], Points[i][1]));
+        static const int Points[][2] = {{570, 200}, {680, 200}, {800, 200}, {930, 200}, {1073, 200},
+                                        {1188, 200}, {400, 200}, {800, 294}, {1188, 294},
+                                        {1188, 249}, {1000, 388}, {1150, 388}, {570, 388}};
+        for (int i = 0; i < 13; i++) printf("%d", uiControlAt(&view, Points[i][0], Points[i][1]));
         puts("");
+        return 0;
+    }
+    // qr TEXT: the code's rows, for qr.py.
+    if (argc == 3 && !strcmp(argv[1], "qr")) {
+        static QrCode code;
+        if (!qrMake(argv[2], &code)) puts("too long");
+        for (int row = 0; row < code.size; row++, puts(""))
+            for (int column = 0; column < code.size; column++)
+                putchar(code.dark[row][column] ? '#' : '.');
         return 0;
     }
     // delete FOLDER
@@ -412,12 +422,14 @@ int main(int argc, char** argv) {
                     "SeanHeuc/kaihen.\n"
                     "The installed kaiHEN is backed up first. All plugins will be restarted.\n"
                     "If it has no hot reload, the console must be restarted too."});
+        #define SOURCE .controls = 1u << UiControl_Choose | 1u << UiControl_Info
         static const UiRow sources[4] = {
-            {"ouncebrew/kaihen", "", "", "The official kaiHEN"},
+            {"ouncebrew/kaihen", "", "", "The official kaiHEN", SOURCE},
             {"SeanHeuc/kaihen", "Chosen", "Installed",
-             "A fork, by other people than the official kaiHEN"},
-            {"Ben216k/kaihen", "", "", "A fork, by other people than the official kaiHEN"},
-            {"someone-with-a-very-long-name/kaihen-fork", "", "", "A fork that you added"}};
+             "A fork, by other people than the official kaiHEN", SOURCE},
+            {"Ben216k/kaihen", "", "", "A fork, by other people than the official kaiHEN", SOURCE},
+            {"someone-with-a-very-long-name/kaihen-fork", "Chosen", "Installed",
+             "A fork that you added", SOURCE}};
         writeScreen("sources.ppm", (UiView){.screen = UiScreen_List, .rows = sources,
             .blacklist = &blocked, .row_count = 4, .selected = 1,
             .title = "Choose where kaiHEN comes from",
@@ -445,7 +457,7 @@ int main(int argc, char** argv) {
 #define RESTART 1u << UiControl_Restart
         static const UiRow plugins[7] = {
             {"Ultrahand", "Running", "2.7.0", "To open it: " ULTRAHAND_OPEN,
-             PLUGIN(1u << UiControl_Update | RUN | RESTART), "Update", .runs = true, .on = true},
+             PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update", .runs = true, .on = true},
             {"edizon-overlay", "", "1.0.13", "0.6 MB", PLUGIN(RUN), .runs = false, .on = false},
             {"fps-counter", "", "", "0.1 MB, works inside games", PLUGIN(0), .runs = false, .on = true},
             {"remote-ops", "", "",
@@ -471,7 +483,7 @@ int main(int argc, char** argv) {
         strcpy(old_plugins[0].button, "Install");
         strcpy(old_plugins[0].text, "A popular menu that opens over any game");
         old_plugins[0].note[0] = old_plugins[0].mark[0] = 0;
-        old_plugins[0].controls = 1u << UiControl_Update;
+        old_plugins[0].controls = 1u << UiControl_Info | 1u << UiControl_Update;
         for (int i = 1; i < 4; i++) old_plugins[i].controls = PLUGIN(0), old_plugins[i].mark[0] = 0;
         writeScreen("plugins3.ppm", (UiView){.screen = UiScreen_List, .rows = old_plugins,
             .blacklist = &blocked, .row_count = 4, .title = "Plugins", .selected = 0,
@@ -485,6 +497,21 @@ int main(int argc, char** argv) {
             "20261227.chlorine: it may not work.\nTo open it: " ULTRAHAND_OPEN ".",
             .button = "Download and install", .other = "Not now", .selected = 1,
             .note_count = uiSetNotes(about)});
+        static QrCode code;
+        qrMake("https://github.com/ppkantorski/Ultrahand-Overlay", &code);
+        writeScreen("info.ppm", (UiView){.screen = UiScreen_Info, .blacklist = &blocked,
+            .title = "Ultrahand", .text = "The latest release for Switch 2 is 2.7.0, a "
+            "prerelease.\nScan the code for the full page.", .button = "Back", .code = &code,
+            .address = "github.com/ppkantorski/Ultrahand-Overlay",
+            .note_count = uiSetNotes(about)});
+        const char* const offline = "The release notes could not be loaded.\n"
+            "api.github.com did not answer. Is the console online?";
+        qrMake("https://github.com/someone-with-a-very-long-name/kaihen-fork", &code);
+        writeScreen("info2.ppm", (UiView){.screen = UiScreen_Info, .blacklist = &blocked,
+            .title = "someone-with-a-very-long-name/kaihen-fork", .button = "Back",
+            .text = "Scan the code for the full page.", .code = &code,
+            .address = "github.com/someone-with-a-very-long-name/kaihen-fork",
+            .note_count = uiSetNotes(offline)});
         writeScreen("ultrahand_done.ppm", (UiView){.screen = UiScreen_Result, .good = true,
             .blacklist = &blocked, .title = "Ultrahand 2.7.0 was installed", .button = "OK",
             .text = "It starts when the console has restarted and kaiHEN runs again.\n"

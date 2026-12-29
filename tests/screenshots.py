@@ -16,7 +16,7 @@ import tempfile
 import zlib
 
 SCREENS = ["menu", "update", "releases", "backups", "blacklist", "sources",
-           "plugins"]
+           "plugins", "info"]
 # The console's code for a button symbol, and the character that stands in for it.
 SYMBOLS = {0xE0E0: "\u24b6", 0xE0E1: "\u24b7", 0xE0E2: "\u24cd", 0xE0E3: "\u24ce", 0xE0EF: "\u2295"}
 
