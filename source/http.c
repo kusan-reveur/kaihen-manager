@@ -116,7 +116,8 @@ static Connection* connectTo(const Url* url, char* error, size_t error_size) {
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_STREAM;
     if (getaddrinfo(url->host, url->port, &hints, &addresses)) {
-        snprintf(error, error_size, "%s was not found. Is the console online?", url->host);
+        snprintf(error, error_size, "%s was not found. Is the console online?"
+                 HTTP_BEFORE_ONLINE, url->host);
         disconnect(c);
         return NULL;
     }
@@ -133,7 +134,8 @@ static Connection* connectTo(const Url* url, char* error, size_t error_size) {
     }
     freeaddrinfo(addresses);
     if (c->socket < 0) {
-        snprintf(error, error_size, "Could not connect to %s:%s.", url->host, url->port);
+        snprintf(error, error_size, "Could not connect to %s:%s." HTTP_BEFORE_ONLINE, url->host,
+                 url->port);
         disconnect(c);
         return NULL;
     }

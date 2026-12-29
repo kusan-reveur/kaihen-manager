@@ -34,6 +34,14 @@ Copy `kaihen-manager.nro` to `/switch/` on the SD card and open it from hbmenu. 
 
 To reload without a restart, both the running kaiHEN and the new one need [hot reload](https://github.com/ouncebrew/kaihen/pull/65). A release without it is installed too, and the app then asks for a restart of the console.
 
+### Before you connect the console
+
+**Set the console's DNS to [90DNS](https://gitlab.com/a/90dns), or to a private DNS that blocks Nintendo, and turn off IPv6 in the same settings.** Otherwise the console talks to Nintendo, which may ban it or send it a system update. The app shows this warning when it finds no connection.
+
+Follow [90DNS's own steps](https://gitlab.com/a/90dns#usage-on-switch) exactly: their order matters, and they include a restart of the console, so do this before you start kaiHEN. KaiHEN Manager works with 90DNS, which does not block GitHub. Other people run 90DNS, and no DNS is a guarantee against a ban.
+
+To stay offline, copy a release zip to the SD card with a computer and use **Install from release zip**.
+
 ### Update check and release notes
 
 When the app opens, it asks GitHub for the latest release of kaiHEN from the chosen source, and of the app itself. The menu says under **Check for update** and **Update this app** whether there is something new. You can use the menu meanwhile, and nothing is downloaded or installed without a question. Without a connection the menu just does not say anything about updates; the app asks again when you come back to it from the HOME Menu.

@@ -5,6 +5,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/// Ends the errors of a console that may be offline: what to do before it goes online.
+#define HTTP_BEFORE_ONLINE \
+    "\nBefore you connect: set the DNS to 90DNS or a private DNS that blocks Nintendo, and " \
+    "turn off IPv6. Without this, the console may be banned.\nGuide: gitlab.com/a/90dns"
+
 /// Takes the next bytes of a reply. False stops the download.
 typedef bool (*HttpSink)(void* context, const void* bytes, size_t size);
 

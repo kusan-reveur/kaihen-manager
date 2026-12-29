@@ -264,7 +264,18 @@ run "offers the newer one again" 'result 2 source SeanHeuc/kaihen version 202612
 run "finds it beside the menu too" 'found 20261219.1 2 SeanHeuc/kaihen error ""' latest $server_url SeanHeuc/kaihen
 run "and another source's release" 'found 20261227.chlorine 2 Ben216k/kaihen error ""' latest $server_url Ben216k/kaihen
 run "and says why it finds none" 'nothing  -1  error "empty/kaihen has no releases' latest $server_url empty/kaihen
-run "also when the console is offline" 'nothing  -1  error "Could not connect' latest http://127.0.0.1:18098 SeanHeuc/kaihen
+# What to do before the console goes online comes with every error of an offline one.
+offline() { # offline NAME FIRST_LINE SERVER
+    result=$(./test latest "$3" SeanHeuc/kaihen | tr '\n' ' ')
+    check "$1" "$2"
+    check "and warns to block Nintendo first" 'set the DNS to 90DNS or a private DNS that blocks Nintendo'
+    check "and where to read how" 'gitlab.com/a/90dns"'
+}
+offline "also when the console is offline" 'nothing  -1  error "Could not connect' http://127.0.0.1:18098
+offline "or finds no server" 'error "no-such-host.invalid was not found. Is the console online?' http://no-such-host.invalid
+result=$(./test latest $server_url empty/kaihen)
+case "$result" in *90DNS*) echo "FAILED: warns about the DNS when online"; exit 1 ;; esac
+echo "ok: does not warn when the server answers"
 run "and leaves the choice as it is" 'chosen SeanHeuc/kaihen' sources
 # Release notes.
 run "has no notes when there are none" 'bytes 0' notes $server_url kaihen

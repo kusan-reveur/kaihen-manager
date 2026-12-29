@@ -8,6 +8,7 @@
 #include <switch.h>
 #include <kaihen.h>
 #include "blacklist.h"
+#include "http.h"
 #include "manager.h"
 #include "ui.h"
 #include "update.h"
@@ -557,8 +558,8 @@ static void workerMain(void* argument) {
     }
     const Result rc = socketInitializeDefault();
     if (R_FAILED(rc)) {
-        char text[96];
-        snprintf(text, sizeof(text), "The network is not available (0x%x).", rc);
+        char text[320];
+        snprintf(text, sizeof(text), "The network is not available (0x%x)." HTTP_BEFORE_ONLINE, rc);
         finish(false, false, "No connection", text);
         return;
     }

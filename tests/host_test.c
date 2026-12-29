@@ -7,6 +7,7 @@
 #include <string.h>
 #include "../source/blacklist.h"
 #include "../source/files.h"
+#include "../source/http.h"
 #include "../source/manager.h"
 #include "../source/notes.h"
 #include "../source/ui.h"
@@ -384,6 +385,9 @@ int main(int argc, char** argv) {
             .title = "kaiHEN reload complete", .button = "Close",
             .text = "kaiHEN 1.0.1 was installed.\nPlugins: 4 started, 1 failed.\n"
                     "Mods are off until the console restarts."});
+        writeScreen("offline.ppm", (UiView){.screen = UiScreen_Result, .blacklist = &blocked,
+            .title = "The check failed", .button = "OK",
+            .text = "api.github.com was not found. Is the console online?" HTTP_BEFORE_ONLINE});
         writeScreen("failed.ppm", (UiView){.screen = UiScreen_Result, .title = "Restart needed",
             .button = "OK", .text = "kaiHEN 1.0.1 was installed.\nThe running kaiHEN cannot "
                                     "reload itself. Restart the console once."});
