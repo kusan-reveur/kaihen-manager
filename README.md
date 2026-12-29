@@ -42,6 +42,8 @@ kaiHEN is gone after every restart of the console. An autoloader, such as the on
 
 [The notes of kaiHEN 1.0.0](https://github.com/ouncebrew/kaihen/releases/tag/1.0.0) say that most autoloaders need an update to start it, and that only SmileBASIC 4 is officially supported. So **look at your autoloader's page before you install 1.0.0**. The app reminds you before it installs it over an older one. If your autoloader cannot start it, go back to your old kaiHEN with a [backup](#backups): in the app while kaiHEN still runs, or else with a computer.
 
+The zip of 1.0.0 still says in its `system.json` that it is 20261201.1, without hot reload. The app writes the right version there when it installs it, so that other apps see it too. It changes nothing else in kaiHEN's files.
+
 ### hbmenu
 
 hbmenu is the menu that opens your homebrew. Every kaiHEN release has one, and 1.0.0 has a new one. The app installs it together with kaiHEN, as `/hbmenu.nro` on the SD card, and puts the old one into the backup. An older version, or a fork, brings its own hbmenu, which can be an older one.

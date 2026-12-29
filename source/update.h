@@ -45,7 +45,8 @@ typedef struct {
 typedef struct {
     char name[256];
     char folder[256]; ///< What the zip has before "kaihen/": "sdcard/" in a release.
-    char version[64]; ///< From its system.json. The zip's name does not matter.
+    char version[64]; ///< From its system.json. The zip's name only matters when that has
+                      ///< a date, and the name a version from 1.0.0 on.
     double megabytes;
     bool latest;      ///< No other zip has a newer version.
     bool installed;   ///< The installed version.

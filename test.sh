@@ -160,8 +160,22 @@ mkdir -p sd/kaihen/bin/hen sd/kaihen/plugins sd/switch
 reset
 rm release/*
 cp "$official" release/kaiHEN-1.0.2.zip
-expect "refuses another release's version" 'not a kaiHEN release'
-unchanged
+expect "installs a release whose zip says another version" 'result 3 version 1.0.2 locked 1 error ""'
+grep -q '"version": "1.0.2"' sd/kaihen/system.json
+grep -q '"components"' sd/kaihen/system.json
+./test reload | grep -q no
+expect "and knows it afterwards" 'result 1 version 1.0.2'
+reset
+for without in sdcard/kaihen/bin/hen/main sdcard/kaihen/system.json; do
+    python3 - "$official" $without <<'EOF'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as a, zipfile.ZipFile("release/kaiHEN-1.0.2.zip", "w") as b:
+    for e in a.infolist():
+        if e.filename != sys.argv[2]: b.writestr(e, a.read(e))
+EOF
+    expect "refuses a zip without $without" 'not a kaiHEN release'
+    unchanged
+done
 python3 - "$official" <<'EOF'
 import sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as a, zipfile.ZipFile("release/kaiHEN-1.0.2.zip", "w") as b:
@@ -318,7 +332,19 @@ expect_after_zip
 
 # 1.0.0, whose zip has another kind of name and which needs another autoloader.
 cp -r sd sd-before
-publish ouncebrew 1.0.0 202612291900 kaihen_1_0_0.zip
+# Like the real one, it has the system.json of an older version without hot reload.
+publish ouncebrew 20261201.1 202612291900 kaihen_1_0_0.zip
+python3 "$here/tests/nso.py" reload-hen packed '' /kaihen/hen-reload.txt
+python3 - release/ouncebrew/kaihen/kaihen_1_0_0.zip <<'EOF'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as a: files = [(e, a.read(e)) for e in a.infolist()]
+with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED) as b:
+    for e, d in files:
+        if e.filename.endswith("system.json"): d = b'{"version": "20261201.1", "components": []}'
+        if e.filename.endswith("bin/hen/main"): d = open("reload-hen", "rb").read()
+        b.writestr(e, d)
+EOF
+touch -t 202612291900 release/ouncebrew/kaihen/kaihen_1_0_0.zip
 echo kaihen_1_0_1.zip > release/ouncebrew/kaihen/1.0.0.also
 cp release/ouncebrew/kaihen/kaihen_1_0_0.zip release/ouncebrew/kaihen/kaihen_1_0_1.zip
 touch -t 202612290800 release/ouncebrew/kaihen/kaihen_1_0_1.zip
@@ -328,7 +354,19 @@ check "finds the zip of 1.0.0 and not another version's in it" "[kaihen_1_0_0.zi
 rm release/ouncebrew/kaihen/1.0.0.also release/ouncebrew/kaihen/kaihen_1_0_1.zip
 run "warns that 1.0.0 needs another autoloader" \
     'result 2 source ouncebrew/kaihen version 1.0.0 new loader error ""' check $server_url
+cp release/ouncebrew/kaihen/kaihen_1_0_0.zip sd/kaihen_1_0_0.zip
+result=$(./test list | grep '^\[' | tr '\n' '|')
+check "knows its version on the SD card too" '[kaihen_1_0_0.zip] 1.0.0 latest|'
 expect "installs 1.0.0" 'result 3 version 1.0.0 locked 1 error ""'
+cmp reload-hen sd/kaihen/bin/hen/main
+[ "$(./test reload)" = yes ]
+echo "ok: and sees that kaiHEN can reload into it"
+run "knows where 1.0.0 is from" '1.0.0 from ouncebrew/kaihen' installed
+expect "is up to date with 1.0.0" 'result 1 version 1.0.0'
+reset
+run "installs 1.0.0 from the SD card" 'result 3 version 1.0.0 locked 1 error ""' zip kaihen_1_0_0.zip delete
+[ "$(./test reload)" = yes ]
+grep -q '"version": "1.0.0"' sd/kaihen/system.json
 publish ouncebrew 1.0.1 202612292000
 run "does not warn after 1.0.0" \
     'result 2 source ouncebrew/kaihen version 1.0.1 error ""' check $server_url

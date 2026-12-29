@@ -13,6 +13,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `source/backup.c`: copies of the installed kaiHEN
 - `source/plugins.c`: the plugins on the SD card, their versions and automatic start, and
   deleting them
+- `source/nso.c`: finds texts in kaiHEN's program and in plugins, which are packed
 - `source/known.c`: the plugins that the app installs and updates, with their texts, and the
   check of their releases
 - `source/ultrahand.c`, `source/hometiles.c`: what is special about Ultrahand and Home Tiles
@@ -55,6 +56,16 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   is always offered. Only with an unknown source are version numbers compared.
 - Releases have `bootstrap.bin` in `kaihen/bin/`, in `kaihen/`, beside `sdcard/`, or in two
   of these. `replaceOtherBootstrap` keeps an old copy from starting instead of the new one.
+- The real `kaihen_1_0_0.zip` is the zip of 20261201.1 with new programs in it. Its `system.json`
+  still says "20261201.1" and has no `hen_reload`, which 2.7.0 refused on the owner's console. So
+  the tag of a release counts, not the version in its zip, and for a zip on the SD card a name
+  such as `kaihen_1_0_0.zip` (`readNameVersion`). Without `hen_reload`, HEN's program tells
+  whether it has hot reload (`RELOAD_REPORT`). `correctSystemFile` writes both into the installed
+  `system.json`, as everything else reads them there. A HEN also refuses by itself to reload into
+  one that cannot take over.
+- That zip has `bootstrap.bin` only beside `sdcard/`, not on the card as kaiHEN's source says.
+  Loaders that read it from the card miss it after a copy by hand; this app puts it there.
+- `third_party/libkaihen` has protocol 14, and 1.0.0 has 15, which only adds to it.
 - The owner wants hbmenu updated with kaiHEN, since 2.7.0. Every release's `sdcard/hbmenu.nro`
   goes to `/hbmenu.nro` (`HBMENU_FILE`), also an older one from a fork. `hasOtherMenu` keeps a
   menu whose name does not end with "hbmenu": ouncebrew's is "nx-hbmenu", and Sphaira is
@@ -65,8 +76,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   and RO. The notes of 1.0.0 say that most need an update for it, so `updateNeedsNewLoader` adds
   `LOADER_WARNING` to the questions before it is installed over an older one. The reason is not
   known. By the source on 2026-12-29, what loaders use did not change since 20261201.1: the
-  arguments (`bootstrap/source/startup.hpp`), the size limit of `bootstrap.bin`, and the paths,
-  but for one more copy at `kaihen/bootstrap.bin`. HEN now starts the plugins, not the bootstrap. Civ-Autoloader 1.7.7 and seedsow-semi-untethered
+  arguments (`bootstrap/source/startup.hpp`), the size limit of `bootstrap.bin`, and the paths. HEN now starts the plugins, not the bootstrap. Civ-Autoloader 1.7.7 and seedsow-semi-untethered
   read all files from the SD card, so they may work as they are; nobody had said so yet. When
   loaders are known to work, change the warning and the README.
 - Unlike KaiHEN Updater, an online installation accepts a release without hot reload, and
@@ -247,7 +257,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 2.7.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 2.7.1 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -357,9 +367,10 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 - 2.7.0 warns about SeedSwap's plugin, no longer asks for a needless console restart, finds kaiHEN
   1.0.0 and warns about its autoloader, and installs hbmenu. It was released on 2026-12-29, and
   2.6.1 never was: the owner had two builds with that number. Nobody has confirmed yet that
-  installing 1.0.0 or hbmenu works on a console; the owner wants to check that. The
-  real list of releases was read correctly. The real `kaihen_1_0_0.zip` was not opened: if its
-  `system.json` has another version than "1.0.0", `unpackAndInstall` refuses it.
+  installing 1.0.0 or hbmenu works on a console; the owner wants to check that. It
+  refused the real `kaihen_1_0_0.zip`, as the owner found.
+- 2.7.1 installs that zip. On a computer, the host test installed the real one over the real
+  20261219.1, reloadable and with the right files, and went back. Not tried on a console yet.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
   were read correctly on 2026-12-29.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep
