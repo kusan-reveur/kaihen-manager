@@ -196,14 +196,17 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 - It builds without warnings with ounce-devkit in Docker (devkitA64 GCC 16.2.0, libounce
   20261127), on 2026-12-29. Upstream's source built the same way has the same section
   sizes as its released NRO.
-- It has not been run on a console yet. Reloading from one fork into another is untested, and
-  so is reading the blacklist from the console. The host test uses made-up lists; two real
-  ones that a user of blacklist-tool published were read correctly on 2026-12-29.
+- The owner said on 2026-12-29, just after the release of 2.0.0, that it works on their Switch 2.
+  They did not say which functions they tried. Nothing is known about reloading from one fork
+  into another, reading the console's blacklist, opening the new version after an update of
+  this app, the thread of the update check, or scrolling by touch. `source/main.c` is not in the
+  host test, so ask the owner about these before you rely on them.
+- The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
+  were read correctly on 2026-12-29.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep
-  it there. Only "has not been tested on a real console yet" can go once that is no longer true.
+  it there. It says that the app was tried on one console only: change that when it is no longer
+  true.
 - The logo is this project's own, chosen by the owner: a K with an arrow. `icon.svg` is the
   original, for the README too, and `icon.jpg` is what the NRO carries. After a change, draw
   the SVG at 256x256 and save it as a baseline JPEG without metadata.
-- Opening the new version after an update of this app is untested as well, and so are the
-  thread of the update check and scrolling by touch: `source/main.c` is not in the host test.
 - There is no CI. The first release is 1.4.0, of 2026-12-29.
