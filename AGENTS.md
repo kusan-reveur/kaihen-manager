@@ -269,7 +269,8 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 - 2.4.0, with Ultrahand, was released on 2026-12-29 too. Ultrahand's real list of releases was read
   correctly, and gave the prerelease 2.7.0. The installation was only tested with made-up zips that
   have the names of the real one's files, not with the real one or on a console.
-- 2.4.1, with all buttons in Ultrahand's row, is not released.
+- 2.4.1, with all buttons in Ultrahand's row, was released on 2026-12-29 too. Nobody has confirmed
+  yet that these buttons work on a console.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
   were read correctly on 2026-12-29.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep
