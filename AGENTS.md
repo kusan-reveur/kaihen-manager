@@ -18,6 +18,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `source/blacklist.c`: whether Nintendo's blacklist blocks the games that start kaiHEN
 - `source/ui.c`: draws the screens
 - `tests/`, `test.sh`: the host test, which needs no console
+- `tests/screenshots.py`: draws the pictures in `screenshots/`
 - `third_party/`: copies of other projects' files; do not edit them
 
 ## Names
@@ -129,6 +130,18 @@ It expects Linux. On macOS it needs `brew install minizip json-c openssl@3`, the
 folders in `CPATH` and `LIBRARY_PATH`, and GNU's `xargs` and `wc` in `PATH` (`findutils`
 and `coreutils`).
 
+## Screenshots
+
+The README's pictures are not from a console. `tests/host_test.c` fills the screens with example
+data and `source/ui.c` draws them. After a change to a screen, build `tests/host_test.c` as
+`test.sh` does, but with the Makefile's `VERSION` as `MANAGER_VERSION`, then
+
+    python3 tests/screenshots.py TEST TEXT_FONT SYMBOL_FONT
+
+On macOS the two fonts are `Arial.ttf` and `Arial Unicode.ttf` in
+`/System/Library/Fonts/Supplemental`. The script gives circled letters the console's codes for
+the button symbols. The texts of `source/main.c` are copied into the example data: change both.
+
 ## State
 
 - The repository is public since 2026-12-29. Its owner made it for their own use.
@@ -142,6 +155,6 @@ and `coreutils`).
   ones that a user of blacklist-tool published were read correctly on 2026-12-29.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep
   it there. Only "has not been tested on a real console yet" can go once that is no longer true.
-- The screenshots are upstream's and show the old name and menu. The icon is upstream's too.
+- The icon is upstream's.
 - Opening the new version after an update of this app is untested as well.
 - There is no CI. The first release is 1.4.0, of 2026-12-29.

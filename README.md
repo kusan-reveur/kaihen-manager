@@ -12,9 +12,10 @@ Chooses, installs, updates and reloads [kaiHEN](https://github.com/ouncebrew/kai
 
 A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ouncebrew, renamed and changed since 2026-12-29. It adds the choice between forks and versions, backups, a check of Nintendo's blacklist, and updates of the app itself.
 
-<img src="screenshots/menu.png" width="49%"> <img src="screenshots/done.png" width="49%">
+<img src="screenshots/menu.png" width="49%" alt="The menu, with the blacklist's status at the top right"> <img src="screenshots/releases.png" width="49%" alt="The list of a fork's releases">
+<img src="screenshots/backups.png" width="49%" alt="The list of backups"> <img src="screenshots/blacklist.png" width="49%" alt="What the blacklist says about each game">
 
-(The screenshots are from KaiHEN Updater: they show its name and its shorter menu.)
+(Drawn on a computer by the app's own code, with example data. The console's font and button symbols look a little different.)
 
 ## Use
 

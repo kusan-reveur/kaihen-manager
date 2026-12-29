@@ -215,24 +215,23 @@ int main(int argc, char** argv) {
                info.error);
         return 0;
     }
-    if (argc == 3 && !strcmp(argv[1], "screens")) {
-        void* font = readFont(argv[2]);
-        if (!uiInitialize(font, font)) return 1;
+    // screens TEXT_FONT [SYMBOL_FONT]
+    if ((argc == 3 || argc == 4) && !strcmp(argv[1], "screens")) {
+        if (!uiInitialize(readFont(argv[2]), readFont(argv[argc - 1]))) return 1;
         static Blacklist blocked, fine, unread;
         static char details[640], advice[640] = "kaiHEN 20261201.1 was installed.\n"
                                                 "The zip could not be deleted.\n";
         const uint8_t firmware[3] = {23, 0, 1};
         blacklistRead(NULL, NULL, false, 0, firmware, &unread);
-        blacklistRead("{\"compatibility_version\": 1, \"version\": 10, \"records\": []}", NULL,
-                      true, 10, firmware, &fine);
-        blacklistRead(NULL, "{\"compatibility_version\": 1, \"version\": 13, \"records\": ["
-            "{\"application_id\": \"0x0100c9100b06a000\", \"function_id\": \"Launch\","
-            " \"type\": \"SystemUpdateRequired\","
-            " \"system\": {\"major\": 23, \"minor\": 0, \"micro\": 1}},"
-            "{\"application_id\": \"0x0100c3601518c000\", \"function_id\": \"Launch\","
-            " \"type\": \"ApplicationUpdateRequired\"}]}", true, 10, firmware, &blocked);
-        // As if the system's list had been read too.
-        blocked.games[2].status = blocked.games[3].status = Blacklist_Allowed;
+        const char* system = "{\"compatibility_version\": 1, \"version\": 10, \"records\": []}";
+        blacklistRead(system, NULL, true, 10, firmware, &fine);
+#define UP_TO_23_0_1 "\"function_id\": \"Launch\", \"type\": \"SystemUpdateRequired\", " \
+                     "\"system\": {\"major\": 23, \"minor\": 0, \"micro\": 1}}"
+        blacklistRead(system, "{\"compatibility_version\": 1, \"version\": 13, \"records\": ["
+            "{\"application_id\": \"0x0100c9100b06a000\", " UP_TO_23_0_1 ", "
+            "{\"application_id\": \"0x0100b4b00f9f6000\", " UP_TO_23_0_1 ", "
+            "{\"application_id\": \"0x0100c3601518c000\", " UP_TO_23_0_1 "]}", true, 10, firmware,
+            &blocked);
         blacklistDescribe(&blocked, details, sizeof(details));
         blacklistAdvice(&blocked, advice + strlen(advice), sizeof(advice) - strlen(advice));
         writeScreen("menu.ppm", (UiView){.screen = UiScreen_Menu,
@@ -269,7 +268,7 @@ int main(int argc, char** argv) {
         writeScreen("sources.ppm", (UiView){.screen = UiScreen_List, .rows = sources,
             .row_count = 4, .title = "Choose where kaiHEN comes from", .selected = 1,
             .footer = "More can be added in " SOURCES_FILE " on the SD card."});
-        static const UiRow backups[4] = {
+        static const UiRow backups[3] = {
             {"Back up now", "", "",
              "Copies the installed kaiHEN, without your settings, plugins and mods"},
             {"kaiHEN 20261219.1", "Installed", "27.5 MB    2026-12-29 18:20",
@@ -277,19 +276,18 @@ int main(int argc, char** argv) {
             {"kaiHEN 20261201.1", "", "27.4 MB    2026-12-29 18:05",
              "Not installed by this app, in 0001-kaiHEN-20261201.1"}};
         writeScreen("backups.ppm", (UiView){.screen = UiScreen_List, .rows = backups,
-            .row_count = 3, .title = "Choose a backup to restore", .selected = 1,
+            .blacklist = &blocked, .row_count = 3, .title = "Choose a backup to restore",
             .footer = "If kaiHEN no longer starts: " BACKUPS_FOLDER "/README.txt, on a computer"});
-        static const UiRow releases[6] = {
-            {"kaiHEN 20261227.chlorine", "Latest, Same version", "21.0 MB    2026-12-28",
-             "kaiHEN-20261227.chlorine.zip"},
-            {"kaiHEN 20261214.chlorine", "Prerelease", "21.0 MB    2026-12-14",
-             "kaiHEN-20261214.chlorine.zip"},
-            {"kaiHEN 20261207.chlorine", "Installed", "21.0 MB    2026-12-07",
-             "kaiHEN-20261207.chlorine.zip"},
-            {"kaiHEN 20261201.1.sysprog", "", "21.0 MB    2026-12-02",
-             "kaiHEN-20261201.1.sysprog.zip"}};
+        static const UiRow releases[5] = {
+            {"kaiHEN 20261219.1", "Latest, Installed", "21.0 MB    2026-12-19",
+             "kaiHEN-20261219.1.zip"},
+            {"kaiHEN 20261208.1", "", "21.0 MB    2026-12-08", "kaiHEN-20261208.1.zip"},
+            {"kaiHEN 20261202.1", "", "21.0 MB    2026-12-02", "kaiHEN-20261202.1.zip"},
+            {"kaiHEN 20261201.2", "", "21.0 MB    2026-12-01", "kaiHEN-20261201.2.zip"},
+            {"kaiHEN 20261201.1", "", "21.0 MB    2026-12-01",
+             "kaiHEN-20261201.1-switch1-switch2E.zip"}};
         writeScreen("releases.ppm", (UiView){.screen = UiScreen_List, .rows = releases,
-            .row_count = 4, .title = "Releases from Ben216k/kaihen"});
+            .blacklist = &blocked, .row_count = 5, .title = "Releases from SeanHeuc/kaihen"});
         writeScreen("nozip.ppm", (UiView){.screen = UiScreen_Result, .button = "OK",
             .title = "No kaiHEN zip found",
             .text = "Put a zip with kaiHEN's files on the root of the SD card, not in a folder."});
