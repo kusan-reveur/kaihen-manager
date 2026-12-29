@@ -117,6 +117,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   refuses a file whose own description has another version than the tag. It does not see
   drafts and prereleases.
 - Write what changed in its description, for users: the app shows it before the update.
+- GitHub's API can go on naming the previous release for about a minute after you publish.
 - Ask the owner before you publish one: every copy of the app then offers it.
 - `managerInstall` renames the old file to `kaihen-manager-old.nro`, then the new one into
   its place, and deletes the old one. After a power cut in between, hbmenu can open that.
