@@ -72,6 +72,8 @@ Do not replace the SD card's whole `kaihen` folder: your plugins, settings and m
 
 The list has every plugin in `/kaihen/plugins` on the SD card. To add one, copy it there with a computer, as `NAME.nso` or as a folder `NAME` with `NAME.nso` in it.
 
+Beside a plugin's name is its version, if its file has one. Many plugins have none: kaiHEN has no rule for it. The app does not look for updates of plugins, as nothing in them says where they came from.
+
 Each plugin has its buttons in its row. Touch one, or choose it with the arrows and press A:
 
 - **Start**, **Stop** and **Restart** do that at once. They are only there when the running kaiHEN can do it: official releases up to 20261201.1 cannot, SeanHeuc's from 20261208.1 and Ben216k's from 20261207.chlorine can.

@@ -573,16 +573,23 @@ static void drawList(const UiView* view) {
         for (unsigned j = UiControl_Count; j-- > 0;)
             if (row->controls & 1u << j) right = Controls[j].x;
         const int mark = row->mark[0] ? (int)textWidth(row->mark, 19) + 28 : 0;
-        const int width = right - r.x - 28 - 20 - (mark ? mark + 18 : 0);
+        int note = row->controls && row->note[0] ? (int)textWidth(row->note, 20) + 1 : 0;
+        if (note > 170) note = 170;
+        const int width = right - r.x - 28 - 20 - (mark ? mark + 18 : 0) - (note ? note + 12 : 0);
         const int size = fittingSize(row->title, 28, 20, width);
-        const int title = (int)textWidth(row->title, size);
+        int title = (int)textWidth(row->title, size);
+        if (title > width) title = width;
         drawCard(r, selected);
         if (current && !selected) drawFrame(r, RADIUS, 3, UI_BLUE, 255);
         drawControls(r, row, current ? view->control : UiControl_Count);
         heading = heading || row->controls & 1u << UiControl_Switch;
         drawShortened((float)r.x + 28, r.y + 38, width, size, UI_TEXT, row->title);
+        if (note) {
+            drawShortened((float)(r.x + 28 + title + 12), r.y + 38, note, 20, soft, row->note);
+            title += 12 + note;
+        }
         if (mark) {
-            const Rect pill = {r.x + 28 + (title < width ? title : width) + 18, r.y + 15, mark, 30};
+            const Rect pill = {r.x + 28 + title + 18, r.y + 15, mark, 30};
             fillRect(pill, 15, selected ? UI_WHITE : UI_GREEN, 44);
             drawText((float)pill.x + 14, r.y + 37, 19, selected ? UI_WHITE : UI_GREEN, row->mark);
         }

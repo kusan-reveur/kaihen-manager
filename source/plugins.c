@@ -3,6 +3,7 @@
 
 #include <dirent.h>
 #include <json-c/json.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,15 +36,19 @@ typedef struct {
     bool games; ///< "attach": true in toolbox.json makes it a part of games.
 } Rules;
 
-static bool contains(const char* data, size_t size, const char* text) {
+static const char* find(const char* data, size_t size, const char* text) {
     const size_t length = strlen(text);
     const char* const end = data + size;
     for (const char* at = data; (size_t)(end - at) >= length; at++) {
         at = memchr(at, *text, (size_t)(end - at) - length + 1);
-        if (!at) return false;
-        if (!memcmp(at, text, length)) return true;
+        if (!at) return NULL;
+        if (!memcmp(at, text, length)) return at;
     }
-    return false;
+    return NULL;
+}
+
+static bool contains(const char* data, size_t size, const char* text) {
+    return find(data, size, text) != NULL;
 }
 
 /// Versions do not tell: forks number theirs alike. But whatever starts kaiHEN has
@@ -154,6 +159,152 @@ static bool toolboxSays(const Paths* paths, const char* key, bool value) {
 }
 
 //-----------------------------------------------------------------------------
+// A plugin's version
+//-----------------------------------------------------------------------------
+
+/// The rest of a length in the LZ4 format: from 15 on, it goes on in the next bytes.
+static bool readLength(const uint8_t* in, size_t in_size, size_t* at, size_t* length) {
+    if (*length < 15) return true;
+    uint8_t more;
+    do {
+        if (*at == in_size) return false;
+        more = in[(*at)++];
+        *length += more;
+    } while (more == 255);
+    return true;
+}
+
+/// Unpacks a block in the LZ4 format, but no more than out_size bytes. Returns how
+/// many there are: only those before the damage, or before the block's end.
+static size_t unpack(const uint8_t* in, size_t in_size, uint8_t* out, size_t out_size) {
+    size_t at = 0, count = 0;
+    while (at < in_size && count < out_size) {
+        const unsigned token = in[at++];
+        size_t literals = token >> 4, match = token & 15;
+        if (!readLength(in, in_size, &at, &literals)) break;
+        if (literals > in_size - at) literals = in_size - at;
+        if (literals > out_size - count) literals = out_size - count;
+        memcpy(out + count, in + at, literals);
+        at += literals;
+        count += literals;
+        if (in_size - at < 2) break;
+        const size_t back = in[at] | (size_t)in[at + 1] << 8;
+        at += 2;
+        if (!back || back > count || !readLength(in, in_size, &at, &match)) break;
+        // Byte by byte: it may repeat what it writes.
+        for (match += 4; match && count < out_size; match--, count++) out[count] = out[count - back];
+    }
+    return count;
+}
+
+/// The read-only data of an NSO, or null. To be freed.
+static char* readOnlyData(const char* path, size_t* size) {
+    enum { Limit = 0x400000, Packed = 2 };
+    uint32_t header[0x40];
+    FILE* file = fopen(path, "rb");
+    if (!file) return NULL;
+    uint8_t *in = NULL, *out = NULL;
+    if (fread(header, sizeof(header), 1, file) == 1 && !memcmp(header, "NSO0", 4)) {
+        const uint32_t offset = header[8], stored = header[25];
+        const size_t in_size = stored < Limit ? stored : Limit;
+        *size = header[10] < Limit ? header[10] : Limit;
+        in = malloc(in_size + 1);
+        out = malloc(*size + 1);
+        if (in && out && !fseek(file, (long)offset, SEEK_SET)) {
+            const size_t count = fread(in, 1, in_size, file);
+            if (header[3] & Packed) {
+                *size = unpack(in, count, out, *size);
+            } else {
+                if (*size > count) *size = count;
+                memcpy(out, in, *size);
+            }
+        } else {
+            *size = 0;
+        }
+    }
+    free(in);
+    fclose(file);
+    return (char*)out;
+}
+
+/// How many characters there are that a version can have.
+static size_t versionLength(const char* text, const char* end) {
+    size_t length = 0;
+    while (text + length < end && text[length] &&
+           strchr("0123456789.+-_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", text[length]))
+        length++;
+    return length;
+}
+
+static bool isDigit(char c) {
+    return c >= '0' && c <= '9';
+}
+
+/// Takes over a version, without the "v" before it.
+static bool setVersion(char* version, const char* text, size_t length) {
+    if (length > 1 && (*text == 'v' || *text == 'V') && isDigit(text[1])) text++, length--;
+    if (!length || length >= PLUGIN_VERSION_SIZE) return false;
+    snprintf(version, PLUGIN_VERSION_SIZE, "%.*s", (int)length, text);
+    return true;
+}
+
+/// kaiHEN has no place for a version. Ultrahand, which some plugins are made for, looks
+/// for "NXVR", a length and the version soon after the module's name, which the read-only
+/// data begins with, and else for a text like "NAME v1.2.0".
+static void findVersion(const char* data, size_t size, const char* name, char* version) {
+    const char* const end = data + size;
+    for (size_t at = 0; at < 512 && at + 8 <= size; at += 4) {
+        uint32_t length;
+        memcpy(&length, data + at + 4, sizeof(length));
+        const char* const text = data + at + 8;
+        if (!memcmp(data + at, "NXVR", 4) && length <= (size_t)(end - text) &&
+            versionLength(text, text + length) == length && setVersion(version, text, length))
+            return;
+    }
+    const size_t name_length = strlen(name);
+    for (const char* at = data; (at = find(at, (size_t)(end - at), name)); at++) {
+        const char* text = at + name_length;
+        // Not the end of a longer name.
+        if ((at > data && versionLength(at - 1, at)) || text == end || *text++ != ' ') continue;
+        size_t length = versionLength(text, end);
+        while (length && strchr(".+-_", text[length - 1])) length--;
+        const size_t v = length && (*text == 'v' || *text == 'V');
+        // With a dot: "NAME 2 failed" is no version.
+        if (length > v && isDigit(text[v]) && memchr(text, '.', length) &&
+            setVersion(version, text, length))
+            return;
+    }
+}
+
+/// Reads the version, but only once: it takes a moment, and the list is loaded again
+/// after each change.
+static void readVersion(Plugin* plugin, const char* path) {
+    static struct {
+        char name[PLUGIN_NAME_SIZE], version[PLUGIN_VERSION_SIZE];
+        off_t size;
+        time_t time;
+    } known[MAX_PLUGINS];
+    static unsigned next;
+    struct stat info;
+    if (stat(path, &info)) return;
+    unsigned i = 0;
+    while (i < MAX_PLUGINS && strcmp(known[i].name, plugin->name)) i++;
+    if (i == MAX_PLUGINS) i = next++ % MAX_PLUGINS;
+    else if (known[i].size == info.st_size && known[i].time == info.st_mtime) {
+        strcpy(plugin->version, known[i].version);
+        return;
+    }
+    size_t size = 0;
+    char* data = readOnlyData(path, &size);
+    if (data) findVersion(data, size, plugin->name, plugin->version);
+    free(data);
+    strcpy(known[i].name, plugin->name);
+    strcpy(known[i].version, plugin->version);
+    known[i].size = info.st_size;
+    known[i].time = info.st_mtime;
+}
+
+//-----------------------------------------------------------------------------
 // The list
 //-----------------------------------------------------------------------------
 
@@ -230,6 +381,8 @@ const Plugin* pluginsLoad(unsigned* count) {
         const Paths paths = pathsOf(plugin->name);
         const bool loose = isFile(paths.loose);
         plugin->complete = loose || isFile(paths.program);
+        // With both, the loose one is the newer one.
+        if (plugin->complete) readVersion(plugin, loose ? paths.loose : paths.program);
         plugin->megabytes = (sizeOf(paths.loose, 0) + sizeOf(paths.folder, 0)) / 1e6;
         plugin->for_games = rules.games && toolboxSays(&paths, "attach", true);
         plugin->startable = plugin->complete && !plugin->for_games &&

@@ -10,9 +10,11 @@
 #define PLUGINS_FOLDER "/kaihen/plugins"
 /// As HEN_PLUGIN_NAME_SIZE. kaiHEN starts no plugin with a longer name.
 #define PLUGIN_NAME_SIZE 64
+#define PLUGIN_VERSION_SIZE 32
 
 typedef struct {
     char name[PLUGIN_NAME_SIZE]; ///< Its folder's, or its file's without ".nso".
+    char version[PLUGIN_VERSION_SIZE]; ///< As its .nso says, or empty: many do not.
     double megabytes;  ///< With everything in its folder.
     bool complete;     ///< It has its .nso.
     bool automatic;    ///< The installed kaiHEN starts it by itself.

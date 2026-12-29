@@ -11,7 +11,8 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `source/update.c`: finds, compares, downloads, checks and installs kaiHEN releases
 - `source/sources.c`: the list of sources, the chosen one, and what was installed
 - `source/backup.c`: copies of the installed kaiHEN
-- `source/plugins.c`: the plugins on the SD card, their automatic start, and deleting them
+- `source/plugins.c`: the plugins on the SD card, their versions and automatic start, and
+  deleting them
 - `source/files.c`, `source/paths.h`: files and paths that several of these use
 - `source/manager.c`: the updates of this app itself
 - `source/github.c`: asks GitHub's API, and downloads with a check of the SHA-256
@@ -20,6 +21,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `source/blacklist.c`: whether Nintendo's blacklist blocks the games that start kaiHEN
 - `source/ui.c`: draws the screens
 - `tests/`, `test.sh`: the host test, which needs no console
+- `tests/nso.py`: writes made-up plugins for it, with and without a version
 - `tests/screenshots.py`: draws the pictures in `screenshots/`
 - `third_party/`: copies of other projects' files; do not edit them
 
@@ -84,6 +86,12 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `flags/manual.flag` is written with all three, so that the choice survives an update.
 - `toolbox.json` is the plugin's own file: only `auto_start` is changed in it, only for a kaiHEN
   that reads it, and it stays below the 1 KiB that kaiHEN accepts.
+- kaiHEN has no place for a plugin's version. `findVersion` looks where Ultrahand does
+  (`version` in libultrahand's `module_funcs.cpp`): after "NXVR" near the beginning of the
+  `.nso`'s read-only data, which nx-ovlloader has, else for a text "NAME v1.2.0" in it. That
+  data is packed with LZ4; `unpack` is this project's own. On 2026-12-29 it gave the data that
+  the checksums in two files made with the console's `elf2nso` ask for, and found both kinds of
+  version in one of them. No released plugin was tried.
 - Start, stop and restart are HEN's `RunPluginAction`, in `source/main.c`. Only offer them when
   `pluginState` is not -1, that is when HEN answers `GetPluginProcess`: the owner wants them
   only for the newer versions that have them. `HEN_PROTOCOL_VERSION` is 14 with and without.
@@ -137,7 +145,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 2.2.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 2.3.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -231,7 +239,7 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
   before anybody confirmed that they work on a console. The README and the release notes say so:
   change the README when the owner has confirmed it. The host test covers `source/plugins.c`, but
   not what `source/main.c` asks HEN. The code of 1.4.0, 1.5.0, 2.0.0 and 2.1.0 updated to the
-  released 2.2.0 on a computer.
+  released 2.2.0 on a computer. 2.3.0, with the plugins' versions, is not released.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
   were read correctly on 2026-12-29.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep

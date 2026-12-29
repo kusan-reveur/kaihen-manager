@@ -216,11 +216,16 @@ int main(int argc, char** argv) {
         return 0;
     }
     // plugins, or plugin NAME on|off|delete
-    if (argc == 2 && !strcmp(argv[1], "plugins")) {
+    // plugins [FILE]: the list. With a file, after it has replaced zebra's in the meantime.
+    if ((argc == 2 || argc == 3) && !strcmp(argv[1], "plugins")) {
         unsigned count = 0;
         const Plugin* plugins = pluginsLoad(&count);
+        if (argc == 3 && !rename(argv[2], SD_ROOT PLUGINS_FOLDER "/zebra/zebra.nso"))
+            plugins = pluginsLoad(&count);
         for (unsigned i = 0; i < count; i++)
-            printf("[%s] %s%s%s%s%s%s%s%s\n", plugins[i].name, plugins[i].automatic ? "on" : "off",
+            printf("[%s] %s%s%s%s%s%s%s%s%s%s\n", plugins[i].name,
+                   plugins[i].automatic ? "on" : "off",
+                   plugins[i].version[0] ? " version " : "", plugins[i].version,
                    plugins[i].complete ? "" : " incomplete", plugins[i].for_games ? " games" : "",
                    plugins[i].startable ? "" : " fixed", plugins[i].was_started ? " started" : "",
                    plugins[i].problem[0] ? " problem: " : "", plugins[i].problem,
@@ -418,14 +423,15 @@ int main(int argc, char** argv) {
 #define RUN 1u << UiControl_Run
 #define RESTART 1u << UiControl_Restart
         static const UiRow plugins[7] = {
-            {"edizon-overlay", "", "", "0.6 MB", PLUGIN(RUN), false, false},
+            {"edizon-overlay", "", "1.0.13", "0.6 MB", PLUGIN(RUN), false, false},
             {"fps-counter", "", "", "0.1 MB, works inside games", PLUGIN(0), false, true},
-            {"nx-ovlloader", "Running", "", "0.4 MB", PLUGIN(RUN | RESTART), true, true},
+            {"nx-ovlloader", "Running", "2.1.0", "0.4 MB", PLUGIN(RUN | RESTART), true, true},
             {"remote-ops", "", "",
              "Did not start: remote-ops.nso is incomplete or not an NSO",
              PLUGIN(RUN), false, true},
-            {"sys-clk", "Running", "", "0.9 MB", PLUGIN(RUN | RESTART), true, true},
-            {"a-plugin-with-the-longest-name-that-kaihen-can-start-of-63-chars", "Restarting", "",
+            {"sys-clk", "Running", "2.0.1", "0.9 MB", PLUGIN(RUN | RESTART), true, true},
+            {"a-plugin-with-the-longest-name-that-kaihen-can-start-of-63-chars", "Restarting",
+             "1.2.0-beta.11+20261229.abcdef12",
              "Did not start: its .nso could not be moved into its folder (stage 3)",
              PLUGIN(RUN | RESTART), true, false},
             {"unpacked", "", "", "Not complete: there is no unpacked.nso in its folder",

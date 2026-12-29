@@ -853,6 +853,7 @@ static unsigned fillPlugins(UiRow* rows, bool* can_run) {
         const int state = g_plugin_states[i] = pluginState(plugin->name);
         *can_run = *can_run || state >= 0;
         snprintf(row->title, sizeof(row->title), "%s", plugin->name);
+        snprintf(row->note, sizeof(row->note), "%s", plugin->version);
         snprintf(row->mark, sizeof(row->mark), "%s", state == HenPluginState_Running ? "Running" :
                  state == HenPluginState_Closing ? "Closing" : "");
         // Start, stop and restart only with a kaiHEN that can. A plugin whose file it no

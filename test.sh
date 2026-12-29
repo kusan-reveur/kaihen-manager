@@ -903,4 +903,39 @@ if [ "$(id -u)" != 0 ]; then
     chmod 755 "$plugins/folder"
     plugins_are "and it is as before then" '[folder] on|[loose] on|count 2'
 fi
+# The versions in the plugins' files.
+two_plugins
+flag_kaihen
+# version_is NAME VERSION packed|plain MARK TEXT [CUT]: see nso.py. - is no version.
+version_is() {
+    says=" version $2"
+    [ "$2" != - ] || says=
+    name=$1
+    shift 2
+    python3 "$here/tests/nso.py" "$plugins/zebra/zebra.nso" "$@"
+    plugins_are "$name" "[loose] on|[zebra] on$says|count 2"
+}
+version_is "reads a plugin's version" 2.1.0 packed 2.1.0 ''
+version_is "also from a file that is not packed" 2.1.0 plain 2.1.0 ''
+version_is "shows it without a v" 1.4.0-beta.2+5 packed v1.4.0-beta.2+5 ''
+version_is "prefers it to one in a text" 2.1.0 packed 2.1.0 'zebra v1.0.0'
+version_is "finds one in a text" 1.0.2 packed '' 'This is zebra v1.0.2.'
+version_is "also without a v, and in a file that is not packed" 1.0.2 plain '' 'zebra 1.0.2 (test)'
+version_is "goes on after a text without one" 0.3 packed '' 'zebra 2 failed, zebra v, zebra , zebra 0.3'
+version_is "shows none when there is none" - packed '' 'zebra started 1.0.2'
+version_is "nor another plugin's" - packed '' 'my-zebra 1.0.2, zebras 1.0.2, zebra-app 1.0.2'
+version_is "nor what is no version" - packed 'a b' 'zebra 5, zebra version 1.0'
+version_is "nor one that is too long" - packed 1.000000000000000000000000000000000 ''
+version_is "reads what there is of a damaged file" 2.1.0 packed 2.1.0 'zebra v1.0.0' 60
+version_is "shows none when that is not enough" - packed 2.1.0 'zebra v1.0.0' 20
+version_is "nor from an empty one" - packed 2.1.0 '' 0
+python3 "$here/tests/nso.py" "$plugins/loose.nso" plain '' 'loose 3.1'
+echo NSO0 > "$plugins/zebra/zebra.nso"
+plugins_are "reads one that is not in a folder, and minds no short file" \
+    '[loose] on version 3.1|[zebra] on|count 2'
+python3 "$here/tests/nso.py" "$plugins/zebra/zebra.nso" packed 1.0.9 ''
+python3 "$here/tests/nso.py" newer.nso packed 1.0.10 ''
+result=$(./test plugins newer.nso | tr '\n' '|')
+[ "$result" = '[loose] on version 3.1|[zebra] on version 1.0.10|count 2|' ] || { echo "FAILED: $result"; exit 1; }
+echo "ok: reads it again from a new file"
 echo "All tests passed."

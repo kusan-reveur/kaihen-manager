@@ -54,7 +54,7 @@ typedef enum {
 typedef struct {
     char title[96];
     char mark[32]; ///< Beside the title, or empty.
-    char note[64]; ///< On the right.
+    char note[64]; ///< On the right, or after the title when there are controls.
     char text[256];
     unsigned controls; ///< The sum of 1 << UiControl. With 0 the whole row is a button.
     bool runs;         ///< UiControl_Run stops it.
