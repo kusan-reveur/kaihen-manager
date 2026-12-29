@@ -232,7 +232,7 @@ int main(int argc, char** argv) {
             "{\"application_id\": \"0x0100c3601518c000\", \"function_id\": \"Launch\","
             " \"type\": \"ApplicationUpdateRequired\"}]}", true, 10, firmware, &blocked);
         // As if the system's list had been read too.
-        blocked.games[2].status = blocked.games[3].status = Blacklist_Ok;
+        blocked.games[2].status = blocked.games[3].status = Blacklist_Allowed;
         blacklistDescribe(&blocked, details, sizeof(details));
         blacklistAdvice(&blocked, advice + strlen(advice), sizeof(advice) - strlen(advice));
         writeScreen("menu.ppm", (UiView){.screen = UiScreen_Menu,

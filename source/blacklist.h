@@ -12,7 +12,7 @@
 
 typedef enum {
     Blacklist_Unknown, ///< Not every list could be read, and the others do not have it.
-    Blacklist_Ok,
+    Blacklist_Allowed,
     Blacklist_Blocked,
 } BlacklistStatus;
 

@@ -94,8 +94,9 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   `040000000000102E`, and `pl:s` command 106. The formats are on switchbrew.org
   (Shared Database services, BCAT services).
 - The console uses the download only when its `version` is higher, and loads it when it starts.
-- What could not be read is "unknown" and warns, never "OK". Keep it so. "There is no
+- What could not be read is "unknown" and warns, never "allowed". Keep it so. "There is no
   download" is not an error: `isMissing` has the two results for that.
+- The word is "allowed", not "startable": the app does not know whether the game is installed.
 - An unknown kind of record counts as blocked. A record about another function than `Launch`
   does not count.
 - The IDs in `Games` are of the editions that the public exploits use:

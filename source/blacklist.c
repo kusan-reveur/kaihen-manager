@@ -149,7 +149,7 @@ void blacklistRead(const char* system, const char* download, bool complete, uint
         const Block full_block = findBlock(records, ids[0], firmware, full, sizeof(full));
         const Block demo_block = findBlock(records, ids[1], firmware, demo, sizeof(demo));
         blacklist->games[i].status = full_block || demo_block ? Blacklist_Blocked :
-            complete ? Blacklist_Ok : Blacklist_Unknown;
+            complete ? Blacklist_Allowed : Blacklist_Unknown;
         if (full_block || demo_block)
             snprintf(blacklist->games[i].reason, sizeof(blacklist->games[i].reason), "%s%s",
                      !ids[1] || (full_block && demo_block) ? "" :
@@ -271,7 +271,7 @@ static unsigned countGames(const Blacklist* blacklist, BlacklistStatus status) {
 }
 
 const char* blacklistWord(BlacklistStatus status) {
-    return status == Blacklist_Ok ? "OK" : status == Blacklist_Blocked ? "blocked" : "unknown";
+    return status == Blacklist_Allowed ? "allowed" : status == Blacklist_Blocked ? "blocked" : "unknown";
 }
 
 const char* blacklistWarning(const Blacklist* blacklist) {

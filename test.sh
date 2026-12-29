@@ -328,9 +328,9 @@ november="$other, $(record $smile $up_to "$last"), $(record 0100b4b00f9f6000 $up
     $(record $civ $up_to "$last")"
 list_of system.json 10 "$other"
 list_of november.json 13 "$november"
-fine='SmileBASIC: OK | Civ 7: OK | Seedsow: OK | Minecraft: OK | fine'
+fine='SmileBASIC: allowed | Civ 7: allowed | Seedsow: allowed | Minecraft: allowed | fine'
 unknown='SmileBASIC: unknown | Civ 7: unknown | Seedsow: unknown | Minecraft: unknown | warns'
-two='SmileBASIC: blocked | Civ 7: blocked | Seedsow: OK | Minecraft: OK | warns'
+two='SmileBASIC: blocked | Civ 7: blocked | Seedsow: allowed | Minecraft: allowed | warns'
 # run_line LINE NAME TEXT COMMAND...: as run, about another line than the last.
 run_line() {
     line=$1; name=$2; text=$3; shift 3
@@ -341,13 +341,13 @@ run_line 1 "sees that no game is blocked" "10 | $fine" blacklist system.json non
 run "and asks for the restart as usual" 'Restart the console to use it.' blacklist system.json none 10 23.0.1
 run_line 1 "sees the games that the console's download blocks" "13 | $two" blacklist system.json november.json 10 23.0.1
 run_line 2 "says why, and that it is for the next start" \
-    'SmileBASIC: blocked up to system 23.0.1/Civ 7: blocked up to system 23.0.1/Seedsow: OK/Minecraft: OK/The console still uses list 10. This one counts after a restart.' \
+    'SmileBASIC: blocked up to system 23.0.1/Civ 7: blocked up to system 23.0.1/Seedsow: allowed/Minecraft: allowed/The console still uses list 10. This one counts after a restart.' \
     blacklist system.json november.json 10 23.0.1
 run_line 2 "or that it is in use" 'The console downloaded this list by itself.' blacklist system.json november.json 13 23.0.1
 run "warns against the restart" 'It needs a restart of the console./Blocked: SmileBASIC, Civ 7/Do not restart the console if you start kaiHEN with a blocked game.' \
     blacklist system.json november.json 13 23.0.1
 run_line 1 "knows which systems are blocked" "13 | $two" blacklist system.json november.json 13 23.0.0
-run_line 1 "and which are not" '13 | SmileBASIC: OK | Civ 7: blocked | Seedsow: OK' blacklist system.json november.json 13 23.5.0
+run_line 1 "and which are not" '13 | SmileBASIC: allowed | Civ 7: blocked | Seedsow: allowed' blacklist system.json november.json 13 23.5.0
 run_line 2 "says when only the game is too old" 'Civ 7: blocked without an update of the game/' blacklist system.json november.json 13 23.5.0
 run_line 1 "calls a game blocked when the system is not known" "13 | $two" blacklist system.json november.json 13 unknown
 list_of same.json 10 "$november"
@@ -355,13 +355,13 @@ run_line 1 "ignores a download that is not newer, as the console does" "10 | $fi
 list_of empty.json 14 ""
 run_line 1 "uses a newer one that blocks nothing" "14 | $fine" blacklist november.json empty.json 13 23.0.1
 list_of demo.json 15 "$(record $seedsow_demo Prohibited), $(record $minecraft NewKind)"
-run_line 1 "sees the others too" '15 | SmileBASIC: OK | Civ 7: OK | Seedsow: blocked | Minecraft: blocked | warns' blacklist system.json demo.json 10 23.0.1
+run_line 1 "sees the others too" '15 | SmileBASIC: allowed | Civ 7: allowed | Seedsow: blocked | Minecraft: blocked | warns' blacklist system.json demo.json 10 23.0.1
 run_line 2 "says that it is only the demo" 'Seedsow: demo blocked/Minecraft: blocked/' blacklist system.json demo.json 10 23.0.1
 sed 's/"Launch"/"LocalNetworkMode"/g' demo.json > local.json
 run_line 1 "leaves out what is not about the start" "15 | $fine" blacklist system.json local.json 10 23.0.1
 sed 's/application_id/program_id/g' demo.json > program.json
 run_line 1 "knows a game by its program too" 'Seedsow: blocked | Minecraft: blocked' blacklist system.json program.json 10 23.0.1
-# What could not be read is never OK.
+# What could not be read is never allowed.
 run_line 1 "does not know without any list" "0 not found | $unknown" blacklist gone.json gone.json 0 23.0.1
 run_line 2 "says so" 'SmileBASIC: unknown/Civ 7: unknown/Seedsow: unknown/Minecraft: unknown/' blacklist gone.json gone.json 0 23.0.1
 run "also about the restart" 'The blacklist could not be read: a console restart might block kaiHEN.' blacklist gone.json gone.json 0 23.0.1
@@ -383,7 +383,7 @@ done
 echo '{"compatibility_version": 1, "version": 20, "records": [null, 5, "x", [], {}, {"application_id": 5},
     {"application_id": "0x'$smile'", "function_id": 5, "type": 5, "system": 5},
     {"application_id": "0x'$minecraft'", "function_id": "Launch", "type": "SystemUpdateRequired"}]}' > odd.json
-run_line 1 "survives odd lists and records" '20 | SmileBASIC: blocked | Civ 7: OK | Seedsow: OK | Minecraft: blocked | warns' \
+run_line 1 "survives odd lists and records" '20 | SmileBASIC: blocked | Civ 7: allowed | Seedsow: allowed | Minecraft: blocked | warns' \
     blacklist system.json odd.json 10 23.0.1
 
 # Backups. original: the kaiHEN that was there before this app.

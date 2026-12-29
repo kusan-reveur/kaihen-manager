@@ -42,7 +42,7 @@ Do not replace the SD card's whole `kaihen` folder: your plugins, settings and m
 
 After a restart of the console, kaiHEN has to be started again with a game. Nintendo's blacklist can keep a game from starting, so a restart can lock you out of kaiHEN. The top right shows the games that kaiHEN can be started with:
 
-- `OK`: the blacklist on this console does not block it.
+- `allowed`: the blacklist on this console does not block it. The app does not check whether you have the game.
 - `blocked`: it does. **Do not restart the console if you start kaiHEN with this game.**
 - `unknown`: a list could not be read, so do not rely on a restart either.
 
@@ -57,7 +57,7 @@ Press Y in the menu to read the list again and to see the reasons: up to which s
 
 The console has one list from its system, and can download a newer one by itself while it is online. The app reads both, and shows what the newer one says. It never changes them and connects to nothing for this.
 
-**`OK` is about the list that is on the console now.** While the console can reach Nintendo, it can download another list or a system update at any time, also just before a restart.
+**`allowed` is about the list that is on the console now.** While the console can reach Nintendo, it can download another list or a system update at any time, also just before a restart.
 
 According to [switchbrew](https://switchbrew.org/wiki/Shared_Database_services#FunctionBlackList), the download of 2026-11-12 (list 13) blocks SmileBASIC 4, its demo and Civilization VII up to system 23.0.1. The idea is from [blacklist-tool](https://github.com/s8n/blacklist-tool), which can also change the list. This app contains none of its code.
 
