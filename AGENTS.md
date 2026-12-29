@@ -369,8 +369,9 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
   2.6.1 never was: the owner had two builds with that number. Nobody has confirmed yet that
   installing 1.0.0 or hbmenu works on a console; the owner wants to check that. It
   refused the real `kaihen_1_0_0.zip`, as the owner found.
-- 2.7.1 installs that zip. On a computer, the host test installed the real one over the real
-  20261219.1, reloadable and with the right files, and went back. Not tried on a console yet.
+- 2.7.1 installs that zip, and was released on 2026-12-29 too. On a computer, the host test
+  installed the real one over the real 20261219.1, reloadable and with the right files, and went
+  back. Nobody has confirmed yet that it works on a console.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
   were read correctly on 2026-12-29.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep
