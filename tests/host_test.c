@@ -6,8 +6,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../source/blacklist.h"
+#include "../source/catalog.h"
 #include "../source/files.h"
 #include "../source/http.h"
+#include "../source/listed.h"
 #include "../source/manager.h"
 #include "../source/notes.h"
 #include "../source/plugins.h"
@@ -133,8 +135,9 @@ int main(int argc, char** argv) {
         sourcesWriteExample();
         const Source* sources = sourcesLoad(&count);
         for (unsigned i = 0; i < count; i++)
-            printf("%s%s%s\n", sources[i].name, sources[i].official ? " official" : "",
-                   sources[i].added ? " added" : "");
+            printf("%s%s%s%s%s\n", sources[i].name, sources[i].official ? " official" : "",
+                   sources[i].added ? " added" : "", sources[i].about[0] ? ": " : "",
+                   sources[i].about);
         printf("count %u chosen %s\n", count, sourceSelected());
         return 0;
     }
@@ -158,19 +161,47 @@ int main(int argc, char** argv) {
                managerVersion(), release.version, path, g_before, error);
         return 0;
     }
-    // ultrahand SERVER [install]: what is installed, and the release to install.
-    // ultrahand delete
-    if ((argc == 3 || argc == 4) && !strcmp(argv[1], "ultrahand")) {
+    // catalog [SERVER]: the plugins in it. With a server, it is downloaded first.
+    if ((argc == 2 || argc == 3) && !strcmp(argv[1], "catalog")) {
+        static char text[CATALOG_SIZE];
+        char error[512] = "";
+        const char* news = argc == 2 ? "" : !catalogDownload(argv[2], text, error, sizeof(error))
+            ? " failed" : catalogUpdate(text) ? " new" : " damaged";
+        const Catalog* catalog = catalogLoad();
+        for (unsigned i = 0; i < catalog->plugin_count; i++) {
+            const CatalogPlugin* plugin = &catalog->plugins[i];
+            printf("[%s] %s by %s from %s, %s: %s|%s|%s", plugin->plugin, plugin->name,
+                   plugin->author, plugin->repository, plugin->file, plugin->about, plugin->after,
+                   plugin->warning);
+            for (unsigned j = 0; j < plugin->place_count; j++) printf(" +%s", plugin->places[j]);
+            puts("");
+        }
+        printf("%s%s plugins %u sources %u %s\n", catalog->known ? "known" : "unknown", news,
+               catalog->plugin_count, catalog->source_count, error);
+        return 0;
+    }
+    // remove PLUGIN: any one, with what was installed with it
+    if (argc == 3 && !strcmp(argv[1], "remove")) {
+        printf("%s%s\n", listedByThisApp(argv[2]) ? "own " : "",
+               listedDelete(argv[2]) ? "deleted" : "not deleted");
+        return 0;
+    }
+    // known PLUGIN SERVER [install]: what is installed, and the release to install.
+    // known PLUGIN delete
+    if ((argc == 4 || argc == 5) && !strcmp(argv[1], "known")) {
         static KnownRelease release;
-        const Known known = Known_Ultrahand;
-        if (!strcmp(argv[2], "delete")) {
+        const unsigned count = knownLoad();
+        Known known = 0;
+        while (known < count && strcmp(knownPlugin(known)->plugin, argv[2])) known++;
+        if (known == count) return 2;
+        if (!strcmp(argv[3], "delete")) {
             puts(knownDelete(known) ? "deleted" : "not deleted");
             return 0;
         }
-        char old[APP_VERSION_SIZE], installed[APP_VERSION_SIZE], error[512] = "";
+        char old[KNOWN_VERSION_SIZE], installed[KNOWN_VERSION_SIZE], error[512] = "";
         const bool before = knownInstalled(known, old);
-        UpdateResult result = knownCheck(argv[2], known, progress, &release, error, sizeof(error));
-        if (argc == 4 && result != UpdateResult_Failed)
+        UpdateResult result = knownCheck(argv[3], known, progress, &release, error, sizeof(error));
+        if (argc == 5 && result != UpdateResult_Failed)
             result = knownInstall(known, &release, progress, beforeInstall, error, sizeof(error))
                 ? UpdateResult_Installed : UpdateResult_Failed;
         const bool after = knownInstalled(known, installed);
@@ -441,7 +472,8 @@ int main(int argc, char** argv) {
             {"ouncebrew/kaihen", "", "", "The official kaiHEN", SOURCE},
             {"SeanHeuc/kaihen", "Chosen", "Installed",
              "A fork, by other people than the official kaiHEN", SOURCE},
-            {"Ben216k/kaihen", "", "", "A fork, by other people than the official kaiHEN", SOURCE},
+            {"Ben216k/kaihen", "", "", "A fork: LayeredFS for system programs and applets too, and "
+             "crash reports", SOURCE},
             {"someone-with-a-very-long-name/kaihen-fork", "Chosen", "Installed",
              "A fork that you added", SOURCE}};
         writeScreen("sources.ppm", (UiView){.screen = UiScreen_List, .rows = sources,
@@ -469,10 +501,14 @@ int main(int argc, char** argv) {
 #define PLUGIN(...) (1u << UiControl_Switch | 1u << UiControl_Delete | __VA_ARGS__)
 #define RUN 1u << UiControl_Run
 #define RESTART 1u << UiControl_Restart
-        static const UiRow plugins[7] = {
+        static const UiRow plugins[8] = {
             {"Ultrahand", "Running", "2.7.0", "To open it: " ULTRAHAND_OPEN,
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update", .runs = true, .on = true},
             {"edizon-overlay", "", "1.0.13", "0.6 MB", PLUGIN(RUN), .runs = false, .on = false},
+            {"Discord Activity", "Running", "1.1.10-s2.2",
+             "Open Discord Activity in hbmenu to log in",
+             PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update",
+             .runs = true, .on = true},
             {"fps-counter", "", "", "0.1 MB, works inside games", PLUGIN(0), .runs = false, .on = true},
             {"remote-ops", "", "",
              "Did not start: remote-ops.nso is incomplete or not an NSO",
@@ -489,16 +525,19 @@ int main(int argc, char** argv) {
             .control = UiControl_Restart,
             .footer = "Put new ones into " PLUGINS_FOLDER " on the SD card."});
         writeScreen("plugins2.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
-            .blacklist = &blocked, .row_count = 7, .title = "Plugins", .selected = 5, .first_row = 2,
+            .blacklist = &blocked, .row_count = 8, .title = "Plugins", .selected = 6, .first_row = 3,
             .control = UiControl_Delete, .hint = "Please wait.",
             .footer = "Put new ones into " PLUGINS_FOLDER " on the SD card."});
-        static UiRow others[3] = {{"Ultrahand", "", "", "",
+        static UiRow others[4] = {{"Ultrahand", "", "", "",
+             1u << UiControl_Info | 1u << UiControl_Update, "Install"}, {0}, {0},
+            {"Discord Activity", "", "", "Shows your game as your Discord status",
              1u << UiControl_Info | 1u << UiControl_Update, "Install"}};
-        strcpy(others[0].text, KnownPlugins[Known_Ultrahand].about);
-        memcpy(&others[1], &plugins[1], 2 * sizeof(*others));
+        strcpy(others[0].text, knownPlugin(KNOWN_ULTRAHAND)->about);
+        others[1] = plugins[1];
+        others[2] = plugins[3];
         writeScreen("plugins3.ppm", (UiView){.screen = UiScreen_List, .rows = others,
-            .blacklist = &blocked, .row_count = 3, .title = "Plugins", .selected = 0,
-            .control = UiControl_Info, .footer = "Put new ones into " PLUGINS_FOLDER " on the SD card."});
+            .blacklist = &blocked, .row_count = 4, .title = "Plugins", .selected = 3,
+            .control = UiControl_Update, .footer = "Put new ones into " PLUGINS_FOLDER " on the SD card."});
         writeScreen("plugins_old.ppm", (UiView){.screen = UiScreen_Result, .button = "OK",
             .blacklist = &blocked, .title = "Plugins need a newer kaiHEN",
             .text = "The kaiHEN that runs now cannot start and stop them. These can: the official "
@@ -508,11 +547,30 @@ int main(int argc, char** argv) {
         notesRead("- `volume <0-100>` now sets the system volume.\n"
             "- Track bars can start at a live value.\n- New menu settings.\n", about, sizeof(about));
         writeScreen("ultrahand.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
-            .title = "Install Ultrahand 2.7.0?", .text = "A menu that opens over any game, by "
-            "ppkantorski. 1.3 MB, a prerelease.\nIt is made for kaiHEN 1.0.0 or newer. You have "
+            .title = "Install Ultrahand 2.7.0?", .text = "A popular menu that opens over any "
+            "game, by ppkantorski. 1.3 MB, a prerelease.\nIt is made for kaiHEN 1.0.0 or newer. You have "
             "20261227.chlorine: it may not work.\nTo open it: " ULTRAHAND_OPEN ".",
             .button = "Download and install", .other = "Not now", .selected = 1,
             .note_count = uiSetNotes(about)});
+        static char other_notes[NOTES_SIZE];
+        notesRead("## Added\n\n- The first release for Switch 2.\n", other_notes,
+                  sizeof(other_notes));
+        writeScreen("discord.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
+            .title = "Install Discord Activity 1.1.10-s2.2?", .text = "Shows your game as your "
+            "Discord status, by Pyro1992. 1.6 MB.\n"
+            "It gets game names and icons from Nintendo's web store, also when your DNS blocks "
+            "Nintendo, and can upload icons to a public image site.\n"
+            "Open Discord Activity in hbmenu to log in.",
+            .button = "Download and install", .other = "Not now", .selected = 1,
+            .note_count = uiSetNotes(other_notes)});
+        writeScreen("discord_delete.ppm", (UiView){.screen = UiScreen_Offer, .danger = true,
+            .blacklist = &blocked, .title = "Delete Discord Activity?", .text = LISTED_REMOVE
+            "\nIt is stopped first.\nYou can install it again here.", .button = "Delete",
+            .other = "Cancel", .selected = 1});
+        writeScreen("listed_refused.ppm", (UiView){.screen = UiScreen_Result, .button = "OK",
+            .blacklist = &blocked, .title = "The installation failed", .text = "The release has a "
+            "file that this app does not expect:\nkaihen/plugins/another-plugin-with-a-long-name/"
+            "another-plugin-with-a-long-name.nso"});
         static QrCode code;
         qrMake("https://github.com/ppkantorski/Ultrahand-Overlay", &code);
         writeScreen("info.ppm", (UiView){.screen = UiScreen_Info, .blacklist = &blocked,

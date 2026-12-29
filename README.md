@@ -8,11 +8,11 @@
 > It changes the files of a homebrew enabler. The author tested version 2.8.0 on their own Switch 2, and it works there. We know of nobody who has tried it on another console, and its automatic tests run on a computer. Nobody is liable for a console that no longer starts, a ban, or lost data. There is no warranty: see the [license](LICENSE). Copy the SD card's `kaihen` folder to a computer before you try it.
 
 > [!IMPORTANT]
-> **We do not develop or provide kaiHEN, and are not affiliated with it.** This is an independent app. It downloads kaiHEN from the GitHub releases of its own developers, or of the fork that you choose. We do not check, change or support what they publish. We are not affiliated with those projects, KaiHEN Updater, Nintendo, or the makers of the games named here either.
+> **We do not develop or provide kaiHEN, and are not affiliated with it.** This is an independent app. It downloads kaiHEN from the GitHub releases of its own developers, or of the fork that you choose, and plugins from those of their authors. We do not check, change or support what they publish. We are not affiliated with those projects, KaiHEN Updater, Nintendo, or the makers of the games named here either.
 
 Chooses, installs, updates and reloads [kaiHEN](https://github.com/ouncebrew/kaihen) and its forks on Switch 2, without a computer and mostly without restarting the console.
 
-A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ouncebrew, renamed and changed since 2026-12-29. It adds the choice between forks and versions, backups, plugin management, a check of Nintendo's blacklist, release notes, and updates of the app itself.
+A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ouncebrew, renamed and changed since 2026-12-29. It adds the choice between forks and versions, backups, plugin management, a [catalog](https://github.com/kusan-reveur/kaihen-catalog) of forks and plugins, a check of Nintendo's blacklist, release notes, and updates of the app itself.
 
 <img src="screenshots/menu.png" width="49%" alt="The menu, with an available update, and the blacklist's status at the top right"> <img src="screenshots/update.png" width="49%" alt="An update with its release notes">
 <img src="screenshots/releases.png" width="49%" alt="The list of a fork's releases"> <img src="screenshots/sources.png" width="49%" alt="The list of sources">
@@ -26,9 +26,9 @@ A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ounce
 Copy `kaihen-manager.nro` to `/switch/` on the SD card and open it from hbmenu. It is in the [latest release](https://github.com/kusan-reveur/kaihen-manager/releases/latest), or [build](#build) it.
 
 - **Check for update:** gets the latest release from the chosen source, installs its kaiHEN and [hbmenu](#hbmenu), and reloads into it.
-- **Plugins:** starts, stops, restarts and deletes your plugins, and chooses which ones start with kaiHEN. It can install and update Ultrahand too. It needs a [newer kaiHEN](#plugins).
+- **Plugins:** starts, stops, restarts and deletes your plugins, and chooses which ones start with kaiHEN. It can install and update [Ultrahand](#ultrahand) and [others](#plugins-from-the-catalog) too. It needs a [newer kaiHEN](#plugins).
 - **Choose a version:** lists the source's releases, also older ones and prereleases. Releases before 20261128 are left out.
-- **Change where kaiHEN comes from:** the official [ouncebrew/kaihen](https://github.com/ouncebrew/kaihen), or a fork: [SeanHeuc/kaihen](https://github.com/SeanHeuc/kaihen), [Ben216k/kaihen](https://github.com/Ben216k/kaihen), or one that you add. The app remembers the choice.
+- **Change where kaiHEN comes from:** the official [ouncebrew/kaihen](https://github.com/ouncebrew/kaihen), or a fork: [SeanHeuc/kaihen](https://github.com/SeanHeuc/kaihen), [Ben216k/kaihen](https://github.com/Ben216k/kaihen), others that come into the [catalog](#sources), or one that you add. The app remembers the choice.
 - **Install from release zip:** lists every zip with kaiHEN's files on the root of the SD card, whatever its name, and marks the latest. Choose one to install, and whether to keep or delete the zip.
 - **Backups:** goes back to a kaiHEN that you had, backs up the installed one now, or deletes a backup.
 - **Reload kaiHEN:** use it after replacing kaiHEN's files yourself.
@@ -64,13 +64,17 @@ To stay offline, copy a release zip to the SD card with a computer and use **Ins
 
 When the app opens, it asks GitHub for the latest release of kaiHEN from the chosen source, and of the app itself. The menu says under **Check for update** and **Update this app** whether there is something new. You can use the menu meanwhile, and nothing is downloaded or installed without a question. Without a connection the menu just does not say anything about updates; the app asks again when you come back to it from the HOME Menu.
 
+It also gets the list of forks and plugins from the [kaiHEN catalog](https://github.com/kusan-reveur/kaihen-catalog), which is on GitHub too. A copy of it stays on the SD card for when there is no connection.
+
 Before every installation from GitHub, also of an older version, the app shows what the release's authors wrote about it. Scroll with Up and Down, or with a finger. Very long notes are cut off: the rest is on GitHub.
 
 ### Sources
 
 In the list of sources, **Choose** picks one. **Info** shows the notes of its latest release, and a QR code that opens its full GitHub page on a phone. The console itself does not open web pages.
 
-To add a fork, write its `OWNER/NAME` on a line of `/config/kaihen-manager/sources.txt` on the SD card. It needs GitHub releases with a zip of kaiHEN's files, whatever the zip's name. The app looks into it before it installs anything. **A kaiHEN can do anything on your console, so only add forks of people that you trust.**
+The forks are in the [kaiHEN catalog](https://github.com/kusan-reveur/kaihen-catalog), so a new one appears without an update of the app. The official kaiHEN is always there. When the fork that you chose is taken out of the catalog, the app goes back to the official one, and asks before it installs anything.
+
+To add a fork yourself, write its `OWNER/NAME` on a line of `/config/kaihen-manager/sources.txt` on the SD card. It needs GitHub releases with a zip of kaiHEN's files, whatever the zip's name. The app looks into it before it installs anything. **A kaiHEN can do anything on your console, so only add forks of people that you trust.**
 
 ### Backups
 
@@ -93,7 +97,7 @@ This screen only opens when the running kaiHEN can start and stop plugins. The o
 
 The list has every plugin in `/kaihen/plugins` on the SD card. To add one, copy it there with a computer, as `NAME.nso` or as a folder `NAME` with `NAME.nso` in it.
 
-Beside a plugin's name is its version, if its file has one. Many plugins have none: kaiHEN has no rule for it. The app does not look for updates of plugins, as nothing in them says where they came from.
+Beside a plugin's name is its version, if its file has one. Many plugins have none: kaiHEN has no rule for it. The app looks for updates only of Ultrahand and of the plugins in the catalog, as nothing in the others says where they came from.
 
 Each plugin has its buttons in its row. Touch one, or choose it with the arrows and press A:
 
@@ -112,6 +116,22 @@ Each plugin has its buttons in its row. Touch one, or choose it with the arrows 
 - Its row has the same buttons as the other plugins. kaiHEN runs it as the plugin `nx-ovlloader`, which is not in the list a second time.
 - After the installation it runs at once.
 - **The trash can** deletes its menu and its plugin. Your settings, packages and other overlays stay.
+
+#### Plugins from the catalog
+
+The [kaiHEN catalog](https://github.com/kusan-reveur/kaihen-catalog) lists plugins that the app can install and update. Those that you do not have are at the end of the Plugins screen, with an **Install** button. A new one appears there without an update of the app. Now it has:
+
+| Plugin | |
+| --- | --- |
+| [Discord Activity](https://github.com/Pyro1992/switch2-discord-activity) by Pyro1992 | Shows your game as your Discord status. It gets the games' names and icons from Nintendo's web store, also when your DNS blocks Nintendo |
+
+- **They are other people's, and a plugin can do anything on your console.** That it is in the list does not mean that we have checked it. Look at its page before you install it: **Info** shows a QR code for that. When there is something that you should know, such as which servers a plugin talks to, the app says it before it installs it, and "Not now" is selected.
+- The app takes the newest release from the plugin's GitHub page, checks the download, and installs the plugin with its app and overlay, if it has them. When a release has files in other places, it installs nothing.
+- An update keeps the automatic start as you chose it, and files that are not the plugin's own. It removes the ones that the new version no longer has.
+- If you copied the plugin there yourself, the app cannot tell which release it is, and offers the newest one.
+- **The trash can** deletes the plugin, everything in its folder, and what the app installed with it. Settings that it keeps elsewhere stay.
+
+To suggest a plugin or a fork, [open an issue in the catalog](https://github.com/kusan-reveur/kaihen-catalog/issues).
 
 #### When something does not work
 

@@ -10,12 +10,14 @@
 
 /// "OWNER/NAME": GitHub allows 39 and 100 characters.
 #define SOURCE_NAME_SIZE 144
+#define SOURCE_ABOUT_SIZE 96
 #define MAX_SOURCES 64
 /// The user's own list, as it is shown.
 #define SOURCES_FILE CONFIG_FOLDER "/sources.txt"
 
 typedef struct {
     char name[SOURCE_NAME_SIZE];
+    char about[SOURCE_ABOUT_SIZE]; ///< What the catalog says about it, or empty.
     bool official;
     bool added; ///< From SOURCES_FILE.
 } Source;
@@ -28,8 +30,8 @@ typedef struct {
     char zip_sha256[65];
 } SourceRecord;
 
-/// The built-in sources and those in SOURCES_FILE, which is read again. The
-/// first one is the default. They stay until the next call.
+/// The official source, those of the catalog, and those in SOURCES_FILE, which is read
+/// again. The first one is the default. They stay until the next call.
 const Source* sourcesLoad(unsigned* count);
 /// Writes a SOURCES_FILE that explains itself, unless there is one.
 void sourcesWriteExample(void);

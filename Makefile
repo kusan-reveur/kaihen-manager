@@ -8,7 +8,9 @@ PORTLIBS ?= $(DEVKITPRO)/portlibs/switch
 REPOSITORY ?= ouncebrew/kaihen
 # Where this app's own updates come from, and its version: the tag of its release.
 MANAGER ?= kusan-reveur/kaihen-manager
-VERSION ?= 2.8.0
+VERSION ?= 2.9.0
+# The list of forks and plugins.
+CATALOG ?= kusan-reveur/kaihen-catalog
 include $(LIBOUNCE)/switch2_cpu.mk
 PREFIX := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-
 OUT := build
@@ -17,7 +19,7 @@ ARCH := $(SWITCH2_CPU) -mtp=soft -fPIE
 CFLAGS := $(ARCH) -std=gnu11 -O2 -Wall -Wextra -Werror -ffunction-sections \
     -fdata-sections -MMD -MP -D__SWITCH__ -D__SWITCH2__ \
     -DREPOSITORY='"$(REPOSITORY)"' -DMANAGER_REPOSITORY='"$(MANAGER)"' \
-    -DMANAGER_VERSION='"$(VERSION)"' \
+    -DMANAGER_VERSION='"$(VERSION)"' -DCATALOG_REPOSITORY='"$(CATALOG)"' \
     -Ithird_party/libkaihen -I$(LIBOUNCE)/include -isystem $(PORTLIBS)/include
 LDFLAGS := $(ARCH) -specs=$(OUT)/switch.specs -Wl,--gc-sections
 LIBS := -L$(LIBOUNCE)/lib -L$(PORTLIBS)/lib -ljson-c -lminizip -lz -lounce_core -lm
@@ -31,11 +33,11 @@ $(OUT)/switch.specs: $(LIBOUNCE)/switch.specs | $(OUT)
 	sed 's|%:getenv(DEVKITPRO /libnx/switch.ld)|$(abspath $(LIBOUNCE))/switch.ld|' $< > $@
 
 # Changes only when one of these does.
-SETTINGS := $(REPOSITORY) $(MANAGER) $(VERSION)
+SETTINGS := $(REPOSITORY) $(MANAGER) $(VERSION) $(CATALOG)
 $(OUT)/settings: FORCE | $(OUT)
 	echo '$(SETTINGS)' | cmp -s - $@ || echo '$(SETTINGS)' > $@
 
-$(OUT)/sources.o $(OUT)/manager.o $(OUT)/kaihen-manager.nacp: $(OUT)/settings
+$(OUT)/sources.o $(OUT)/manager.o $(OUT)/catalog.o $(OUT)/kaihen-manager.nacp: $(OUT)/settings
 
 $(OUT)/%.o: source/%.c | $(OUT)
 	$(PREFIX)gcc $(CFLAGS) -c $< -o $@

@@ -1,43 +1,50 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // The plugins that this app installs and updates by itself, from their releases on
-// GitHub. They are other people's.
+// GitHub: Ultrahand, which it knows best, and those of the catalog. They are other people's.
 #pragma once
 
+#include "catalog.h"
 #include "github.h"
 #include "notes.h"
 #include "update.h"
 
-typedef enum { Known_Ultrahand, Known_Count } Known;
+/// A number for knownPlugin. The plugins of the catalog follow.
+typedef unsigned Known;
+#define KNOWN_ULTRAHAND 0u
+#define MAX_KNOWN (1 + MAX_CATALOG_PLUGINS)
+#define KNOWN_VERSION_SIZE 32
 
 typedef struct {
-    char version[32]; ///< Without a "v" before it.
+    char version[KNOWN_VERSION_SIZE]; ///< Without a "v" before it.
+    char published[32]; ///< As GitHub writes it: 2026-12-19T02:19:29Z.
     GithubFile file;
     bool prerelease;
     char notes[NOTES_SIZE];
 } KnownRelease;
 
-/// Texts for the user, where it comes from, and what is special about it.
+/// Texts for the user, and where it comes from.
 typedef struct {
     const char* title;
     const char* repository;
-    const char* plugin; ///< Its name for kaiHEN.
-    const char* about;  ///< In the list, before it is installed.
-    const char* hint;   ///< In the list, after that.
-    const char* offer;  ///< What it is and by whom.
-    const char* stays;  ///< What an update leaves as it is.
-    const char* use;    ///< Once it runs.
-    const char* remove; ///< What is deleted, and what is not.
-    const char* file;   ///< Of a release.
-    /// As knownInstalled, knownInstall and knownDelete.
-    bool (*installed)(char version[APP_VERSION_SIZE]);
-    bool (*install)(const KnownRelease* release, UpdateProgress progress,
-                    void (*before_install)(void), char* error, size_t error_size);
-    bool (*delete)(void);
+    const char* plugin;  ///< Its name for kaiHEN.
+    const char* author;
+    const char* file;    ///< Of a release. One * stands for any text.
+    const char* about;   ///< What it is. Without a period, as the next one.
+    const char* hint;    ///< How to use it, or empty.
+    const char* use;     ///< The same once it runs, or empty.
+    const char* warning; ///< Or empty.
+    const char* stays;   ///< What an update leaves as it is.
+    const char* remove;  ///< What is deleted, and what is not.
+    const CatalogPlugin* listed; ///< Null for Ultrahand.
 } KnownPlugin;
-extern const KnownPlugin KnownPlugins[Known_Count];
+
+/// Takes over the catalog, and returns how many there are. Only while no thread uses them.
+unsigned knownLoad(void);
+/// It stays as it is until the next knownLoad.
+const KnownPlugin* knownPlugin(Known known);
 
 /// Whether all that it needs is there. The version is empty when nothing says it.
-bool knownInstalled(Known known, char version[APP_VERSION_SIZE]);
+bool knownInstalled(Known known, char version[KNOWN_VERSION_SIZE]);
 
 /// Asks for the newest release with the file: a prerelease only when no other one has
 /// it. Never UpdateResult_Installed.

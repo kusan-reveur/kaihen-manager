@@ -16,6 +16,7 @@
       VERSION.nro is kaihen-manager.nro in the
       release VERSION, with a wrong digest beside VERSION.bad. vVERSION.sdout.zip and
       vVERSION.sdout-ounce.zip are Ultrahand's files of the release vVERSION.
+      OWNER/NAME/main/catalog.json is there as raw.githubusercontent.com has it.
 """
 import datetime
 import hashlib
@@ -128,7 +129,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return None
         path = self.folder / self.path[1:]
         if ".." in path.parts or not path.is_file() or \
-                not (path.suffix == ".zip" or NRO.fullmatch(path.name) or
+                not (path.suffix in (".zip", ".nso") or NRO.fullmatch(path.name) or
+                     path.name == "catalog.json" or
                      KNOWN.fullmatch(path.name)):
             return self.send_error(404)
         self.send_response(200)

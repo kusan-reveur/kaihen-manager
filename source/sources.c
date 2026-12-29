@@ -7,6 +7,7 @@
 #include <string.h>
 #include <strings.h>
 #include <json-c/json.h>
+#include "catalog.h"
 #include "files.h"
 
 #define OFFICIAL "ouncebrew/kaihen"
@@ -17,8 +18,8 @@
 #define STATE_FILE SD_ROOT CONFIG_FOLDER "/state.json"
 #define MAX_TEXT 0x4000
 
-/// The forks here publish releases that this app can install.
-static const char* const BuiltIn[] = {REPOSITORY, OFFICIAL, "SeanHeuc/kaihen", "Ben216k/kaihen"};
+/// For a console that never had the catalog. These publish releases that this app can install.
+static const char* const Forks[] = {"SeanHeuc/kaihen", "Ben216k/kaihen"};
 
 static Source g_sources[MAX_SOURCES];
 static unsigned g_source_count;
@@ -71,19 +72,27 @@ bool sourceParse(const char* text, char* name) {
     return strspn(name, ".") != strcspn(name, "/") && strspn(name + length - part, ".") != part;
 }
 
-static void addSource(const char* name, bool added) {
+static void addSource(const char* name, const char* about, bool added) {
     for (unsigned i = 0; i < g_source_count; i++)
         if (sourceSame(g_sources[i].name, name)) return;
     if (g_source_count == MAX_SOURCES) return;
     Source* source = &g_sources[g_source_count++];
     snprintf(source->name, sizeof(source->name), "%s", name);
+    snprintf(source->about, sizeof(source->about), "%s", about);
     source->official = sourceSame(name, OFFICIAL);
     source->added = added;
 }
 
 const Source* sourcesLoad(unsigned* count) {
     g_source_count = 0;
-    for (unsigned i = 0; i < sizeof(BuiltIn) / sizeof(BuiltIn[0]); i++) addSource(BuiltIn[i], false);
+    // Whatever is in the catalog, these stay.
+    addSource(REPOSITORY, "", false);
+    addSource(OFFICIAL, "", false);
+    const Catalog* catalog = catalogLoad();
+    for (unsigned i = 0; i < catalog->source_count; i++)
+        addSource(catalog->sources[i].repository, catalog->sources[i].about, false);
+    for (unsigned i = 0; !catalog->known && i < sizeof(Forks) / sizeof(Forks[0]); i++)
+        addSource(Forks[i], "", false);
     char* text = readText(SD_ROOT SOURCES_FILE, MAX_TEXT);
     char* line = text;
     // Notepad puts a mark before the first line.
@@ -95,7 +104,7 @@ const Source* sourcesLoad(unsigned* count) {
         line += strspn(line, " \t");
         line[strcspn(line, " \t#")] = '\0';
         char name[SOURCE_NAME_SIZE];
-        if (sourceParse(line, name)) addSource(name, true);
+        if (sourceParse(line, name)) addSource(name, "", true);
         line = next;
     }
     free(text);

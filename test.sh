@@ -10,7 +10,7 @@ here=$PWD
 work=$(mktemp -d)
 gcc -std=gnu11 -g -O1 -Wall -Wextra -Wno-deprecated-declarations \
     -Wno-format-truncation -Wno-missing-field-initializers -DSD_ROOT='"sd"' -DMANAGER_VERSION='"1.3.0"' \
-    -DMANAGER_REPOSITORY='"test/manager"' -Itests -o "$work/test" \
+    -DMANAGER_REPOSITORY='"test/manager"' -DCATALOG_REPOSITORY='"test/catalog"' -Itests -o "$work/test" \
     tests/host_test.c $(ls source/*.c | grep -v main.c) -lminizip -ljson-c -lcrypto -lm
 cd "$work"
 mkdir -p release sd/kaihen/bin/hen sd/kaihen/plugins sd/switch
@@ -1174,7 +1174,7 @@ publish() {
 ultrahand() {
     name=$1 text=$2
     shift 2
-    run "$name" "$text" ultrahand $server_url "$@"
+    run "$name" "$text" known nx-ovlloader $server_url "$@"
 }
 nothing_new() {
     [ ! -e sd/switch/.overlays ] && [ ! -e sd/config/ultrahand ] && [ ! -e "$plugins/nx-ovlloader" ] ||
@@ -1262,7 +1262,7 @@ echo "ok: replaces the usual sounds"
 # Deleting it leaves what is the user's.
 cp -r sd sd-with-ultrahand
 echo mine > sd/switch/Ultrahand-Reload/mine
-run "deletes Ultrahand" deleted ultrahand delete
+run "deletes Ultrahand" deleted known nx-ovlloader delete
 [ ! -e $menu ] && [ ! -e "$plugins/nx-ovlloader" ] && [ ! -e sd/switch/Ultrahand-Reload/Ultrahand-Reload.nro ]
 for file in switch/Ultrahand-Reload/mine switch/.packages/package.ini switch/.overlays/other.ovl config/ultrahand/theme.ini config/nx-ovlloader/heap_size.bin; do
     [ "$(cat sd/$file)" = mine ] || { echo "FAILED: $file is gone"; exit 1; }
@@ -1270,7 +1270,7 @@ done
 plugins_are "and no other plugin" '[loose] on|[zebra] on|count 2'
 rm -rf sd
 cp -r sd-with-ultrahand sd
-run "deletes it with its folder" deleted ultrahand delete
+run "deletes it with its folder" deleted known nx-ovlloader delete
 [ ! -e sd/switch/Ultrahand-Reload ]
 rm -rf sd
 mv sd-with-ultrahand sd
@@ -1301,5 +1301,269 @@ ultrahand "updates it there" 'now has 2.7.3' install
 [ -f "$plugins/nx-ovlloader.nso" ] && [ ! -e "$plugins/nx-ovlloader" ]
 plugin "deletes its plugin there" done nx-ovlloader delete
 ultrahand "misses its plugin" 'none  result 2 version 2.7.3'
+
+# The catalog.
+rm -f sd/config/kaihen-manager/sources.txt
+folder=release/test/catalog/main
+mkdir -p $folder
+catalog() {
+    name=$1 text=$2
+    shift 2
+    run "$name" "$text" catalog "$@"
+}
+sources_are() {
+    result=$(./test sources | tr '\n' '|')
+    check "$1" "$2"
+}
+catalog "starts without a catalog" 'unknown plugins 0 sources 0'
+catalog "minds no server without one" 'unknown failed plugins 0 sources 0' $server_url
+sources_are "has the forks that it knows itself" 'ouncebrew/kaihen official|SeanHeuc/kaihen|Ben216k/kaihen|count 3'
+cat > $folder/catalog.json <<'EOF'
+{"format": 1, "later": [{}],
+ "kaihen": [{"repository": "New/kaihen", "about": "With more", "later": 1}, {"repository": "a/b/c"},
+            {"repository": "ouncebrew/kaihen", "about": "x"}, {"repository": "no-slash"}, 5,
+            {"repository": "Plain/kaihen"}, {"repository": "Bad/about", "about": "a\nb"}],
+ "plugins": [
+  {"plugin": "status", "name": "Status", "author": "Someone", "repository": "Someone/status",
+   "file": "status-switch2-*.zip", "about": "Shows a status", "after": "Open Status",
+   "warning": "It talks to a server.", "later": {},
+   "also": ["switch/status/", "switch/.overlays/status.ovl"]},
+  {"plugin": "single", "name": "Single", "author": "Other", "repository": "Other/single",
+   "file": "single.nso", "about": "One file"},
+  {"plugin": "STATUS", "name": "Again", "author": "a", "repository": "a/b", "file": "a.zip", "about": "a"},
+  {"plugin": "nx-ovlloader", "name": "Ultrahand", "author": "a", "repository": "a/b", "file": "a.zip", "about": "a"}
+ ]}
+EOF
+catalog "downloads the catalog" 'known new plugins 2 sources 4' $server_url
+result=$(./test catalog | tr '\n' '~')
+check "keeps a copy of it" '[status] Status by Someone from Someone/status, status-switch2-*.zip: Shows a status|Open Status|It talks to a server. +switch/status/ +switch/.overlays/status.ovl~[single] Single by Other from Other/single, single.nso: One file||~known plugins 2 sources 4'
+cmp $folder/catalog.json sd/config/kaihen-manager/catalog.json
+sources_are "takes the forks from it, after the official one" 'ouncebrew/kaihen official|New/kaihen: With more|a/b|Plain/kaihen|count 4'
+run "chooses one of them" saved choose New/kaihen
+cp $folder/catalog.json catalog.good
+for bad in '' '{' '[]' '{"format": 2, "plugins": []}' '{"plugins": []}' '{"format": "1"}'; do
+    printf '%s' "$bad" > $folder/catalog.json
+    catalog "keeps the old one instead of \"$bad\"" 'known damaged plugins 2 sources 4' $server_url
+done
+head -c 70000 /dev/zero | tr '\0' ' ' | cat - catalog.good > $folder/catalog.json
+catalog "refuses one that is too large" 'known failed plugins 2 sources 4' $server_url
+rm $folder/catalog.json
+catalog "keeps the old one without a connection" 'known failed plugins 2 sources 4' $server_url
+cmp catalog.good sd/config/kaihen-manager/catalog.json
+mv sd/config/kaihen-manager/catalog.json sd/config/kaihen-manager/catalog.json.new
+catalog "finds it after a power cut" 'known plugins 2 sources 4'
+rm sd/config/kaihen-manager/catalog.json.new
+sources_are "goes back to the official source without the chosen one" 'chosen ouncebrew/kaihen'
+# An entry that breaks a rule is left out, and the one after it stays.
+n=0
+while read -r key value; do
+    n=$((n + 1))
+    python3 - "$key" "$value" > $folder/catalog.json <<'EOF'
+import json, sys
+def entry(name):
+    return {"plugin": name, "name": "N", "author": "A", "repository": "a/b", "file": "a.zip", "about": "x"}
+bad = entry("bad")
+if sys.argv[2] == "-":
+    del bad[sys.argv[1]]
+else:
+    bad[sys.argv[1]] = json.loads(sys.argv[2])
+print(json.dumps({"format": 1, "plugins": [bad, entry("good")]}))
+EOF
+    ./test catalog $server_url > catalog.out
+    [ "$(tail -1 catalog.out)" = "known new plugins 1 sources 0 " ] && grep -q '^\[good\]' catalog.out ||
+        { echo "FAILED: takes $key $value: $(cat catalog.out)"; exit 1; }
+done <<'EOF'
+plugin -
+plugin ""
+plugin "../x"
+plugin ".hidden"
+plugin "a b"
+plugin "LayeredFS"
+plugin "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+name -
+name 5
+name "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+author -
+repository -
+repository "x"
+repository "a/.."
+file -
+file "a.nro"
+file ".zip"
+file "a*b*.zip"
+file "x/a.zip"
+about -
+about "a\tb"
+about "a\u0000b"
+after "a\u007fb"
+warning ["x"]
+also "switch/x/"
+also [5]
+also [""]
+also ["switch"]
+also ["switch/"]
+also ["/switch/x"]
+also ["switch//x"]
+also ["switch/../kaihen/x"]
+also ["switch/.overlays/"]
+also ["Switch/.Packages/"]
+also ["switch/.overlays/OVLMENU.ovl"]
+also ["switch/kaihen-manager.nro"]
+also ["switch/Kaihen-Manager/"]
+also ["kaihen/bin/hen/main"]
+also ["config/x.ini"]
+also ["switch/a","switch/b","switch/c","switch/d","switch/e","switch/f","switch/g","switch/h","switch/i"]
+EOF
+echo "ok: leaves out $n kinds of bad entries"
+python3 - > $folder/catalog.json <<'EOF'
+import json
+print(json.dumps({"format": 1, "kaihen": [{"repository": f"a/k{i}"} for i in range(40)], "plugins": [
+    {"plugin": f"p{i}", "name": "N", "author": "A", "repository": "a/b", "file": "a.zip", "about": "x"}
+    for i in range(50)]}))
+EOF
+catalog "has room for some only" 'known new plugins 32 sources 16' $server_url
+
+# The plugins from it.
+cp catalog.good $folder/catalog.json
+catalog "gets it again" 'known new plugins 2 sources 4' $server_url
+two_plugins
+flag_kaihen
+status=release/Someone/status
+mkdir -p $status release/Other/single
+# publish TAG DATE [FILE...]: a release of Status, with these files beside the usual ones. A
+# file that begins with - is left out.
+publish() {
+    python3 - "$status/status-switch2-$1.zip" "$@" <<'EOF'
+import sys, zipfile
+target, tag, date, *more = sys.argv[1:]
+files = ["kaihen/plugins/status/status.nso", "kaihen/plugins/status/data/names.txt",
+         "switch/status/status.nro", "switch/.overlays/status.ovl", "README.md"]
+files = [f for f in files if "-" + f not in more] + [f for f in more if f[0] != "-"]
+with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as result:
+    for name in files:
+        result.writestr(name, ("NSO0 " if name.endswith(".nso") else "") + f"{tag} {name}")
+EOF
+    echo "status-switch2-$1.zip" > "$status/$1.release"
+    touch -t "$2" "$status/status-switch2-$1.zip"
+}
+known() {
+    name=$1 text=$2 plugin=$3
+    shift 3
+    run "$name" "$text" known "$plugin" $server_url "$@"
+}
+card() {
+    (cd sd && find kaihen/plugins switch config/kaihen-manager/plugins -type f 2> /dev/null | sort | xargs echo)
+}
+rm -rf sd/switch
+mkdir -p sd/switch
+before=$(card)
+known "says that a plugin has no release" 'none  result 0 version ' status
+publish v1.1.10-s2.2 202612290900
+known "finds a release by a part of its file's name" 'none  result 2 version 1.1.10-s2.2 ' status
+echo other > $status/status-switch1-1.zip
+printf 'status-switch1-1.zip\nstatus.nso\n' > $status/v9.release
+echo other > $status/status.nso
+touch -t 202612300900 $status/status-switch1-1.zip $status/status.nso
+known "not one that only has other files" 'version 1.1.10-s2.2 ' status
+rm $status/v9.release
+for file in kaihen/bin/hen/main kaihen/plugins/other/other.nso ../outside switch/kaihen-manager.nro \
+    switch/.overlays/ovlmenu.ovl switch/.overlays/other.ovl switch/status.nro atmosphere/x/y \
+    config/kaihen-manager/state.json switch/status/../../kaihen/system.json \
+    kaihen/plugins/status.nso KAIHEN/plugins/STATUS/status.NSO switch/STATUS/status.nro; do
+    publish v1.1.10-s2.2 202612290900 $file
+    result=$(./test known status $server_url install | tail -2 | tr '\n' '|')
+    check "refuses a release with $file" "locked 0 error \"The release has a file that this app does not expect:|$file\"|"
+done
+publish v1.1.10-s2.2 202612290900 -kaihen/plugins/status/status.nso
+known "refuses one without the plugin" 'locked 0 error "The release does not have the plugin status' status install
+echo "no plugin" > release/Other/single/single.nso
+echo single.nso > release/Other/single/2.0.release
+known "also when it is no program" 'version 2.0 numbered 1 now none  locked 0 error "The release does not have the plugin single' single install
+echo zip > $status/status-switch2-v1.1.10-s2.2.zip
+known "refuses a damaged zip" 'locked 0 error "The release could not be unpacked' status install
+publish v1.1.10-s2.2 202612290900
+touch $status/status-switch2-v1.1.10-s2.2.bad
+known "refuses a damaged download" 'locked 0 error "The downloaded file is damaged' status install
+rm $status/status-switch2-v1.1.10-s2.2.bad
+result=$(card)
+[ "$result" = "$before" ] && [ ! -e outside ] && [ ! -e sd/atmosphere ] || { echo "FAILED: $result"; exit 1; }
+echo "ok: installed nothing of these"
+
+publish v1.1.10-s2.2 202612290900 kaihen/plugins/status/flags/manual.flag \
+    kaihen/plugins/status/toolbox.json __MACOSX/switch/x switch/status/old/help.txt
+known "installs a plugin of the catalog" 'none  result 3 version 1.1.10-s2.2 numbered 1 now has 1.1.10-s2.2 locked 1 error ""' status install
+result=$(card)
+check "with only the files that belong to it" "config/kaihen-manager/plugins/status.json kaihen/plugins/loose.nso kaihen/plugins/status/data/names.txt kaihen/plugins/status/status.nso kaihen/plugins/status/toolbox.json kaihen/plugins/zebra/zebra.nso switch/.overlays/status.ovl switch/status/old/help.txt switch/status/status.nro"
+known "knows that it is there" 'has 1.1.10-s2.2 result 1 version 1.1.10-s2.2' status
+publish v1.1.9 202612280900
+known "does not go back to an older release" 'has 1.1.10-s2.2 result 1 version 1.1.10-s2.2' status
+touch -t 202612310900 $status/status-switch2-v1.1.9.zip
+touch $status/v1.1.9.pre
+known "nor on to a prerelease" 'has 1.1.10-s2.2 result 1 version 1.1.10-s2.2' status
+rm $status/v1.1.9.*
+publish v1.1.10-s2.2 202612290900 README2.md
+known "sees that its authors replaced the file" 'has 1.1.10-s2.2 result 2 version 1.1.10-s2.2' status
+
+echo mine | tee "$plugins/status/toolbox.json" "$plugins/status/own.txt" sd/switch/status/own.txt \
+    sd/switch/.overlays/other.ovl > /dev/null
+plugin "turns off its automatic start" done status off
+publish v1.1.10-s2.3 202612300900 kaihen/plugins/status/toolbox.json -switch/.overlays/status.ovl
+known "updates it, whatever its version is" 'has 1.1.10-s2.2 result 3 version 1.1.10-s2.3 numbered 1 now has 1.1.10-s2.3 locked 1 error ""' status install
+result=$(card)
+check "removes what the new one no longer has, and nothing of the user" "config/kaihen-manager/plugins/status.json kaihen/plugins/loose.nso kaihen/plugins/status/data/names.txt kaihen/plugins/status/flags/manual.flag kaihen/plugins/status/own.txt kaihen/plugins/status/status.nso kaihen/plugins/status/toolbox.json kaihen/plugins/zebra/zebra.nso switch/.overlays/other.ovl switch/status/own.txt switch/status/status.nro"
+[ "$(cat "$plugins/status/toolbox.json" sd/switch/status/own.txt sd/switch/.overlays/other.ovl | xargs echo)" = "mine mine mine" ]
+[ "$(cat "$plugins/status/status.nso")" = "NSO0 v1.1.10-s2.3 kaihen/plugins/status/status.nso" ]
+plugins_are "leaves its automatic start off" '[loose] on|[status] off|[zebra] on|count 3'
+
+# What it began with comes back when a file cannot be replaced.
+publish v1.1.10-s2.4 202612301000 switch/status/data/x
+echo "in the way" > sd/switch/status/data
+cp -r sd sd-before-failure
+known "puts the old files back after a failure" 'has 1.1.10-s2.3 result 0 version 1.1.10-s2.4 numbered 1 now has 1.1.10-s2.3 locked 1 error "The files could not be replaced' status install
+diff -r sd-before-failure sd
+rm -r sd-before-failure sd/switch/status/data
+
+echo "NSO0 mine" > "$plugins/status/status.nso"
+known "does not know a plugin that somebody replaced" 'has  result 2 version 1.1.10-s2.4' status
+known "but updates it" 'has  result 3 version 1.1.10-s2.4 numbered 1 now has 1.1.10-s2.4' status install
+
+# Deleting it. The record is only text: it must not make the app delete anything else.
+python3 - sd/config/kaihen-manager/plugins/status.json <<'EOF'
+import json, sys
+record = json.load(open(sys.argv[1]))
+record["files"] += ["kaihen/system.json", "switch/../kaihen/system.json", "switch/kaihen-manager.nro",
+                    "kaihen/plugins/zebra/zebra.nso", "/hbmenu.nro", "hbmenu.nro", "", 5]
+json.dump(record, open(sys.argv[1], "w"))
+EOF
+echo mine > sd/switch/kaihen-manager.nro
+rm $folder/catalog.json
+cp -r sd sd-with-status
+run "deletes it" deleted known status delete
+result=$(card)
+check "with all that it came with, and nothing else" "kaihen/plugins/loose.nso kaihen/plugins/zebra/zebra.nso switch/.overlays/other.ovl switch/kaihen-manager.nro switch/status/own.txt"
+[ -e sd/kaihen/system.json ] && [ -e sd/hbmenu.nro ]
+known "and can install it again" 'none  result 2 version 1.1.10-s2.4' status
+rm -r sd
+mv sd-with-status sd
+rm sd/switch/status/own.txt sd/config/kaihen-manager/catalog.json
+run "deletes it without the catalog as well" 'own deleted' remove status
+[ ! -e sd/switch/status ] && [ -d sd/switch/.overlays ] && [ ! -e sd/switch/.overlays/status.ovl ]
+run "and a plugin that the user copied there" deleted remove loose
+plugins_are "but no other one" '[zebra] on|count 1'
+cp catalog.good sd/config/kaihen-manager/catalog.json
+
+# A release without a zip, and one that the user already has.
+python3 "$here/tests/nso.py" release/Other/single/single.nso packed 2.0.0 ''
+known "installs a single file" 'none  result 3 version 2.0 numbered 1 now has 2.0' single install
+cmp release/Other/single/single.nso "$plugins/single/single.nso"
+rm sd/config/kaihen-manager/plugins/single.json
+known "offers it when it did not install that one" 'has  result 2 version 2.0' single
+old_kaihen
+known "installs it with an older kaiHEN" 'now has 2.0' single install
+rm "$plugins/single/single.nso"
+known "misses it" 'none  result 2 version 2.0' single
+known "puts it where that one starts it" 'none  result 3 version 2.0 numbered 1 now has 2.0' single install
+[ -f "$plugins/single.nso" ]
+flag_kaihen
 
 echo "All tests passed."

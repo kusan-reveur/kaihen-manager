@@ -5,11 +5,14 @@
 // that has changed nothing yet.
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <switch.h>
 #include <kaihen.h>
 #include "blacklist.h"
+#include "catalog.h"
 #include "http.h"
 #include "known.h"
+#include "listed.h"
 #include "manager.h"
 #include "plugins.h"
 #include "ui.h"
@@ -102,6 +105,9 @@ static struct {
     ManagerRelease app;
     bool release_known, app_known, app_newer;
     bool look_for_app; ///< This look asks about this app too.
+    bool catalog_asked; ///< It was downloaded, which is enough for once.
+    bool catalog_new;  ///< The screen's thread has not taken it over yet.
+    char catalog[CATALOG_SIZE];
 } g_latest;
 /// That thread runs. Under g_lock.
 static bool g_looking;
@@ -173,6 +179,13 @@ static void ignoreProgress(const char* title, const char* text, float fraction) 
     (void)fraction;
 }
 
+static bool mustStopLooking(void) {
+    mutexLock(&g_lock);
+    const bool result = g_stop_looking;
+    mutexUnlock(&g_lock);
+    return result;
+}
+
 /// Only asks GitHub. The rest of what an update check needs, such as the chosen
 /// source, belongs to the screen's thread. A failure is no news: the console may
 /// be offline.
@@ -182,15 +195,15 @@ static void lookMain(void* argument) {
     if (R_SUCCEEDED(socketInitializeDefault())) {
         g_latest.release_known = updateLatest(GITHUB_SERVER, g_latest.source, &g_latest.release,
                                               error, sizeof(error));
-        mutexLock(&g_lock);
-        const bool stop = g_stop_looking;
-        mutexUnlock(&g_lock);
-        if (!stop && g_latest.look_for_app) {
+        if (!mustStopLooking() && g_latest.look_for_app) {
             const UpdateResult result = managerCheck(GITHUB_SERVER, ignoreProgress, &g_latest.app,
                                                      error, sizeof(error));
             g_latest.app_known = result != UpdateResult_Failed;
             g_latest.app_newer = result == UpdateResult_Available;
         }
+        if (!mustStopLooking() && !g_latest.catalog_asked)
+            g_latest.catalog_asked = g_latest.catalog_new =
+                catalogDownload(CATALOG_SERVER, g_latest.catalog, error, sizeof(error));
         socketExit();
     }
     mutexLock(&g_lock);
@@ -207,6 +220,16 @@ static void closeLook(void) {
     threadWaitForExit(&g_look_thread);
     threadClose(&g_look_thread);
     g_look_open = false;
+}
+
+/// Closes the thread when it has ended, and takes over the catalog that it found. Only for
+/// the menu and the lists, while no worker thread runs. False when there was none.
+static bool finishLook(void) {
+    if (!g_look_open || isLooking()) return false;
+    closeLook();
+    if (g_latest.catalog_new) catalogUpdate(g_latest.catalog);
+    g_latest.catalog_new = false;
+    return true;
 }
 
 /// Only after closeLook.
@@ -425,7 +448,7 @@ static bool pluginsWork(void) {
 }
 
 static const char* pluginTitle(void) {
-    return g_plugin_known >= 0 ? KnownPlugins[g_plugin_known].title : g_plugin.name;
+    return g_plugin_known >= 0 ? knownPlugin((Known)g_plugin_known)->title : g_plugin.name;
 }
 
 /// Lets HEN start or stop g_plugin, and waits for the end.
@@ -519,7 +542,7 @@ static void deletePlugin(void) {
             return;
         }
     }
-    if (g_plugin_known >= 0 ? knownDelete((Known)g_plugin_known) : pluginDelete(g_plugin.name))
+    if (g_plugin_known >= 0 ? knownDelete((Known)g_plugin_known) : listedDelete(g_plugin.name))
         offer(Job_DeletePlugin, List_Plugins, "", "");
     else
         finish(false, false, "The plugin was not deleted",
@@ -684,19 +707,23 @@ static bool ultrahandFits(char* text, size_t size) {
 }
 
 static void checkForKnown(void) {
-    const KnownPlugin* plugin = &KnownPlugins[g_known];
-    char installed[APP_VERSION_SIZE], title[64], text[640], warning[192] = "";
+    const KnownPlugin* plugin = knownPlugin(g_known);
+    char installed[KNOWN_VERSION_SIZE], title[96], text[640], warning[240];
     switch (knownCheck(GITHUB_SERVER, g_known, showProgress, &g_known_release, text,
                        sizeof(text))) {
     case UpdateResult_Available: {
         const bool update = knownInstalled(g_known, installed);
-        const bool fits = g_known != Known_Ultrahand || ultrahandFits(warning, sizeof(warning));
+        snprintf(warning, sizeof(warning), "%s", plugin->warning);
+        const bool fits = g_known == KNOWN_ULTRAHAND ? ultrahandFits(warning, sizeof(warning))
+            : update || !warning[0];
         snprintf(title, sizeof(title), update ? "%s %s is available" : "Install %s %s?",
                  plugin->title, g_known_release.version);
-        snprintf(text, sizeof(text), "%s %.1f MB%s.%s%s\n%s.", update ? plugin->stays
-                 : plugin->offer, (double)g_known_release.file.size / 1e6,
-                 g_known_release.prerelease ? ", a prerelease" : "", fits ? "" : "\n", warning,
-                 plugin->hint);
+        char what[160];
+        snprintf(what, sizeof(what), "%s, by %s.", plugin->about, plugin->author);
+        snprintf(text, sizeof(text), "%s %.1f MB%s.%s%s%s%s%s", update ? plugin->stays : what,
+                 (double)g_known_release.file.size / 1e6,
+                 g_known_release.prerelease ? ", a prerelease" : "", *warning ? "\n" : "", warning,
+                 *plugin->hint ? "\n" : "", plugin->hint, *plugin->hint ? "." : "");
         mutexLock(&g_lock);
         g_worker.careful = !fits;
         mutexUnlock(&g_lock);
@@ -706,8 +733,8 @@ static void checkForKnown(void) {
     case UpdateResult_Current:
         snprintf(title, sizeof(title), "%s is up to date", plugin->title);
         knownInstalled(g_known, installed);
-        snprintf(text, sizeof(text), "You have %s. The newest for Switch 2 is %s.\n%s", installed,
-                 g_known_release.version, plugin->use);
+        snprintf(text, sizeof(text), "You have %s. The newest for Switch 2 is %s.\n%s%s", installed,
+                 g_known_release.version, plugin->use, *plugin->use ? "." : "");
         finish(true, false, title, text);
         break;
     default:
@@ -745,13 +772,13 @@ static void loadInfo(void) {
                  "loaded.\n%s", error);
         g_info_page.notes = g_info_page.error;
     }
-    offer(Job_LoadInfo, List_None, known >= 0 ? KnownPlugins[known].title : name, text);
+    offer(Job_LoadInfo, List_None, known >= 0 ? knownPlugin((Known)known)->title : name, text);
 }
 
 /// Then starts it, but not one that the user has stopped.
 static void installKnown(void) {
-    const KnownPlugin* plugin = &KnownPlugins[g_known];
-    char installed[APP_VERSION_SIZE], title[64], text[640], reason[256];
+    const KnownPlugin* plugin = knownPlugin(g_known);
+    char installed[KNOWN_VERSION_SIZE], title[96], text[640], reason[256];
     const bool update = knownInstalled(g_known, installed);
     if (!knownInstall(g_known, &g_known_release, showProgress, lockHome, text, sizeof(text))) {
         finish(false, false, "The installation failed", text);
@@ -777,7 +804,7 @@ static void installKnown(void) {
     const Result rc = runPluginAction(runs ? HenPluginAction_Restart : HenPluginAction_Start,
                                       &status);
     if (R_SUCCEEDED(rc) || rc == MAKERESULT(Module_Libnx, LibnxError_AlreadyInitialized)) {
-        snprintf(text, sizeof(text), "It runs now.\n%s", plugin->use);
+        snprintf(text, sizeof(text), "It runs now.\n%s%s", plugin->use, *plugin->use ? "." : "");
         finish(true, false, title, text);
         return;
     }
@@ -938,9 +965,10 @@ static unsigned fillSources(UiRow* rows, unsigned* selected) {
         snprintf(rows[i].mark, sizeof(rows[i].mark), "%s", is_chosen ? "Chosen" : "");
         snprintf(rows[i].note, sizeof(rows[i].note), "%s",
                  sourceSame(sources[i].name, installed) ? "Installed" : "");
-        snprintf(rows[i].text, sizeof(rows[i].text), "%s", sources[i].official
+        snprintf(rows[i].text, sizeof(rows[i].text), "%s%s", sources[i].official
                  ? "The official kaiHEN" : sources[i].added
-                 ? "A fork that you added" : "A fork, by other people than the official kaiHEN");
+                 ? "A fork that you added" : sources[i].about[0] ? "A fork: "
+                 : "A fork, by other people than the official kaiHEN", sources[i].about);
         rows[i].controls = 1u << UiControl_Choose | 1u << UiControl_Info;
     }
     return count;
@@ -991,10 +1019,13 @@ static unsigned fillBackups(UiRow* rows) {
 /// The rows of the list on the screen, or behind the screen.
 static UiRow g_rows[MAX_ROWS];
 
-/// What is in the rows of the Plugins screen. The first are those of Known, with the plugin
-/// when it is installed, else null. The states are HenPluginState, or -1.
+/// What is in the rows of the Plugins screen: which Known, or -1, and the plugin when it is
+/// installed, else null. The states are HenPluginState, or -1.
+static int g_row_known[MAX_ROWS];
 static const Plugin* g_row_plugins[MAX_ROWS];
 static int g_row_states[MAX_ROWS];
+/// The plugin whose row was used last.
+static char g_list_plugin[PLUGIN_NAME_SIZE];
 
 static void fillPlugin(UiRow* row, const Plugin* plugin, int state) {
     if (!row->title[0]) {
@@ -1030,41 +1061,55 @@ static void fillPlugin(UiRow* row, const Plugin* plugin, int state) {
     }
 }
 
-/// First those that the app can install. Their plugins have no other row then.
+/// A row for one that the app can install.
+static void fillKnown(UiRow* rows, unsigned row, Known known, bool installed,
+                      const char* version) {
+    const KnownPlugin* plugin = knownPlugin(known);
+    snprintf(rows[row].title, sizeof(rows[row].title), "%s", plugin->title);
+    snprintf(rows[row].note, sizeof(rows[row].note), "%s", version);
+    snprintf(rows[row].text, sizeof(rows[row].text), "%s", installed ? plugin->hint : plugin->about);
+    snprintf(rows[row].button, sizeof(rows[row].button), installed ? "Update" : "Install");
+    rows[row].controls = 1u << UiControl_Info | 1u << UiControl_Update;
+    g_row_known[row] = (int)known;
+    g_row_plugins[row] = NULL;
+}
+
+/// First Ultrahand, then all others that are installed, and then those that can be.
 static unsigned fillPlugins(UiRow* rows) {
-    unsigned plugin_count = 0, count = Known_Count;
+    unsigned plugin_count = 0, count = 1;
     const Plugin* plugins = pluginsLoad(&plugin_count);
-    bool installed[Known_Count];
-    for (unsigned i = 0; i < Known_Count; i++) {
-        char version[APP_VERSION_SIZE];
-        installed[i] = knownInstalled((Known)i, version);
-        snprintf(rows[i].title, sizeof(rows[i].title), "%s", KnownPlugins[i].title);
-        snprintf(rows[i].note, sizeof(rows[i].note), "%s", version);
-        snprintf(rows[i].text, sizeof(rows[i].text), "%s", installed[i] ? KnownPlugins[i].hint
-                 : KnownPlugins[i].about);
-        snprintf(rows[i].button, sizeof(rows[i].button), installed[i] ? "Update" : "Install");
-        rows[i].controls = 1u << UiControl_Info | 1u << UiControl_Update;
-        g_row_plugins[i] = NULL;
-    }
+    const unsigned known_count = knownLoad();
+    bool installed[MAX_KNOWN] = {false}, shown[MAX_KNOWN] = {true};
+    char versions[MAX_KNOWN][KNOWN_VERSION_SIZE];
+    for (unsigned i = 0; i < known_count; i++) installed[i] = knownInstalled(i, versions[i]);
+    fillKnown(rows, 0, KNOWN_ULTRAHAND, installed[0], versions[0]);
     for (unsigned i = 0; i < plugin_count; i++) {
-        unsigned row = 0;
-        while (row < Known_Count &&
-               !(installed[row] && !strcmp(plugins[i].name, KnownPlugins[row].plugin))) row++;
-        if (row == Known_Count) {
-            if (count == MAX_ROWS) continue;
-            row = count++;
+        Known known = 0;
+        while (known < known_count && !(installed[known] &&
+               !strcasecmp(plugins[i].name, knownPlugin(known)->plugin))) known++;
+        const unsigned row = known == KNOWN_ULTRAHAND ? 0 : count;
+        if (row == MAX_ROWS) continue;
+        if (row) count++;
+        g_row_known[row] = known < known_count ? (int)known : -1;
+        if (row && known < known_count) {
+            // One that the user copied there can still say its version itself.
+            fillKnown(rows, row, known, true, versions[known][0] ? versions[known]
+                      : plugins[i].version);
+            shown[known] = true;
         }
         g_row_plugins[row] = &plugins[i];
         g_row_states[row] = pluginState(plugins[i].name);
         fillPlugin(&rows[row], &plugins[i], g_row_states[row]);
     }
+    for (unsigned i = 0; i < known_count && count < MAX_ROWS; i++)
+        if (!shown[i]) fillKnown(rows, count++, i, false, "");
     return count;
 }
 
 /// The plugin that the next question and job are about.
 static void choosePlugin(unsigned row) {
     g_plugin = *g_row_plugins[row];
-    g_plugin_known = row < Known_Count ? (int)row : -1;
+    g_plugin_known = g_row_known[row];
 }
 
 /// The project that the page is about. known is -1 for a source of kaiHEN.
@@ -1113,10 +1158,20 @@ static void showList(UiView* view, List list) {
     view->screen = UiScreen_List;
 }
 
-/// Shows the plugins again, scrolled as before.
+/// The name for kaiHEN of the plugin in a row.
+static const char* rowPlugin(unsigned row) {
+    return g_row_plugins[row] ? g_row_plugins[row]->name
+        : knownPlugin((Known)g_row_known[row])->plugin;
+}
+
+/// Shows the plugins again, scrolled as before. One that was installed or deleted can have
+/// another row then.
 static void showPlugins(UiView* view, unsigned row) {
     unsigned first_row = view->first_row;
     showList(view, List_Plugins);
+    const bool same = row < view->row_count && !strcasecmp(rowPlugin(row), g_list_plugin);
+    for (unsigned i = 0; !same && i < view->row_count; i++)
+        if (!strcasecmp(rowPlugin(i), g_list_plugin)) row = i;
     selectRow(view, row);
     const unsigned last = view->row_count > UI_LIST_ROWS ? view->row_count - UI_LIST_ROWS : 0;
     if (first_row > last) first_row = last;
@@ -1251,8 +1306,9 @@ static bool askAboutBackup(UiView* view, bool delete) {
 static void askAboutPlugin(UiView* view) {
     static char title[96], text[512], what[256];
     const int state = g_row_states[view->selected];
-    if (g_plugin_known >= 0)
-        snprintf(what, sizeof(what), "%s\n", KnownPlugins[g_plugin_known].remove);
+    if (g_plugin_known >= 0 || listedByThisApp(g_plugin.name))
+        snprintf(what, sizeof(what), "%s\n", g_plugin_known >= 0
+                 ? knownPlugin((Known)g_plugin_known)->remove : LISTED_REMOVE);
     else
         snprintf(what, sizeof(what), "The plugin and everything in its folder, %.1f MB.\n",
                  g_plugin.megabytes);
@@ -1397,9 +1453,12 @@ static void runScreen(Framebuffer* framebuffer) {
             // The worker thread does not run now, so nothing else reads them.
             if (check || (down & HidNpadButton_Y)) blacklistCheck(&blacklist);
             if (!isLooking()) {
-                if (g_look_open) {
-                    closeLook();
-                    showLatest(&view);
+                if (finishLook()) {
+                    char source[SOURCE_NAME_SIZE];
+                    snprintf(source, sizeof(source), "%s", view.source);
+                    // The chosen fork may be in the catalog no more.
+                    showMenu(&view, view.selected);
+                    look = look || !sourceSame(source, view.source);
                 }
                 if (look || (check && !latestKnown(&view))) {
                     startLook(view.source);
@@ -1443,6 +1502,11 @@ static void runScreen(Framebuffer* framebuffer) {
                 view.screen = UiScreen_Busy;
             }
         } else if (view.screen == UiScreen_List) {
+            // Whoever is quick opens the list before the catalog has come.
+            if (list == List_Plugins && finishLook()) {
+                snprintf(g_list_plugin, sizeof(g_list_plugin), "%s", rowPlugin(view.selected));
+                showPlugins(&view, view.selected);
+            }
             if ((down & HidNpadButton_AnyUp) && view.selected) view.selected--;
             if ((down & HidNpadButton_AnyDown) && view.selected + 1 < view.row_count)
                 view.selected++;
@@ -1459,13 +1523,14 @@ static void runScreen(Framebuffer* framebuffer) {
             } else if (list == List_Plugins) {
                 const unsigned row = view.selected;
                 list_row = row;
+                snprintf(g_list_plugin, sizeof(g_list_plugin), "%s", rowPlugin(row));
                 static char error[256];
                 if (!pressControl(&view, down, tapped_control)) {
                     // Nothing to do.
                 } else if (view.control == UiControl_Info || view.control == UiControl_Update) {
                     const bool info = view.control == UiControl_Info;
-                    g_known = (Known)row;
-                    if (info) chooseInfo((int)row, KnownPlugins[row].repository);
+                    g_known = (Known)g_row_known[row];
+                    if (info) chooseInfo(g_row_known[row], knownPlugin(g_known)->repository);
                     if (startWorker(&thread, info ? Job_LoadInfo : Job_CheckKnown)) {
                         appletSetAutoSleepDisabled(true);
                         view.footer = NULL;

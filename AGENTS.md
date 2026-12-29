@@ -14,8 +14,10 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `source/plugins.c`: the plugins on the SD card, their versions and automatic start, and
   deleting them
 - `source/nso.c`: finds texts in kaiHEN's program and in plugins, which are packed
+- `source/catalog.c`: gets, checks and keeps the catalog of forks and plugins
 - `source/known.c`: the plugins that the app installs and updates, with their texts, and the
   check of their releases
+- `source/listed.c`: installs and deletes the plugins of the catalog
 - `source/ultrahand.c`: what is special about Ultrahand
 - `source/qr.c`: makes QR codes for web addresses
 - `source/install.c`: unpacks a zip and puts files in place, for kaiHEN and these plugins
@@ -42,7 +44,27 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `Update...` in the code means an update of kaiHEN, not the app's old name. It was kept
   so that upstream's changes still merge easily. `manager...` is about this app's own.
 - A "source" is a GitHub repository with kaiHEN releases. The first one is `REPOSITORY` in
-  the Makefile, `ouncebrew/kaihen`; the others are in `BuiltIn` in `source/sources.c`.
+  the Makefile, `ouncebrew/kaihen`; the others are in the catalog.
+- The "catalog" is `catalog.json` in the repository `kusan-reveur/kaihen-catalog` (`CATALOG` in the
+  Makefile). A plugin in it is "listed". `Known` is Ultrahand or a listed plugin.
+
+## The catalog
+
+- The owner wanted it on 2026-12-30: a public repository, so that forks and plugins can be added
+  without a new version of the app, and generic, as homebrew may come into it later. This app
+  ignores sections and keys that it does not know. Its README has the format, and `check.py` there
+  checks a change. A copy of it usually lies beside this folder, as `../kaihen-catalog`.
+- `lookMain` downloads it once each time the app opens, from raw.githubusercontent.com, which does
+  not count as one of GitHub's 60 questions per hour. Its certificate is the one of GitHub's
+  downloads. `finishLook` then gives it to `catalogUpdate`, in the screen's thread, which also
+  writes the copy `/config/kaihen-manager/catalog.json`.
+- **Whoever can change the catalog can offer code to every user.** So the official kaiHEN is built
+  in and always first, an entry that breaks a rule is left out (`readPlugin`), only a release's own
+  files with a SHA-256 are installed, and the user is asked each time. Keep the rules in
+  `catalog.c` and in `check.py` the same.
+- The format is 1. A file with another number, or a damaged one, is ignored, and the old one stays.
+  A change that this version cannot read needs a new file name, or old versions get no more news.
+- Without any catalog, `Forks` in `source/sources.c` has the two forks that were built in before.
 
 ## Sources and versions
 
@@ -151,13 +173,37 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 
 ## Plugins that the app installs
 
-- That is only Ultrahand now. They have fixed rows at the top of the list, in the order of `Known`
-  in `source/known.h`. For another one, add it there and to `KnownPlugins`, with its own functions.
-  `source/main.c` only differs where it says `Known_Ultrahand`.
+- Ultrahand (`KNOWN_ULTRAHAND`) has code of its own and the first row. All others come from the
+  catalog and share `source/listed.c`: to add one, add it to the catalog, not here. `fillPlugins`
+  shows them among the installed plugins, or at the end when they are not installed.
 - Their row has the plugin's buttons too, as the owner missed them there in 2.4.0. `fillPlugins`
-  then leaves out the plugin's own row, and `g_row_plugins` says which plugin a row has. The user
-  only sees the name in `KnownPlugins` (`pluginTitle`).
+  then leaves out the plugin's own row; `g_row_known` and `g_row_plugins` say what a row has. The
+  user only sees the name in the catalog (`pluginTitle`).
 - `knownCheck` looks through the releases for the newest one with the file.
+- `place` in `source/listed.c` says which files of a zip are installed: the plugin's folder, and what
+  its entry has in `also`, which can only be below `switch/`. A zip with files elsewhere is refused,
+  so a release that adds a place needs a change in the catalog. `toolbox.json`, if there is one,
+  and `flags/` stay as the user has them.
+- `/config/kaihen-manager/plugins/NAME.json` is the record of an installation: version, date, SHA-256
+  of the download and of the `.nso`, and the other files. It is installed last, so after a power cut
+  the update is offered again. An update removes the old files that the new release does not have,
+  and `listedDelete` deletes the files in it: `readRecord` drops all that cannot be a plugin's.
+- The versions of plugins follow no rule (1.1.10-s2.2), so a later date of the release counts as an
+  update, or another SHA-256 with the same date. If the `.nso` is not the recorded one, the user or
+  the plugin replaced it: the version is then unknown, and the newest is offered.
+- The row's texts must be short, and `check.py` has the limits. They were measured with a wide font.
+
+## Discord Activity
+
+- `Pyro1992/switch2-discord-activity`, in the catalog since 2026-12-30 as the owner asked. Its first
+  release for Switch 2, v1.1.10-s2.2, is of 2026-12-29. The real zip was installed, recognized and
+  deleted on a computer. **Nobody has said yet that it works on a console after this app installed
+  it**: ask the owner.
+- Its README says that it looks up games in Nintendo's web store through 1.1.1.1 and 8.8.8.8, past
+  90DNS, without data of the console or an account, and that it can upload a game's icon to a
+  public site. That is why the entry has a warning.
+- It keeps settings and its login in `/config/switchrpc.ini` and `/config/switchrpc_token`. This app
+  leaves them alone.
 
 ## Ultrahand
 
@@ -204,7 +250,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 
 - `lookMain` in `source/main.c` runs in a thread of its own when the app opens, when another
   source is chosen, and when the menu comes back while something is not known yet. It only
-  asks GitHub, with `updateLatest` and `managerCheck`.
+  asks GitHub, with `updateLatest` and `managerCheck`, and gets the catalog.
 - `source/sources.c` keeps its state in static variables and belongs to the screen's thread
   while the menu is there. So `lookMain` gets the source's name, and `showLatest` compares the
   release with the installed kaiHEN afterwards, with `updateCompare`.
@@ -241,7 +287,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 2.8.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 2.9.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -328,7 +374,8 @@ On 2026-12-29, before showing the app to others:
 - Mods for games (`/kaihen/contents`) do not belong in this app. The owner thinks of another app
   for that.
 - Suggested, and neither wanted nor refused yet: a check and repair of kaiHEN's files, a screen for
-  `kaihen.ini`, and updates of plugins from repositories that the user adds.
+  `kaihen.ini`. Updates of plugins came with the catalog; repositories that the user adds did not.
+- Homebrew apps in the catalog: maybe later, as the owner said on 2026-12-30.
 
 ## State
 
@@ -349,6 +396,7 @@ On 2026-12-29, before showing the app to others:
   (their versions), 2.4.0 (Ultrahand), 2.4.1, 2.5.0 (Info page), 2.6.0 (Home Tiles), 2.7.0 (hbmenu,
   finds 1.0.0), 2.7.1 (installs 1.0.0) and 2.8.0 (looks into zips, Home Tiles is out). 2.6.1 and
   2.7.2 never were, but the owner had builds of them. `git log` says what each one changed.
+- 2.9.0 has the catalog. It is built and tested on a computer, and not released yet.
 - On a computer, the real zips of 20261219.1 and 1.0.0 were installed over each other and went back,
   and GitHub's real lists of all three sources and of Ultrahand were read correctly. The host test
   itself only has made-up files.

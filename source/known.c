@@ -4,36 +4,65 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "listed.h"
 #include "ultrahand.h"
 
 #define MAX_FILE (64ull << 20)
 
-const KnownPlugin KnownPlugins[Known_Count] = {
-    [Known_Ultrahand] = {
-        .title = "Ultrahand", .repository = "ppkantorski/Ultrahand-Overlay",
-        .plugin = ULTRAHAND_PLUGIN,
-        .about = "A popular menu that opens over any game",
-        .hint = "To open it: " ULTRAHAND_OPEN,
-        .offer = "A menu that opens over any game, by ppkantorski.",
-        .stays = "Your settings and packages stay.",
-        .use = "To open it: " ULTRAHAND_OPEN " for half a second.",
-        .remove = "Its menu and its plugin " ULTRAHAND_PLUGIN ". Your settings, packages and other "
-                  "overlays stay.",
-        // "Ounce" is Switch 2. The others are for Switch 1.
-        .file = "sdout-ounce.zip",
-        .installed = ultrahandInstalled, .install = ultrahandInstall, .delete = ultrahandDelete}};
+static KnownPlugin g_plugins[MAX_KNOWN] = {
+    {.title = "Ultrahand", .repository = "ppkantorski/Ultrahand-Overlay",
+     .plugin = ULTRAHAND_PLUGIN, .author = "ppkantorski",
+     // "Ounce" is Switch 2. The others are for Switch 1.
+     .file = "sdout-ounce.zip",
+     .about = "A popular menu that opens over any game",
+     .hint = "To open it: " ULTRAHAND_OPEN,
+     .use = "To open it: " ULTRAHAND_OPEN " for half a second", .warning = "",
+     .stays = "Your settings and packages stay.",
+     .remove = "Its menu and its plugin " ULTRAHAND_PLUGIN ". Your settings, packages and other "
+               "overlays stay."}};
 
-bool knownInstalled(Known known, char version[APP_VERSION_SIZE]) {
-    return KnownPlugins[known].installed(version);
+unsigned knownLoad(void) {
+    const Catalog* catalog = catalogLoad();
+    for (unsigned i = 0; i < catalog->plugin_count; i++) {
+        const CatalogPlugin* plugin = &catalog->plugins[i];
+        g_plugins[1 + i] = (KnownPlugin){
+            .title = plugin->name, .repository = plugin->repository, .plugin = plugin->plugin,
+            .author = plugin->author, .file = plugin->file, .about = plugin->about,
+            .hint = plugin->after, .use = plugin->after, .warning = plugin->warning,
+            .stays = "It replaces only the plugin's own files.", .remove = LISTED_REMOVE,
+            .listed = plugin};
+    }
+    return 1 + catalog->plugin_count;
+}
+
+const KnownPlugin* knownPlugin(Known known) {
+    return &g_plugins[known];
+}
+
+bool knownInstalled(Known known, char version[KNOWN_VERSION_SIZE]) {
+    return known == KNOWN_ULTRAHAND ? ultrahandInstalled(version)
+        : listedInstalled(g_plugins[known].plugin, version);
 }
 
 bool knownDelete(Known known) {
-    return KnownPlugins[known].delete();
+    return known == KNOWN_ULTRAHAND ? ultrahandDelete() : listedDelete(g_plugins[known].plugin);
 }
 
 bool knownInstall(Known known, const KnownRelease* release, UpdateProgress progress,
                   void (*before_install)(void), char* error, size_t error_size) {
-    return KnownPlugins[known].install(release, progress, before_install, error, error_size);
+    return known == KNOWN_ULTRAHAND
+        ? ultrahandInstall(release, progress, before_install, error, error_size)
+        : listedInstall(g_plugins[known].listed, release, progress, before_install, error,
+                        error_size);
+}
+
+/// One * in the pattern stands for any text.
+static bool fits(const char* pattern, const char* name) {
+    const char* star = strchr(pattern, '*');
+    if (!star) return !strcmp(pattern, name);
+    const size_t begin = (size_t)(star - pattern), end = strlen(star + 1), length = strlen(name);
+    return length >= begin + end && !strncmp(pattern, name, begin) &&
+        !strcmp(star + 1, name + length - end);
 }
 
 /// Compares versions such as 2.7.0 and 2.10, number by number.
@@ -52,13 +81,15 @@ static bool isNewer(const char* latest, const char* installed) {
 static bool readRelease(json_object* object, Known known, KnownRelease* release) {
     json_object* files = githubFiles(object);
     const char* tag = githubText(object, "tag_name");
-    if (*tag == 'v') tag++;
-    if (!files || !*tag || strlen(tag) >= sizeof(release->version)) return false;
+    if (tag[0] == 'v' && tag[1] >= '0' && tag[1] <= '9') tag++;
+    if (!files || !*tag) return false;
     for (size_t i = 0; i < json_object_array_length(files); i++) {
         json_object* asset = json_object_array_get_idx(files, i);
-        if (strcmp(githubText(asset, "name"), KnownPlugins[known].file) ||
+        if (!fits(g_plugins[known].file, githubText(asset, "name")) ||
             !githubReadFile(asset, MAX_FILE, &release->file)) continue;
-        strcpy(release->version, tag);
+        snprintf(release->version, sizeof(release->version), "%s", tag);
+        snprintf(release->published, sizeof(release->published), "%s",
+                 githubText(object, "published_at"));
         notesRead(githubText(object, "body"), release->notes, sizeof(release->notes));
         return true;
     }
@@ -68,10 +99,10 @@ static bool readRelease(json_object* object, Known known, KnownRelease* release)
 UpdateResult knownCheck(const char* server, Known known, UpdateProgress progress,
                         KnownRelease* release, char* error, size_t error_size) {
     static KnownRelease found;
-    const char* repository = KnownPlugins[known].repository;
-    char installed[APP_VERSION_SIZE], published[32] = "", title[64];
+    const char* repository = g_plugins[known].repository;
+    char installed[KNOWN_VERSION_SIZE], title[64];
     memset(release, 0, sizeof(*release));
-    snprintf(title, sizeof(title), "Looking for %s", KnownPlugins[known].title);
+    snprintf(title, sizeof(title), "Looking for %s", g_plugins[known].title);
     progress(title, repository, -1);
     // Not only the latest one: that can be for Switch 1 alone.
     json_object* root = githubAsk(server, repository, "releases?per_page=20", error, error_size);
@@ -85,10 +116,9 @@ UpdateResult knownCheck(const char* server, Known known, UpdateProgress progress
         found.prerelease = json_object_object_get_ex(object, "prerelease", &value) &&
             json_object_get_boolean(value);
         const bool better = !release->version[0] || (found.prerelease == release->prerelease
-            ? strcmp(date, published) > 0 : release->prerelease);
+            ? strcmp(date, release->published) > 0 : release->prerelease);
         if (!better || !readRelease(object, known, &found)) continue;
         *release = found;
-        snprintf(published, sizeof(published), "%s", date);
     }
     json_object_put(root);
     if (!release->version[0]) {
@@ -96,6 +126,8 @@ UpdateResult knownCheck(const char* server, Known known, UpdateProgress progress
                  "installed.", repository);
         return UpdateResult_Failed;
     }
-    return !knownInstalled(known, installed) || !installed[0] ||
-        isNewer(release->version, installed) ? UpdateResult_Available : UpdateResult_Current;
+    const bool newer = known != KNOWN_ULTRAHAND ? listedIsNewer(g_plugins[known].plugin, release)
+        : !knownInstalled(known, installed) || !installed[0] ||
+          isNewer(release->version, installed);
+    return newer ? UpdateResult_Available : UpdateResult_Current;
 }
