@@ -141,4 +141,4 @@ and `coreutils`).
   ones that a user of blacklist-tool published were read correctly on 2026-12-29.
 - The screenshots are upstream's and show the old name and menu. The icon is upstream's too.
 - Opening the new version after an update of this app is untested as well.
-- There is no CI. For releases see GitHub: on 2026-12-29 there was none.
+- There is no CI. The first release is 1.4.0, of 2026-12-29.
