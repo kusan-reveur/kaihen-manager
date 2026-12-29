@@ -396,7 +396,9 @@ On 2026-12-29, before showing the app to others:
   (their versions), 2.4.0 (Ultrahand), 2.4.1, 2.5.0 (Info page), 2.6.0 (Home Tiles), 2.7.0 (hbmenu,
   finds 1.0.0), 2.7.1 (installs 1.0.0) and 2.8.0 (looks into zips, Home Tiles is out). 2.6.1 and
   2.7.2 never were, but the owner had builds of them. `git log` says what each one changed.
-- 3.0.0 has the catalog. The owner had a build of it that was called 2.9.0, which never was released.
+- 3.0.0 has the catalog, and was released on 2026-12-30. The owner had a build of it that was called
+  2.9.0, which never was released. When it came out, nobody had said yet that installing a plugin
+  from the catalog works on a console: ask the owner.
 - On a computer, the real zips of 20261219.1 and 1.0.0 were installed over each other and went back,
   and GitHub's real lists of all three sources and of Ultrahand were read correctly. The host test
   itself only has made-up files.
