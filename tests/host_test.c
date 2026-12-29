@@ -67,8 +67,9 @@ int main(int argc, char** argv) {
         static UpdateRelease release;
         UpdateInfo info;
         const UpdateResult result = updateCheck(argv[2], progress, &release, &info);
-        printf("result %d source %s version %s%s error \"%s\"\n", result, release.source,
-               release.version, release.older ? " older" : "", info.error);
+        printf("result %d source %s version %s%s%s error \"%s\"\n", result, release.source,
+               release.version, release.older ? " older" : "",
+               updateNeedsNewLoader(release.version) ? " new loader" : "", info.error);
         return 0;
     }
     if (argc == 3 && !strcmp(argv[1], "releases")) {
@@ -387,6 +388,14 @@ int main(int argc, char** argv) {
             .text = "From SeanHeuc/kaihen, 21.0 MB. \n"
                     "The installed kaiHEN is backed up first. All plugins will be restarted.\n"
                     "If it has no hot reload, the console must be restarted too."});
+        writeScreen("loader.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
+            .title = "Install kaiHEN 1.0.0", .button = "Download and install",
+            .other = "Cancel", .note_count = uiSetNotes(notes),
+            .text = "From ouncebrew/kaihen, 21.5 MB. It replaces kaiHEN 20261227.chlorine from "
+                    "Ben216k/kaihen.\n"
+                    "The installed kaiHEN is backed up first. All plugins will be restarted.\n"
+                    "If it has no hot reload, the console must be restarted too.\n"
+                    "Most autoloaders need an update to start 1.0.0 or newer: check yours first."});
         // The text at its longest, and the notes' end. First with the longest names on GitHub.
         writeScreen("update3.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install kaiHEN 20261201.1.sysprog-with-more", .button = "Download and install",
@@ -395,7 +404,8 @@ int main(int argc, char** argv) {
                     "21.0 MB. It replaces kaiHEN 20261227.chlorine from "
                     "b-name-with-the-39-characters-of-github/another-repository-with-a-long-name.\n"
                     "The installed kaiHEN is backed up first. All plugins will be restarted.\n"
-                    "If it has no hot reload, the console must be restarted too."});
+                    "If it has no hot reload, the console must be restarted too.\n"
+                    "Most autoloaders need an update to start 1.0.0 or newer: check yours first."});
         const unsigned lines = uiSetNotes(notes);
         writeScreen("update2.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install kaiHEN 20261201.1.sysprog", .button = "Download and install",
@@ -497,9 +507,9 @@ int main(int argc, char** argv) {
             .control = UiControl_Info, .footer = "Put new ones into " PLUGINS_FOLDER " on the SD card."});
         writeScreen("plugins_old.ppm", (UiView){.screen = UiScreen_Result, .button = "OK",
             .blacklist = &blocked, .title = "Plugins need a newer kaiHEN",
-            .text = "The kaiHEN that runs now cannot start and stop them. These can: SeanHeuc's from "
-            "20261208.1, and Ben216k's from 20261207.chlorine.\nIf you have installed one of them, "
-            "it runs after a restart."});
+            .text = "The kaiHEN that runs now cannot start and stop them. These can: the official "
+            "one from 1.0.0, SeanHeuc's from 20261208.1, and Ben216k's from 20261207.chlorine.\n"
+            "If you have installed one of them, it runs after a restart."});
         static char about[NOTES_SIZE];
         notesRead("- `volume <0-100>` now sets the system volume.\n"
             "- Track bars can start at a live value.\n- New menu settings.\n", about, sizeof(about));

@@ -36,6 +36,14 @@ Copy `kaihen-manager.nro` to `/switch/` on the SD card and open it from hbmenu. 
 
 To reload without a restart, both the running kaiHEN and the new one need [hot reload](https://github.com/ouncebrew/kaihen/pull/65). A release without it is installed too, and the app then asks for a restart of the console.
 
+### kaiHEN 1.0.0 and your autoloader
+
+kaiHEN is gone after every restart of the console. An autoloader, such as the ones for Civilization VII, Minecraft or Seedsow Lullaby, or [ns2jb](https://github.com/ouncebrew/ns2jb) with SmileBASIC 4, then starts it again. They are not a part of kaiHEN, and other people make most of them.
+
+[The notes of kaiHEN 1.0.0](https://github.com/ouncebrew/kaihen/releases/tag/1.0.0) say that most autoloaders need an update to start it, and that only SmileBASIC 4 is officially supported. So **look at your autoloader's page before you install 1.0.0**. The app reminds you before it installs it over an older one. If your autoloader cannot start it, go back to your old kaiHEN with a [backup](#backups): in the app while kaiHEN still runs, or else with a computer.
+
+The app installs kaiHEN itself, not the other programs in the zip, such as the new hbmenu. To get those, copy them from the zip's `sdcard` folder to the SD card with a computer.
+
 ### Before you connect the console
 
 **Set the console's DNS to [90DNS](https://gitlab.com/a/90dns), or to a private DNS that blocks Nintendo, and turn off IPv6 in the same settings.** Otherwise the console talks to Nintendo, which may ban it or send it a system update. The app shows this warning when it finds no connection.
@@ -72,7 +80,7 @@ Do not replace the SD card's whole `kaihen` folder: your plugins, settings and m
 
 ### Plugins
 
-This screen only opens when the running kaiHEN can start and stop plugins. SeanHeuc's from 20261208.1 and Ben216k's from 20261207.chlorine can. The official releases up to 20261201.1 cannot.
+This screen only opens when the running kaiHEN can start and stop plugins. The official one from 1.0.0, SeanHeuc's from 20261208.1 and Ben216k's from 20261207.chlorine can. The older official releases cannot.
 
 The list has every plugin in `/kaihen/plugins` on the SD card. To add one, copy it there with a computer, as `NAME.nso` or as a folder `NAME` with `NAME.nso` in it.
 
@@ -88,7 +96,7 @@ Each plugin has its buttons in its row. Touch one, or choose it with the arrows 
 
 [Ultrahand](https://github.com/ppkantorski/Ultrahand-Overlay) is a menu by ppkantorski that opens over any game. The first row of the Plugins screen installs it, and updates it later. **To open it, press ZL + ZR + Down, or hold the C button for half a second.** Both can be changed in its settings.
 
-- It says that it needs kaiHEN 1.0.0 or newer. No such version was out on 2026-12-29, so it may not work yet: the app warns you before it installs it. If it makes trouble, turn off its automatic start or delete it in the list.
+- It says that it needs kaiHEN 1.0.0 or newer. With an older one, or a fork whose version is a date, it may not work: the app warns you before it installs it. If it makes trouble, turn off its automatic start or delete it in the list.
 - The app takes the newest release that has files for Switch 2 (`sdout-ounce.zip`) from its GitHub page, and checks the download. It takes a prerelease only when no other release has these files.
 - **Info** shows the notes of that release, and a QR code for its full GitHub page. This works before you install it, too.
 - An update keeps your settings, packages, other overlays and chosen sounds.

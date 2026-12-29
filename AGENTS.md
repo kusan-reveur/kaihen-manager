@@ -55,7 +55,16 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   is always offered. Only with an unknown source are version numbers compared.
 - Releases have `bootstrap.bin` in `kaihen/bin/`, in `kaihen/`, beside `sdcard/`, or in two
   of these. `replaceOtherBootstrap` keeps an old copy from starting instead of the new one.
-- Some releases also have a zip of another version: `rankZip` leaves it out.
+- Some releases also have a zip of another version: `rankZip` leaves it out. The official 1.0.0
+  has `kaihen_1_0_0.zip`, not `kaiHEN-1.0.0.zip`: up to 2.6.0 the app did not see that release.
+- After a console restart another program, the autoloader, starts kaiHEN: it runs `bootstrap.bin`
+  and RO. The notes of 1.0.0 say that most need an update for it, so `updateNeedsNewLoader` adds
+  `LOADER_WARNING` to the questions before it is installed over an older one. The reason is not
+  known. By the source on 2026-12-29, what loaders use did not change since 20261201.1: the
+  arguments (`bootstrap/source/startup.hpp`), the size limit of `bootstrap.bin`, and the paths,
+  but for one more copy at `kaihen/bootstrap.bin`. HEN now starts the plugins, not the bootstrap. Civ-Autoloader 1.7.7 and seedsow-semi-untethered
+  read all files from the SD card, so they may work as they are; nobody had said so yet. When
+  loaders are known to work, change the warning and the README.
 - Unlike KaiHEN Updater, an online installation accepts a release without hot reload, and
   asks for a restart. The official 20261201.1 is one.
 - Not done: after an installation, files that only the previous fork had stay on the card,
@@ -103,7 +112,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   whole Plugins screen blocked for kaiHENs without it. `pluginsWork` asks the running HEN with
   `GetPluginProcess`, which came in the same releases; the name need not exist.
   `HEN_PROTOCOL_VERSION` is 14 with and without. The menu then says "They need a newer kaiHEN",
-  and names the first releases that can: add the official one there when it is out.
+  and names the first releases that can, the official one since 1.0.0.
 - A plugin is only ended by force after it did not close in 5 seconds, and the user said so. The
   questions about that and about deleting begin on the harmless button.
 - The buttons are in each plugin's row, always at the same place (`Controls` in `source/ui.c`,
@@ -131,9 +140,9 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - It has two parts: the plugin `nx-ovlloader`, and the menu `/switch/.overlays/ovlmenu.ovl`. The
   menu is an NRO: its description has the version, and it ends with `ULTR2` when it is for
   Switch 2. So the version is right also after Ultrahand has updated itself.
-- Its README asks for kaiHEN 1.0.0 or newer, which none of the three sources had on 2026-12-29:
-  the app warns, and selects "Not now". By their source, the older ones have what the plugin
-  needs to start. Nobody has tried it. When 1.0.0 is out, `updateIsNumbered` ends the warning.
+- Its README asks for kaiHEN 1.0.0 or newer, which came out later on 2026-12-29. With another one
+  the app warns, and selects "Not now" (`updateIsNumbered`). By their source, the older ones have
+  what the plugin needs to start. Nobody has tried it.
 - `place` in `source/ultrahand.c` says which files may be replaced. It refuses a zip with files
   elsewhere: a new release that needs others needs a change there. `hasOwnSounds` follows the
   `update.ini` of Ultrahand's own update.
@@ -339,8 +348,10 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 - 2.6.0, with Home Tiles and the blocked Plugins screen, was released on 2026-12-29 too. The
   real list of releases was read correctly, and gave 0.2.0. The installation was only tested with
   made-up files, not with the real ones or on a console.
-- 2.6.1, which warns about SeedSwap's plugin and no longer asks for a needless console restart, was
-  built on 2026-12-29 and is not released yet.
+- 2.6.1, which warns about SeedSwap's plugin, no longer asks for a needless console restart, finds
+  kaiHEN 1.0.0 and warns about its autoloader, was built on 2026-12-29 and is not released yet. The
+  real list of releases was read correctly. The real `kaihen_1_0_0.zip` was not opened: if its
+  `system.json` has another version than "1.0.0", `unpackAndInstall` refuses it.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
   were read correctly on 2026-12-29.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep

@@ -9,8 +9,9 @@
       repository. When it has folders, those in OWNER/NAME are that
       repository's, and no other repository exists. A release was published
       when its zip was last changed, and VERSION.pre marks a prerelease.
-      kaiHEN-VERSION-VARIANT.zip belongs to VERSION too, and VERSION.also names
-      one more file of its release. VERSION.nro is kaihen-manager.nro in the
+      kaiHEN-VERSION-VARIANT.zip belongs to VERSION too, kaihen_1_0_0.zip is the
+      zip of 1.0.0, and VERSION.also names one more file of its release.
+      VERSION.nro is kaihen-manager.nro in the
       release VERSION, with a wrong digest beside VERSION.bad. vVERSION.sdout.zip and
       vVERSION.sdout-ounce.zip are Ultrahand's files of the release vVERSION, and
       vVERSION.sw2-home-tiles.nso and vVERSION.sw2-tile-manager.nro those of Home Tiles.
@@ -31,6 +32,8 @@ NRO = re.compile(r"v?([0-9][0-9.]*)\.nro")
 KNOWN = re.compile(r"(v[0-9][0-9.]*)\.(sdout(?:-ounce)?\.zip|sw2-home-tiles\.nso|"
                    r"sw2-tile-manager\.nro)")
 ZIP = re.compile(r"kaiHEN-([0-9][0-9a-z.]*)(-.*)?\.zip")
+# As the zip of kaiHEN 1.0.0 is named.
+OTHER_ZIP = re.compile(r"kaihen_([0-9]+(?:_[0-9]+)*)\.zip")
 
 
 def make_release(official, version, out):
@@ -78,6 +81,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             match = ZIP.fullmatch(path.name) or KNOWN.fullmatch(path.name)
             if match:
                 tags.setdefault(match[1], []).append(path)
+            elif match := OTHER_ZIP.fullmatch(path.name):
+                tags.setdefault(match[1].replace("_", "."), []).append(path)
             elif path.suffix == ".nro":
                 tags[path.stem] = [path]
         result = []
@@ -122,7 +127,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return None
         path = self.folder / self.path[1:]
         if ".." in path.parts or not path.is_file() or \
-                not any(kind.fullmatch(path.name) for kind in (ZIP, NRO, KNOWN)):
+                not any(kind.fullmatch(path.name) for kind in (ZIP, OTHER_ZIP, NRO, KNOWN)):
             return self.send_error(404)
         self.send_response(200)
         self.send_header("Content-Type", "application/zip")

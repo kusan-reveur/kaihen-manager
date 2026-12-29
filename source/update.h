@@ -61,6 +61,10 @@ void updateInstalledSource(char* source, size_t size);
 /// Whether the installed kaiHEN is 1.0.0 or newer. Before that, versions are dates.
 bool updateIsNumbered(void);
 
+/// Whether an autoloader that starts the installed kaiHEN may not start this version:
+/// the notes of 1.0.0 say that most need an update for it.
+bool updateNeedsNewLoader(const char* version);
+
 /// Whether kaiHEN can reload into the files on the SD card. False after a
 /// release without hot reload was installed.
 bool updateCanReload(void);

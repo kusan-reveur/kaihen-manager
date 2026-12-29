@@ -577,6 +577,9 @@ static void restoreBackup(void) {
         finish(false, false, "Nothing was restored", g_info.error);
 }
 
+/// For updateNeedsNewLoader: without its loader, kaiHEN is gone after a restart.
+#define LOADER_WARNING "\nMost autoloaders need an update to start 1.0.0 or newer: check yours first."
+
 /// Says what an installation of g_release means, in the lines of a question.
 static void describeRelease(char* text, size_t size) {
     char installed[64], source[SOURCE_NAME_SIZE];
@@ -591,8 +594,9 @@ static void describeRelease(char* text, size_t size) {
         snprintf(change, sizeof(change), "This version is installed already.");
     snprintf(text, size, "From %s, %.1f MB. %s\n"
              "The installed kaiHEN is backed up first. All plugins will be restarted.\n"
-             "If it has no hot reload, the console must be restarted too.",
-             g_release.source, g_release.megabytes, change);
+             "If it has no hot reload, the console must be restarted too.%s",
+             g_release.source, g_release.megabytes, change,
+             updateNeedsNewLoader(g_release.version) ? LOADER_WARNING : "");
 }
 
 static void checkForUpdate(void) {
@@ -1312,10 +1316,11 @@ static void askAboutZip(UiView* view) {
     g_zip = view->selected;
     const UpdateZip* zip = &g_zips[g_zip];
     snprintf(title, sizeof(title), "Install kaiHEN %s", zip->version);
-    snprintf(text, sizeof(text), "%s%s\nKeep the zip after installing, or delete it?",
+    snprintf(text, sizeof(text), "%s%s%s\nKeep the zip after installing, or delete it?",
              zip->older ? "This is older than the installed version.\n" : "",
              zip->no_reload ? "It cannot be reloaded into: the console must be restarted."
-                            : "Any running plugin process will be restarted.");
+                            : "Any running plugin process will be restarted.",
+             updateNeedsNewLoader(zip->version) ? LOADER_WARNING : "");
     view->title = title;
     view->text = text;
     view->button = "Keep zip and install";
@@ -1451,7 +1456,8 @@ static void runScreen(Framebuffer* framebuffer) {
             } else if (pressed && view.selected == Job_ListPlugins && !view.plugins) {
                 view.title = "Plugins need a newer kaiHEN";
                 view.text = "The kaiHEN that runs now cannot start and stop them. These can: "
-                            "SeanHeuc's from 20261208.1, and Ben216k's from 20261207.chlorine.\n"
+                            "the official one from 1.0.0, SeanHeuc's from 20261208.1, and "
+                            "Ben216k's from 20261207.chlorine.\n"
                             "If you have installed one of them, it runs after a restart.";
                 view.button = "OK";
                 view.good = worker.exit_home = worker.new_app = false;

@@ -113,11 +113,19 @@ static bool isNewer(const char* latest, const char* installed) {
     return false;
 }
 
+static bool isNumbered(const char* version) {
+    Version parsed;
+    return parseVersion(version, &parsed) && parsed.parts[0];
+}
+
 bool updateIsNumbered(void) {
     char version[64];
-    Version parsed;
     updateInstalledVersion(version, sizeof(version));
-    return parseVersion(version, &parsed) && parsed.parts[0];
+    return isNumbered(version);
+}
+
+bool updateNeedsNewLoader(const char* version) {
+    return isNumbered(version) && !updateIsNumbered();
 }
 
 static bool isTooOld(const char* tag) {
@@ -127,15 +135,21 @@ static bool isTooOld(const char* tag) {
 
 /// How well a release's file fits as its zip of kaiHEN: 0 is kaiHEN-TAG.zip, 1 a
 /// variant of it, and 2 one without a version. -1 is no zip of kaiHEN, or that of
-/// another version, which some releases have too.
-static int rankZip(const char* name, const char* tag) {
+/// another version, which some releases have too. The zip of 1.0.0 is
+/// kaihen_1_0_0.zip, so an underscore counts as a dot.
+static int rankZip(const char* file_name, const char* tag) {
     static const char Start[] = "kaihen";
+    char name[sizeof(((GithubFile*)0)->name)];
+    if (strlen(file_name) >= sizeof(name)) return -1;
+    strcpy(name, file_name);
+    for (char* at = name; *at; at++)
+        if (*at == '_' && !strchr(tag, '_')) *at = '.';
     const size_t length = strlen(name), start = strlen(Start);
     if (length < start + 4 || strncasecmp(name, Start, start) ||
         strcasecmp(name + length - 4, ".zip")) return -1;
     const char* found = strstr(name, tag);
     if (found) return found == name + start + 1 && !strcasecmp(found + strlen(tag), ".zip") ? 0 : 1;
-    const char* version = name + start + strspn(name + start, "-_ v");
+    const char* version = name + start + strspn(name + start, "-_. v");
     return *version >= '0' && *version <= '9' ? -1 : 2;
 }
 

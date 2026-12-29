@@ -314,6 +314,26 @@ expect_after_zip() {
 }
 expect_after_zip
 
+# 1.0.0, whose zip has another kind of name and which needs another autoloader.
+cp -r sd sd-before
+publish ouncebrew 1.0.0 202612291900 kaihen_1_0_0.zip
+echo kaihen_1_0_1.zip > release/ouncebrew/kaihen/1.0.0.also
+cp release/ouncebrew/kaihen/kaihen_1_0_0.zip release/ouncebrew/kaihen/kaihen_1_0_1.zip
+touch -t 202612290800 release/ouncebrew/kaihen/kaihen_1_0_1.zip
+./test choose ouncebrew/kaihen > /dev/null
+rows
+check "finds the zip of 1.0.0 and not another version's in it" "[kaihen_1_0_0.zip] 1.0.0 latest [kaihen_1_0_1.zip] 1.0.1 [kaiHEN-20261201.1.zip] 20261201.1 older "
+rm release/ouncebrew/kaihen/1.0.0.also release/ouncebrew/kaihen/kaihen_1_0_1.zip
+run "warns that 1.0.0 needs another autoloader" \
+    'result 2 source ouncebrew/kaihen version 1.0.0 new loader error ""' check $server_url
+expect "installs 1.0.0" 'result 3 version 1.0.0 locked 1 error ""'
+publish ouncebrew 1.0.1 202612292000
+run "does not warn after 1.0.0" \
+    'result 2 source ouncebrew/kaihen version 1.0.1 error ""' check $server_url
+rm release/ouncebrew/kaihen/kaihen_1_0_0.zip release/ouncebrew/kaihen/kaiHEN-1.0.1.zip
+rm -rf sd
+mv sd-before sd
+
 ./test choose empty/kaihen > /dev/null
 run "says that a source has no release" 'empty/kaihen has no kaiHEN release' releases $server_url
 ./test choose gone/kaihen > /dev/null
