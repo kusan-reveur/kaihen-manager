@@ -7,6 +7,7 @@
 #include <string.h>
 #include <switch.h>
 #include <kaihen.h>
+#include "nintendo.h"
 #include "ui.h"
 #include "update.h"
 
@@ -14,6 +15,10 @@
 #define BEGIN_SECONDS 15
 /// After this long without an end, the user gets the HOME Button back.
 #define RELOAD_SECONDS 120
+/// While the console is offline, its connection is checked again after this long.
+#define OFFLINE_SECONDS 10
+/// How long the exit to hbmenu waits for a check to end.
+#define CLOSE_SECONDS 3
 
 /// 1 makes the exit close the whole program, not return to hbmenu.
 u32 __nx_applet_exit_mode = 0;
@@ -59,6 +64,11 @@ static bool g_delete_zip;
 static Backup g_backup;
 static Service g_hen;
 static Result g_hen_result;
+/// Whether Nintendo can be reached. Under g_lock.
+static NintendoStatus g_nintendo;
+/// The check beside the menu runs. Sockets are for one thread at a time, so the
+/// worker thread waits for it. Under g_lock.
+static bool g_checking;
 
 static void showProgress(const char* title, const char* text, float fraction) {
     mutexLock(&g_lock);
@@ -98,6 +108,98 @@ static void finish(bool good, bool exit_home, const char* title, const char* tex
         g_worker.finished = true;
     }
     mutexUnlock(&g_lock);
+}
+
+//-----------------------------------------------------------------------------
+// The check of Nintendo
+//-----------------------------------------------------------------------------
+
+/// Sockets must be free.
+static void checkNintendo(void) {
+    NintendoStatus status = Nintendo_Offline;
+    if (R_SUCCEEDED(socketInitializeDefault())) {
+        status = nintendoCheck(NINTENDO_ADDRESS);
+        socketExit();
+    }
+    mutexLock(&g_lock);
+    g_nintendo = status;
+    mutexUnlock(&g_lock);
+}
+
+static NintendoStatus nintendoStatus(void) {
+    mutexLock(&g_lock);
+    const NintendoStatus result = g_nintendo;
+    mutexUnlock(&g_lock);
+    return result;
+}
+
+static bool checkRuns(void) {
+    mutexLock(&g_lock);
+    const bool result = g_checking;
+    mutexUnlock(&g_lock);
+    return result;
+}
+
+static void checkMain(void* argument) {
+    (void)argument;
+    checkNintendo();
+    mutexLock(&g_lock);
+    g_checking = false;
+    mutexUnlock(&g_lock);
+}
+
+static Thread g_check_thread;
+static bool g_check_open;
+
+/// Checks beside the menu. With show, the old status goes away meanwhile. False
+/// while an earlier check still runs.
+static bool startCheck(bool show) {
+    if (checkRuns()) return false;
+    if (g_check_open) {
+        threadWaitForExit(&g_check_thread);
+        threadClose(&g_check_thread);
+    }
+    mutexLock(&g_lock);
+    if (show) g_nintendo = Nintendo_Checking;
+    g_checking = true;
+    mutexUnlock(&g_lock);
+    g_check_open = R_SUCCEEDED(threadCreate(&g_check_thread, checkMain, NULL, NULL, 0x20000, 0x2c,
+                                            -2));
+    if (g_check_open && R_SUCCEEDED(threadStart(&g_check_thread))) return true;
+    if (g_check_open) threadClose(&g_check_thread);
+    g_check_open = false;
+    mutexLock(&g_lock);
+    g_nintendo = Nintendo_Offline;
+    g_checking = false;
+    mutexUnlock(&g_lock);
+    return true;
+}
+
+/// Before the program ends. hbmenu takes its memory back, so when a check takes
+/// too long, the whole program closes instead.
+static void endCheck(void) {
+    if (!g_check_open) return;
+    for (int i = 0; !__nx_applet_exit_mode && checkRuns() && i < CLOSE_SECONDS * 100; i++)
+        svcSleepThread(10000000);
+    if (checkRuns()) {
+        __nx_applet_exit_mode = 1;
+        return;
+    }
+    threadWaitForExit(&g_check_thread);
+    threadClose(&g_check_thread);
+    g_check_open = false;
+}
+
+/// For the worker thread, about a kaiHEN that needs a restart. Checks again: the
+/// last status can be old.
+static const char* restartAdvice(void) {
+    if (!closing()) {
+        showProgress("Checking the connection", NINTENDO_HOST, -1);
+        checkNintendo();
+    }
+    return nintendoWarning(nintendoStatus())
+        ? "It needs a restart of the console, but do not restart yet."
+        : "Restart the console to use it.";
 }
 
 //-----------------------------------------------------------------------------
@@ -165,8 +267,9 @@ static void reload(const char* prefix) {
         return;
     }
     if (!updateCanReload()) {
-        finish(false, false, "Restart needed", "The kaiHEN on the SD card has no hot reload. "
-               "Restart the console to use it.");
+        snprintf(text, sizeof(text), "The kaiHEN on the SD card has no hot reload.\n%s",
+                 restartAdvice());
+        finish(false, false, "Restart needed", text);
         return;
     }
     lockHome();
@@ -254,8 +357,8 @@ static void finishInstalled(void) {
     char text[256];
     const char* done = g_job == Job_Restore ? "restored" : "installed";
     if (g_info.no_reload) {
-        snprintf(text, sizeof(text), "kaiHEN %s was %s.\n%sRestart the console to use it.",
-                 g_info.version, done, g_info.zip_left ? "The zip could not be deleted.\n" : "");
+        snprintf(text, sizeof(text), "kaiHEN %s was %s.\n%s%s", g_info.version, done,
+                 g_info.zip_left ? "The zip could not be deleted.\n" : "", restartAdvice());
         finish(true, false, "Restart needed", text);
         return;
     }
@@ -348,6 +451,8 @@ static void listReleases(void) {
 
 static void workerMain(void* argument) {
     (void)argument;
+    if (checkRuns()) showProgress("Checking the connection", NINTENDO_HOST, -1);
+    while (checkRuns()) svcSleepThread(10000000);
     if (g_job == Job_Reload) {
         reload("");
         return;
@@ -611,6 +716,12 @@ static void askAboutZip(UiView* view) {
     view->screen = UiScreen_Offer;
 }
 
+/// The user came back, perhaps from the settings: the connection can be another.
+static void onFocus(AppletHookType hook, void* returned) {
+    if (hook == AppletHookType_OnFocusState && appletGetFocusState() == AppletFocusState_InFocus)
+        *(bool*)returned = true;
+}
+
 static void runScreen(Framebuffer* framebuffer) {
     static char installed[96];
     static WorkerState worker;
@@ -629,6 +740,11 @@ static void runScreen(Framebuffer* framebuffer) {
     Thread thread = {0};
     bool touched = false;
     bool close = false;
+    static AppletHookCookie focus;
+    static bool returned;
+    appletHook(&focus, onFocus, &returned);
+    startCheck(true);
+    u64 checked = armGetSystemTick();
 
     for (;;) {
         if (!appletMainLoop()) close = true;
@@ -648,6 +764,13 @@ static void runScreen(Framebuffer* framebuffer) {
         const bool pressed = (down & HidNpadButton_A) || tapped >= 0;
 
         if (view.screen == UiScreen_Menu) {
+            const bool again = nintendoStatus() == Nintendo_Offline &&
+                armGetSystemTick() - checked > armNsToTicks(OFFLINE_SECONDS * 1000000000ull);
+            const bool asked = down & HidNpadButton_Y;
+            if ((asked || returned || again) && startCheck(asked || returned)) {
+                returned = false;
+                checked = armGetSystemTick();
+            }
             if (down & HidNpadButton_Plus) break;
             if ((down & HidNpadButton_AnyUp) && view.selected) view.selected--;
             if ((down & HidNpadButton_AnyDown) && view.selected + 1 < UI_MENU_BUTTONS)
@@ -780,6 +903,9 @@ static void runScreen(Framebuffer* framebuffer) {
             }
         }
 
+        const NintendoStatus nintendo = nintendoStatus();
+        view.network = nintendoText(nintendo);
+        view.warning = nintendoWarning(nintendo);
         view.seconds = (double)armTicksToNs(armGetSystemTick()) / 1e9;
         u32 stride = 0;
         u32* pixels = framebufferBegin(framebuffer, &stride);
@@ -787,6 +913,8 @@ static void runScreen(Framebuffer* framebuffer) {
         framebufferEnd(framebuffer);
     }
     blockHome(false);
+    appletUnhook(&focus);
+    endCheck();
 }
 
 int main(void) {

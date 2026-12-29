@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../source/nintendo.h"
 #include "../source/ui.h"
 #include "../source/update.h"
 
@@ -101,6 +102,13 @@ int main(int argc, char** argv) {
         puts(sourceSelect(argv[2]) ? "saved" : "not saved");
         return 0;
     }
+    // nintendo ADDRESS
+    if (argc == 3 && !strcmp(argv[1], "nintendo")) {
+        const NintendoStatus status = nintendoCheck(argv[2]);
+        const char* warning = nintendoWarning(status);
+        printf("%s | %s\n", nintendoText(status), warning ? warning : "no warning");
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "backup")) {
         UpdateInfo info;
         const bool made = updateBackup(progress, &info);
@@ -170,10 +178,24 @@ int main(int argc, char** argv) {
     if (argc == 3 && !strcmp(argv[1], "screens")) {
         void* font = readFont(argv[2]);
         if (!uiInitialize(font, font)) return 1;
-        writeScreen("menu.ppm", (UiView){.screen = UiScreen_Menu});
+        writeScreen("menu.ppm", (UiView){.screen = UiScreen_Menu,
+            .network = nintendoText(Nintendo_Blocked)});
+        writeScreen("reachable.ppm", (UiView){.screen = UiScreen_Menu,
+            .network = nintendoText(Nintendo_Reachable),
+            .warning = nintendoWarning(Nintendo_Reachable)});
+        writeScreen("offline.ppm", (UiView){.screen = UiScreen_Menu,
+            .network = nintendoText(Nintendo_Offline)});
+        writeScreen("noreboot.ppm", (UiView){.screen = UiScreen_Result, .good = true,
+            .title = "Restart needed", .button = "OK",
+            .network = nintendoText(Nintendo_Reachable),
+            .warning = nintendoWarning(Nintendo_Reachable),
+            .text = "kaiHEN 20261201.1 was installed.\nThe zip could not be deleted.\n"
+                    "It needs a restart of the console, but do not restart yet."});
         writeScreen("busy.ppm", (UiView){.screen = UiScreen_Busy, .title = "Downloading",
             .text = "kaiHEN 1.0.1: 12.4 of 21.0 MB", .fraction = 0.59f});
         writeScreen("offer.ppm", (UiView){.screen = UiScreen_Offer,
+            .network = nintendoText(Nintendo_Unclear),
+            .warning = nintendoWarning(Nintendo_Unclear),
             .title = "kaiHEN 20261227.chlorine is available",
             .button = "Download and install", .other = "Not now",
             .text = "From Ben216k/kaihen, 21.0 MB.\n"

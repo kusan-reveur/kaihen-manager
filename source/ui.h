@@ -36,6 +36,8 @@ typedef struct {
     const char* installed; ///< Installed version, top right.
     const char* source;    ///< UiScreen_Menu: where kaiHEN comes from.
     const char* footer;    ///< Bottom left, or null.
+    const char* network;   ///< Below the installed version, or null.
+    const char* warning;   ///< Makes that red, and is on most screens. Or null.
     enum { UiScreen_Menu, UiScreen_Busy, UiScreen_List, UiScreen_Offer, UiScreen_Result } screen;
     unsigned selected;     ///< The selected button or row.
     const UiRow* rows;     ///< UiScreen_List
