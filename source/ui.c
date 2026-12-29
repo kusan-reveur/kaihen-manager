@@ -294,10 +294,12 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
     drawText(60, 74, 40, UI_TEXT, "KaiHEN Manager");
     char version[96] = "kaiHEN ";
     strncat(version, view->installed, sizeof(version) - strlen(version) - 1);
-    drawText(UI_WIDTH - 60 - textWidth(version, 24), view->network ? 58 : 72, 24, UI_SOFT, version);
-    if (view->network)
-        drawText(UI_WIDTH - 60 - textWidth(view->network, 21), 89, 21,
-                 view->warning ? UI_RED : UI_SOFT, view->network);
+    drawText(UI_WIDTH - 60 - textWidth(version, 24), view->google ? 42 : 72, 24, UI_SOFT, version);
+    if (view->google) {
+        drawText(UI_WIDTH - 60 - textWidth(view->google, 20), 68, 20, UI_SOFT, view->google);
+        drawText(UI_WIDTH - 60 - textWidth(view->nintendo, 20), 93, 20,
+                 view->warning ? UI_RED : UI_SOFT, view->nintendo);
+    }
     fillRect((Rect){40, 104, UI_WIDTH - 80, 2}, 0, UI_LINE, 255);
     fillRect((Rect){40, 646, UI_WIDTH - 80, 2}, 0, UI_LINE, 255);
 
@@ -305,7 +307,7 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
     switch (view->screen) {
     case UiScreen_Menu:
         drawMenu(view);
-        hint = "\xee\x83\xa3 Check Nintendo    \xee\x83\xa0 Select    \xee\x83\xaf Exit";
+        hint = "\xee\x83\xa3 Check connection    \xee\x83\xa0 Select    \xee\x83\xaf Exit";
         break;
     case UiScreen_Busy:
         drawCard(Panel, false);
@@ -337,11 +339,6 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
     }
     drawText(UI_WIDTH - 60 - textWidth(hint, 26), 690, 26, UI_TEXT, hint);
     if (view->footer) drawText(60, 688, 21, UI_SOFT, view->footer);
-    if (!view->warning) return;
-    if (view->screen == UiScreen_Menu)
-        drawText(60, 688, 22, UI_RED, view->warning);
-    else if (view->screen == UiScreen_Offer || view->screen == UiScreen_Result)
-        drawCentered(center, 637, 22, UI_RED, view->warning);
 }
 
 static bool contains(Rect r, int x, int y) {

@@ -10,7 +10,7 @@ here=$PWD
 work=$(mktemp -d)
 gcc -std=gnu11 -g -O1 -Wall -Wextra -Wno-deprecated-declarations \
     -Wno-format-truncation -DSD_ROOT='"sd"' -Itests -o "$work/test" \
-    tests/host_test.c source/ui.c source/update.c source/sources.c source/backup.c source/files.c source/http.c source/nintendo.c -lminizip -ljson-c -lcrypto -lm
+    tests/host_test.c source/ui.c source/update.c source/sources.c source/backup.c source/files.c source/http.c source/network.c -lminizip -ljson-c -lcrypto -lm
 cd "$work"
 mkdir -p release sd/kaihen/bin/hen sd/kaihen/plugins sd/switch
 python3 "$here/tests/test_server.py" make-release "$official" 1.0.2 release > /dev/null
@@ -307,16 +307,18 @@ run "survives a power cut while saving" 'chosen SeanHeuc/kaihen' sources
 [ "$(cat sd/hbmenu.nro sd/switch/ounceshell.nro | sort -u)" = mine ]
 echo "ok: the user's own files stay"
 
-# The check of Nintendo. The host has no TLS: nothing can prove who it is there.
-warned='Do not restart the console'
-run "warns when Nintendo can be reached" ": reachable | $warned: it can" nintendo $server_url
-run "warns when something else may answer" ": unclear | $warned: it may" nintendo https://127.0.0.1:18099
-run "sees that nothing answers" ': not reachable | no warning' nintendo http://127.0.0.1:18098
-run "sees a name that does not exist" ': not reachable | no warning' nintendo https://nintendo.invalid
-export OFFLINE=1
-run "sees that the console is offline" 'console offline | no warning' nintendo http://127.0.0.1:18098
-run "believes an answer more than that" ": reachable | $warned" nintendo $server_url
-unset OFFLINE
+# The sites that can be reached. The host has no TLS, so https never proves who
+# answers there, as with a blocker's own server.
+closed=http://127.0.0.1:18098
+unproven=https://127.0.0.1:18099
+restart='(console restart might block kaiHEN) | warns'
+run "reaches both sites" "google.com: OK | nintendo.com: OK $restart" network $server_url $server_url
+run "sees that Nintendo is blocked" 'google.com: OK | nintendo.com: NOK' network $server_url $closed
+run "also by its name" 'google.com: OK | nintendo.com: NOK' network $server_url https://nintendo.invalid
+run "also when a blocker answers" 'google.com: OK | nintendo.com: NOK' network $server_url $unproven
+run "sees that only Google is blocked" "google.com: NOK | nintendo.com: OK $restart" network $closed $server_url
+run "sees that the console is offline" 'google.com: NOK | nintendo.com: NOK' network $closed $closed
+run "does not call Nintendo blocked when the clock is wrong" "google.com: NOK | nintendo.com: unclear $restart" network $unproven $unproven
 
 # Backups. original: the kaiHEN that was there before this app.
 rm -rf sd/* original

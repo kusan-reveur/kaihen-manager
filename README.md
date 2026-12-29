@@ -2,7 +2,7 @@
 
 Chooses, installs, updates and reloads [kaiHEN](https://github.com/ouncebrew/kaihen) and its forks on Switch 2, without a computer and mostly without restarting the console.
 
-A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ouncebrew, renamed and changed since 2026-12-29. It adds the choice between forks and versions, backups, and a warning while Nintendo can be reached. It is not an official kaiHEN project.
+A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ouncebrew, renamed and changed since 2026-12-29. It adds the choice between forks and versions, backups, and a status of the connection to Google and Nintendo. It is not an official kaiHEN project.
 
 <img src="screenshots/menu.png" width="49%"> <img src="screenshots/done.png" width="49%">
 
@@ -35,20 +35,18 @@ This app needs a kaiHEN that starts. **When kaiHEN no longer starts, use a compu
 
 Do not replace the SD card's whole `kaihen` folder: your plugins, settings and mods are in it. The backups folder has these steps in `README.txt` too.
 
-### Nintendo's servers
+### Connection status
 
-A system update can remove kaiHEN. So the app checks whether the console can reach `www.nintendo.com`, and shows it at the top right:
+The top right shows which sites the console can reach:
 
-| Status | Meaning |
-| --- | --- |
-| reachable | Nintendo answers. **Do not restart the console.** |
-| unclear | Something answers, but does not prove to be Nintendo: perhaps a blocker's own server, or the console's clock is wrong. Do not restart it either. |
-| not reachable | Nothing answers. |
-| not reachable, console offline | There is no connection now. The app checks again every 10 seconds. |
+- `google.com: OK` or `NOK`: whether the console is online.
+- `nintendo.com: OK (console restart might block kaiHEN)` or `NOK`. While Nintendo can be reached, a system update could install and remove kaiHEN, so do not restart the console.
 
-It checks when it opens, when you come back to it from the HOME Menu, before it tells you to restart, and when you press Y in the menu. It only connects: it sends no request, and nothing about the console.
+`nintendo.com: unclear` is rare: something answers, but the console accepts neither site's certificate. Its clock may be wrong. Do not restart it then either.
 
-**"Not reachable" does not prove that a restart is safe.** Only this one address is checked. System updates come from other servers of Nintendo, and an update can have been downloaded before.
+The app checks when it opens, when you come back to it from the HOME Menu, before it tells you to restart, and when you press Y in the menu. While both are NOK it checks again every 10 seconds. It only connects: it sends no request, and nothing about the console.
+
+**`nintendo.com: NOK` does not prove that a restart is safe.** The servers for system updates are others, which the app does not contact, and an update can have been downloaded before.
 
 ### Beside KaiHEN Updater
 

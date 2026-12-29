@@ -7,7 +7,7 @@
 #include <string.h>
 #include <switch.h>
 #include <kaihen.h>
-#include "nintendo.h"
+#include "network.h"
 #include "ui.h"
 #include "update.h"
 
@@ -64,8 +64,8 @@ static bool g_delete_zip;
 static Backup g_backup;
 static Service g_hen;
 static Result g_hen_result;
-/// Whether Nintendo can be reached. Under g_lock.
-static NintendoStatus g_nintendo;
+/// The sites that can be reached. Under g_lock.
+static Network g_network;
 /// The check beside the menu runs. Sockets are for one thread at a time, so the
 /// worker thread waits for it. Under g_lock.
 static bool g_checking;
@@ -111,24 +111,24 @@ static void finish(bool good, bool exit_home, const char* title, const char* tex
 }
 
 //-----------------------------------------------------------------------------
-// The check of Nintendo
+// The check of the connection
 //-----------------------------------------------------------------------------
 
 /// Sockets must be free.
-static void checkNintendo(void) {
-    NintendoStatus status = Nintendo_Offline;
+static void checkNetwork(void) {
+    Network network = {Site_Nok, Site_Nok};
     if (R_SUCCEEDED(socketInitializeDefault())) {
-        status = nintendoCheck(NINTENDO_ADDRESS);
+        network = networkCheck(GOOGLE_ADDRESS, NINTENDO_ADDRESS);
         socketExit();
     }
     mutexLock(&g_lock);
-    g_nintendo = status;
+    g_network = network;
     mutexUnlock(&g_lock);
 }
 
-static NintendoStatus nintendoStatus(void) {
+static Network lastNetwork(void) {
     mutexLock(&g_lock);
-    const NintendoStatus result = g_nintendo;
+    const Network result = g_network;
     mutexUnlock(&g_lock);
     return result;
 }
@@ -142,7 +142,7 @@ static bool checkRuns(void) {
 
 static void checkMain(void* argument) {
     (void)argument;
-    checkNintendo();
+    checkNetwork();
     mutexLock(&g_lock);
     g_checking = false;
     mutexUnlock(&g_lock);
@@ -160,7 +160,7 @@ static bool startCheck(bool show) {
         threadClose(&g_check_thread);
     }
     mutexLock(&g_lock);
-    if (show) g_nintendo = Nintendo_Checking;
+    if (show) g_network = (Network){Site_Checking, Site_Checking};
     g_checking = true;
     mutexUnlock(&g_lock);
     g_check_open = R_SUCCEEDED(threadCreate(&g_check_thread, checkMain, NULL, NULL, 0x20000, 0x2c,
@@ -169,7 +169,7 @@ static bool startCheck(bool show) {
     if (g_check_open) threadClose(&g_check_thread);
     g_check_open = false;
     mutexLock(&g_lock);
-    g_nintendo = Nintendo_Offline;
+    g_network = (Network){Site_Nok, Site_Nok};
     g_checking = false;
     mutexUnlock(&g_lock);
     return true;
@@ -194,11 +194,12 @@ static void endCheck(void) {
 /// last status can be old.
 static const char* restartAdvice(void) {
     if (!closing()) {
-        showProgress("Checking the connection", NINTENDO_HOST, -1);
-        checkNintendo();
+        showProgress("Checking the connection", "", -1);
+        checkNetwork();
     }
-    return nintendoWarning(nintendoStatus())
-        ? "It needs a restart of the console, but do not restart yet."
+    return networkWarns(lastNetwork())
+        ? "It needs a restart of the console, but not yet: nintendo.com can be reached, so a "
+          "restart might block kaiHEN."
         : "Restart the console to use it.";
 }
 
@@ -354,7 +355,7 @@ static void offer(int job, List list, const char* title, const char* text) {
 
 /// After an installation: reloads into it, or asks for a restart.
 static void finishInstalled(void) {
-    char text[256];
+    char text[384];
     const char* done = g_job == Job_Restore ? "restored" : "installed";
     if (g_info.no_reload) {
         snprintf(text, sizeof(text), "kaiHEN %s was %s.\n%s%s", g_info.version, done,
@@ -451,7 +452,7 @@ static void listReleases(void) {
 
 static void workerMain(void* argument) {
     (void)argument;
-    if (checkRuns()) showProgress("Checking the connection", NINTENDO_HOST, -1);
+    if (checkRuns()) showProgress("Checking the connection", "", -1);
     while (checkRuns()) svcSleepThread(10000000);
     if (g_job == Job_Reload) {
         reload("");
@@ -764,7 +765,8 @@ static void runScreen(Framebuffer* framebuffer) {
         const bool pressed = (down & HidNpadButton_A) || tapped >= 0;
 
         if (view.screen == UiScreen_Menu) {
-            const bool again = nintendoStatus() == Nintendo_Offline &&
+            const Network network = lastNetwork();
+            const bool again = network.google == Site_Nok && network.nintendo == Site_Nok &&
                 armGetSystemTick() - checked > armNsToTicks(OFFLINE_SECONDS * 1000000000ull);
             const bool asked = down & HidNpadButton_Y;
             if ((asked || returned || again) && startCheck(asked || returned)) {
@@ -903,9 +905,10 @@ static void runScreen(Framebuffer* framebuffer) {
             }
         }
 
-        const NintendoStatus nintendo = nintendoStatus();
-        view.network = nintendoText(nintendo);
-        view.warning = nintendoWarning(nintendo);
+        const Network network = lastNetwork();
+        view.google = networkGoogleText(network);
+        view.nintendo = networkNintendoText(network);
+        view.warning = networkWarns(network);
         view.seconds = (double)armTicksToNs(armGetSystemTick()) / 1e9;
         u32 stride = 0;
         u32* pixels = framebufferBegin(framebuffer, &stride);

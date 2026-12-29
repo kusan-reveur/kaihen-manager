@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "../source/nintendo.h"
+#include "../source/network.h"
 #include "../source/ui.h"
 #include "../source/update.h"
 
@@ -102,11 +102,11 @@ int main(int argc, char** argv) {
         puts(sourceSelect(argv[2]) ? "saved" : "not saved");
         return 0;
     }
-    // nintendo ADDRESS
-    if (argc == 3 && !strcmp(argv[1], "nintendo")) {
-        const NintendoStatus status = nintendoCheck(argv[2]);
-        const char* warning = nintendoWarning(status);
-        printf("%s | %s\n", nintendoText(status), warning ? warning : "no warning");
+    // network GOOGLE NINTENDO
+    if (argc == 4 && !strcmp(argv[1], "network")) {
+        const Network network = networkCheck(argv[2], argv[3]);
+        printf("%s | %s%s\n", networkGoogleText(network), networkNintendoText(network),
+               networkWarns(network) ? " | warns" : "");
         return 0;
     }
     if (argc == 2 && !strcmp(argv[1], "backup")) {
@@ -179,23 +179,26 @@ int main(int argc, char** argv) {
         void* font = readFont(argv[2]);
         if (!uiInitialize(font, font)) return 1;
         writeScreen("menu.ppm", (UiView){.screen = UiScreen_Menu,
-            .network = nintendoText(Nintendo_Blocked)});
+            .google = networkGoogleText((Network){Site_Ok, Site_Nok}),
+            .nintendo = networkNintendoText((Network){Site_Ok, Site_Nok})});
         writeScreen("reachable.ppm", (UiView){.screen = UiScreen_Menu,
-            .network = nintendoText(Nintendo_Reachable),
-            .warning = nintendoWarning(Nintendo_Reachable)});
-        writeScreen("offline.ppm", (UiView){.screen = UiScreen_Menu,
-            .network = nintendoText(Nintendo_Offline)});
+            .google = networkGoogleText((Network){Site_Ok, Site_Ok}),
+            .nintendo = networkNintendoText((Network){Site_Ok, Site_Ok}), .warning = true});
+        writeScreen("checking.ppm", (UiView){.screen = UiScreen_Menu,
+            .google = networkGoogleText((Network){Site_Checking, Site_Checking}),
+            .nintendo = networkNintendoText((Network){Site_Checking, Site_Checking})});
         writeScreen("noreboot.ppm", (UiView){.screen = UiScreen_Result, .good = true,
             .title = "Restart needed", .button = "OK",
-            .network = nintendoText(Nintendo_Reachable),
-            .warning = nintendoWarning(Nintendo_Reachable),
+            .google = networkGoogleText((Network){Site_Ok, Site_Ok}),
+            .nintendo = networkNintendoText((Network){Site_Ok, Site_Ok}), .warning = true,
             .text = "kaiHEN 20261201.1 was installed.\nThe zip could not be deleted.\n"
-                    "It needs a restart of the console, but do not restart yet."});
+                    "It needs a restart of the console, but not yet: nintendo.com can be reached, "
+                    "so a restart might block kaiHEN."});
         writeScreen("busy.ppm", (UiView){.screen = UiScreen_Busy, .title = "Downloading",
             .text = "kaiHEN 1.0.1: 12.4 of 21.0 MB", .fraction = 0.59f});
         writeScreen("offer.ppm", (UiView){.screen = UiScreen_Offer,
-            .network = nintendoText(Nintendo_Unclear),
-            .warning = nintendoWarning(Nintendo_Unclear),
+            .google = networkGoogleText((Network){Site_Nok, Site_Unclear}),
+            .nintendo = networkNintendoText((Network){Site_Nok, Site_Unclear}), .warning = true,
             .title = "kaiHEN 20261227.chlorine is available",
             .button = "Download and install", .other = "Not now",
             .text = "From Ben216k/kaihen, 21.0 MB.\n"

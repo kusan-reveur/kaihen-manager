@@ -13,7 +13,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `source/backup.c`: copies of the installed kaiHEN
 - `source/files.c`, `source/paths.h`: files and paths that several of these use
 - `source/http.c`: a small HTTP client
-- `source/nintendo.c`: whether Nintendo can be reached, and the warning about restarts
+- `source/network.c`: whether Google and Nintendo can be reached, and what the screen says
 - `source/ui.c`: draws the screens
 - `tests/`, `test.sh`: the host test, which needs no console
 - `third_party/`: copies of other projects' files; do not edit them
@@ -64,19 +64,22 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   came later. They are in the backup that was made just before.
 - The SD card ignores case in names, so `hasFile` does too.
 
-## The check of Nintendo
+## The connection status
 
-- It is a TLS connection to `www.nintendo.com` without a request, not an ICMP ping: DNS
-  blockers can answer in Nintendo's place, and only the certificate tells them apart.
-- The app only ever warns. It never says that a restart is safe, and "not reachable" is not
-  green: the update servers are other hosts, which are not checked.
+- The owner chose two lines, OK or NOK, for `google.com` and `nintendo.com`, and not to
+  contact Nintendo's update servers. Keep it so.
+- It is a TLS connection without a request, not an ICMP ping: DNS blockers can answer in
+  Nintendo's place, and only the certificate tells them apart. Google is the reference: when
+  its certificate is accepted and Nintendo's is not, Nintendo is blocked. When neither is, the
+  clock can be wrong, so the status is "unclear" and warns.
+- The app never says that a restart is safe, and `nintendo.com: NOK` is not green.
 - `checkMain` in `source/main.c` runs beside the menu. `socketInitialize` works for one
   thread at a time, so the worker thread waits for it first. Nothing else may open sockets.
 - hbmenu takes the program's memory back at the exit. `endCheck` waits for the check, or
   closes the whole program when it takes too long, as a slow DNS server can make it.
 - Texts that ask for a restart use `restartAdvice` where they can, which checks again. It
   must not run after a reload has begun: the sessions with the old HEN are gone then.
-  There the red line below the button warns, with the last status.
+  There the red line at the top right still shows the last status.
 - `F_GETFL` may not be allowed on the console: `connectSoon` does without it.
 
 ## Upstream
@@ -106,6 +109,7 @@ and `coreutils`).
   20261127), on 2026-12-29. Upstream's source built the same way has the same section
   sizes as its released NRO.
 - It has not been run on a console yet. Reloading from one fork into another is untested, and
-  so is the check of Nintendo with the console's own TLS: the host test has none.
+  so is the connection status with the console's own TLS: the host test has none. Both sites'
+  certificate authorities are in libounce's list of the console's.
 - The screenshots are upstream's and show the old name and menu. The icon is upstream's too.
 - There is no release and no CI.
