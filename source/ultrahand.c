@@ -109,7 +109,7 @@ bool ultrahandInstall(const KnownRelease* release, UpdateProgress progress,
     snprintf(name, sizeof(name), "Ultrahand %s", release->version);
     removeTree(WORK_FOLDER);
     // With everything in it as on the SD card.
-    bool ok = githubDownload(&release->files[0], ZIP_FILE, name, progress, error, error_size);
+    bool ok = githubDownload(&release->file, ZIP_FILE, name, progress, error, error_size);
     if (ok) {
         pluginPlace(ULTRAHAND_PLUGIN, unpacking.plugin, sizeof(unpacking.plugin));
         unpacking.keep_sounds = hasOwnSounds();

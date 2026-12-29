@@ -158,12 +158,11 @@ int main(int argc, char** argv) {
                managerVersion(), release.version, path, g_before, error);
         return 0;
     }
-    // ultrahand|hometiles SERVER [install]: what is installed, and the release to install.
-    // ultrahand|hometiles delete
-    if ((argc == 3 || argc == 4) &&
-        (!strcmp(argv[1], "ultrahand") || !strcmp(argv[1], "hometiles"))) {
+    // ultrahand SERVER [install]: what is installed, and the release to install.
+    // ultrahand delete
+    if ((argc == 3 || argc == 4) && !strcmp(argv[1], "ultrahand")) {
         static KnownRelease release;
-        const Known known = argv[1][0] == 'u' ? Known_Ultrahand : Known_HomeTiles;
+        const Known known = Known_Ultrahand;
         if (!strcmp(argv[2], "delete")) {
             puts(knownDelete(known) ? "deleted" : "not deleted");
             return 0;
@@ -470,11 +469,9 @@ int main(int argc, char** argv) {
 #define PLUGIN(...) (1u << UiControl_Switch | 1u << UiControl_Delete | __VA_ARGS__)
 #define RUN 1u << UiControl_Run
 #define RESTART 1u << UiControl_Restart
-        static const UiRow plugins[8] = {
+        static const UiRow plugins[7] = {
             {"Ultrahand", "Running", "2.7.0", "To open it: " ULTRAHAND_OPEN,
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update", .runs = true, .on = true},
-            {"Home Tiles", "", "", "Puts your homebrew on the HOME Menu",
-             1u << UiControl_Info | 1u << UiControl_Update, "Install"},
             {"edizon-overlay", "", "1.0.13", "0.6 MB", PLUGIN(RUN), .runs = false, .on = false},
             {"fps-counter", "", "", "0.1 MB, works inside games", PLUGIN(0), .runs = false, .on = true},
             {"remote-ops", "", "",
@@ -492,20 +489,15 @@ int main(int argc, char** argv) {
             .control = UiControl_Restart,
             .footer = "Put new ones into " PLUGINS_FOLDER " on the SD card."});
         writeScreen("plugins2.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
-            .blacklist = &blocked, .row_count = 8, .title = "Plugins", .selected = 6, .first_row = 3,
+            .blacklist = &blocked, .row_count = 7, .title = "Plugins", .selected = 5, .first_row = 2,
             .control = UiControl_Delete, .hint = "Please wait.",
             .footer = "Put new ones into " PLUGINS_FOLDER " on the SD card."});
-        static UiRow others[3];
-        memcpy(others, plugins, sizeof(others));
-        others[0] = others[1];
-        strcpy(others[0].title, "Ultrahand");
+        static UiRow others[3] = {{"Ultrahand", "", "", "",
+             1u << UiControl_Info | 1u << UiControl_Update, "Install"}};
         strcpy(others[0].text, KnownPlugins[Known_Ultrahand].about);
-        others[1] = plugins[0];
-        strcpy(others[1].title, "Home Tiles");
-        strcpy(others[1].note, "0.2.0");
-                strcpy(others[1].text, KnownPlugins[Known_HomeTiles].hint);
+        memcpy(&others[1], &plugins[1], 2 * sizeof(*others));
         writeScreen("plugins3.ppm", (UiView){.screen = UiScreen_List, .rows = others,
-            .blacklist = &blocked, .row_count = 3, .title = "Plugins", .selected = 1,
+            .blacklist = &blocked, .row_count = 3, .title = "Plugins", .selected = 0,
             .control = UiControl_Info, .footer = "Put new ones into " PLUGINS_FOLDER " on the SD card."});
         writeScreen("plugins_old.ppm", (UiView){.screen = UiScreen_Result, .button = "OK",
             .blacklist = &blocked, .title = "Plugins need a newer kaiHEN",
@@ -521,24 +513,6 @@ int main(int argc, char** argv) {
             "20261227.chlorine: it may not work.\nTo open it: " ULTRAHAND_OPEN ".",
             .button = "Download and install", .other = "Not now", .selected = 1,
             .note_count = uiSetNotes(about)});
-        writeScreen("hometiles.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
-            .title = "Install Home Tiles 0.2.0?", .text = "Puts all homebrew in /switch on the HOME "
-            "Menu, by ItsNerisma. It is experimental, and changes the console's title database. "
-            "0.8 MB.\nYou have SeedSwap's plugin, which changes the same part of the system: either "
-            "the tiles or SeedSwap's games on HOME will not work.",
-            .button = "Download and install", .other = "Not now", .selected = 1,
-            .note_count = uiSetNotes(about)});
-        writeScreen("hometiles_done.ppm", (UiView){.screen = UiScreen_Result, .good = true,
-            .blacklist = &blocked, .title = "Home Tiles 0.2.0 was installed", .button = "OK",
-            .text = "The old version still runs. To change that, choose Restart in its row. If you "
-            "opened this app from a tile, open it from hbmenu for that.\nIf the tiles do not come "
-            "back, restart the console."});
-        writeScreen("hometiles_delete.ppm", (UiView){.screen = UiScreen_Offer, .danger = true,
-            .blacklist = &blocked, .title = "Delete Home Tiles?", .text = "Its plugin and its app. "
-            "The tiles go when it stops, except that of an open app. Some of their data can stay on "
-            "the console.\n"
-            "It is stopped first.\nYou can install it again here.", .button = "Delete",
-            .other = "Cancel", .selected = 1});
         static QrCode code;
         qrMake("https://github.com/ppkantorski/Ultrahand-Overlay", &code);
         writeScreen("info.ppm", (UiView){.screen = UiScreen_Info, .blacklist = &blocked,

@@ -16,7 +16,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `source/nso.c`: finds texts in kaiHEN's program and in plugins, which are packed
 - `source/known.c`: the plugins that the app installs and updates, with their texts, and the
   check of their releases
-- `source/ultrahand.c`, `source/hometiles.c`: what is special about Ultrahand and Home Tiles
+- `source/ultrahand.c`: what is special about Ultrahand
 - `source/qr.c`: makes QR codes for web addresses
 - `source/install.c`: unpacks a zip and puts files in place, for kaiHEN and these plugins
 - `source/files.c`, `source/paths.h`: files and paths that several of these use
@@ -86,9 +86,10 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   and RO. The notes of 1.0.0 say that most need an update for it, so `updateNeedsNewLoader` adds
   `LOADER_WARNING` to the questions before it is installed over an older one. The reason is not
   known. By the source on 2026-12-29, what loaders use did not change since 20261201.1: the
-  arguments (`bootstrap/source/startup.hpp`), the size limit of `bootstrap.bin`, and the paths. HEN now starts the plugins, not the bootstrap. Civ-Autoloader 1.7.7 and seedsow-semi-untethered
-  read all files from the SD card, so they may work as they are; nobody had said so yet. When
-  loaders are known to work, change the warning and the README.
+  arguments (`bootstrap/source/startup.hpp`), the size limit of `bootstrap.bin`, and the paths. HEN
+  now starts the plugins, not the bootstrap. Civ-Autoloader 1.7.7 and seedsow-semi-untethered read
+  all files from the SD card, so they may work as they are; nobody had said so yet. When loaders
+  are known to work, change the warning and the README.
 - Unlike KaiHEN Updater, an online installation accepts a release without hot reload, and
   asks for a restart. The official 20261201.1 is one.
 - Not done: after an installation, files that only the previous fork had stay on the card,
@@ -150,13 +151,13 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 
 ## Plugins that the app installs
 
-- They have fixed rows at the top of the list, in the order of `Known` in `source/known.h`. For
-  another one, add it there and to `KnownPlugins`, with its own installation. `source/main.c`
-  only differs where it says `Known_…`.
+- That is only Ultrahand now. They have fixed rows at the top of the list, in the order of `Known`
+  in `source/known.h`. For another one, add it there and to `KnownPlugins`, with its own functions.
+  `source/main.c` only differs where it says `Known_Ultrahand`.
 - Their row has the plugin's buttons too, as the owner missed them there in 2.4.0. `fillPlugins`
   then leaves out the plugin's own row, and `g_row_plugins` says which plugin a row has. The user
   only sees the name in `KnownPlugins` (`pluginTitle`).
-- `knownCheck` looks through the releases for the newest one with the files.
+- `knownCheck` looks through the releases for the newest one with the file.
 
 ## Ultrahand
 
@@ -179,47 +180,20 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 
 ## Home Tiles
 
-- It is `ItsNerisma/sw2-home-tiles`, GPL-2.0-only as its README says. Its releases have loose
-  files: the plugin, and since 0.2.0 `sw2-tile-manager.nro`, which hides tiles. Only read it, and
-  copy no code from it.
-- It needs firmware 23.0.1 (`knownFits`): with another one the app warns, selects "Not now", does
-  not start it, and turns its automatic start off. It also needs a kaiHEN with `henGetFilesystemProcess` and cooperative stops.
-  By their source, all that open the Plugins screen have both.
-- Nothing in its files says a version. `config/kaihen-manager/home-tiles.txt` has the version and
-  the plugin's SHA-256. It counts while the hash is right, and `homeTilesRecognize` writes it when
-  the user had copied the release's file.
-- `/switch/sw2-home-tiles/config` is the user's, and can have private keys in it: never delete,
-  show or send it. `ids.txt` links apps to tiles, so an update copies it, as its README asks.
-- It needs no console restart (its README has one, as a copied plugin only starts with kaiHEN): it
-  looks for homebrew every 5 seconds, and adds and removes the menu's records while the console
-  runs. But it patches the FS process, and these patches stay when it stops or kaiHEN reloads. It
-  goes on with its own. With others, also those of its 0.1.0, it writes "reboot required" to its
-  log and makes no tiles. Read in the source of 0.2.0 on 2026-12-29, not tried.
-- One of those others is `seedswap-sig`, SeedSwap's plugin for games on the HOME Menu: both change
-  the two header checks, the NCA reader and the code info in FS. Home Tiles gives up when SeedSwap
-  was first. When it was first itself, SeedSwap leaves these places alone, and its games fail the
-  header check. So `knownFits` also warns when that plugin is there (`HOME_TILES_RIVAL`). Look
-  again when one of the two changes this.
-- The owner's console had this on 2026-12-29, with Home Tiles first. `/kaihen/seedswap-sig-status.txt`
-  then says `found: 0x34`, `already patched: 0x10` and "FS's code verification data was already
-  changed by something else": both header checks and the code info are taken, which SeedSwap needs
-  for HOME, and the reader is the same in both. Without Home Tiles, `found` should be `0x3f`.
-  Stopping or deleting Home Tiles is not enough: its patches stay until the console restarts. The
-  owner confirmed that: SeedSwap worked again only after a restart without Home Tiles. When both
-  start with kaiHEN, Home Tiles is usually first, as SeedSwap's plugin waits for LayeredFS.
-- A changed Home Tiles could live with SeedSwap, by the source of both on 2026-12-29. The reader
-  patch is the same. The code info patches only differ in the 8-byte mark that they look for: with
-  SeedSwap's mark in its tiles, that one would be the same too. The two header checks are the hard
-  part: SeedSwap lets everything pass (NOP), Home Tiles only its tiles, and it stamps their storage
-  there for later reads. That stamp needs another place in FS, so FS 23.0.1's code and tests on a
-  console. Changing SeedSwap's plugin alone does not last: SeedSwap puts its own copy back.
-- After an update the app does not restart it by itself: its README asks to close apps that were
-  opened from a tile, and this app can be one. When it stops, it keeps the tile of a running app.
+- 2.6.0 to 2.7.1 installed and updated `ItsNerisma/sw2-home-tiles`. The owner wanted that out on
+  2026-12-29: it is a plugin like any other now, `sw2-home-tiles` in the list, without a check of
+  the firmware or for SeedSwap. Do not add it again unasked. The old code and all that was found
+  about it are in commit `b8e0184`.
+- Those versions left `home-tiles.txt` and `home-tiles-ids.txt` in `/config/kaihen-manager`. Nothing
+  reads them now. The second one is a copy of the user's list of tiles, so the app does not delete it.
+- It and SeedSwap's plugin `seedswap-sig` change the same code in the FS process, so only the one that
+  starts first works. That stays until the console restarts, also after one of them is stopped or
+  deleted. The owner's console had this.
 
 ## The Info page
 
 - `loadInfo` in `source/main.c`, `drawInfo` in `source/ui.c`. The owner wanted it for Ultrahand and
-  the sources of kaiHEN (Home Tiles has it too), with only the latest release notes, and a QR code for everything else.
+  the sources of kaiHEN, with only the latest release notes, and a QR code for everything else.
 - libounce has functions for the console's own browser (`webPageCreate`). They are not used: nobody
   has tried them on Switch 2, and it is unknown what else that browser contacts.
 - The rows of the sources have two buttons since then, Choose and Info. Info is at the row's end
@@ -267,7 +241,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 2.7.2 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 2.8.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -382,10 +356,11 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 - 2.7.1 installs that zip, and was released on 2026-12-29 too. On a computer, the host test
   installed the real one over the real 20261219.1, reloadable and with the right files, and went
   back. Nobody has confirmed yet that it works on a console.
-- 2.7.2 no longer depends on names and `system.json`, as the notes on sources say. It is not
-  released yet. With GitHub's real lists of all three sources it finds the same releases as
-  2.7.1, and it installed the real zips of 20261219.1 and 1.0.0 on a computer, the latter also
-  without its `system.json`. Not tried on a console.
+- 2.8.0 no longer depends on names and `system.json`, as the notes on sources say, and no longer
+  installs Home Tiles. It is not released yet. 2.7.2 never was, but the owner had a build of it.
+  With GitHub's real lists of all three sources it finds the same releases as 2.7.1, and it
+  installed the real zips of 20261219.1 and 1.0.0 on a computer, the latter also without its
+  `system.json`. Not tried on a console.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
   were read correctly on 2026-12-29.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep

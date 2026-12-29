@@ -7,9 +7,16 @@
 #include "notes.h"
 #include "update.h"
 
-typedef enum { Known_Ultrahand, Known_HomeTiles, Known_Count } Known;
+typedef enum { Known_Ultrahand, Known_Count } Known;
 
-/// Texts for the user, and where it comes from.
+typedef struct {
+    char version[32]; ///< Without a "v" before it.
+    GithubFile file;
+    bool prerelease;
+    char notes[NOTES_SIZE];
+} KnownRelease;
+
+/// Texts for the user, where it comes from, and what is special about it.
 typedef struct {
     const char* title;
     const char* repository;
@@ -20,22 +27,20 @@ typedef struct {
     const char* stays;  ///< What an update leaves as it is.
     const char* use;    ///< Once it runs.
     const char* remove; ///< What is deleted, and what is not.
-    const char* files[2]; ///< Of a release. The second one can be missing.
+    const char* file;   ///< Of a release.
+    /// As knownInstalled, knownInstall and knownDelete.
+    bool (*installed)(char version[APP_VERSION_SIZE]);
+    bool (*install)(const KnownRelease* release, UpdateProgress progress,
+                    void (*before_install)(void), char* error, size_t error_size);
+    bool (*delete)(void);
 } KnownPlugin;
 extern const KnownPlugin KnownPlugins[Known_Count];
-
-typedef struct {
-    char version[32];    ///< Without a "v" before it.
-    GithubFile files[2]; ///< In the order of KnownPlugin.files. A missing one has no name.
-    bool prerelease;
-    char notes[NOTES_SIZE];
-} KnownRelease;
 
 /// Whether all that it needs is there. The version is empty when nothing says it.
 bool knownInstalled(Known known, char version[APP_VERSION_SIZE]);
 
-/// Asks for the newest release with the files: a prerelease only when no other one has
-/// them. Never UpdateResult_Installed.
+/// Asks for the newest release with the file: a prerelease only when no other one has
+/// it. Never UpdateResult_Installed.
 UpdateResult knownCheck(const char* server, Known known, UpdateProgress progress,
                         KnownRelease* release, char* error, size_t error_size);
 

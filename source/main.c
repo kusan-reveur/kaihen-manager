@@ -8,7 +8,6 @@
 #include <switch.h>
 #include <kaihen.h>
 #include "blacklist.h"
-#include "hometiles.h"
 #include "http.h"
 #include "known.h"
 #include "manager.h"
@@ -673,53 +672,31 @@ static void installApp(void) {
     finish(true, false, "The update is complete", text);
 }
 
-/// Whether it was made for this console, as far as its README says. The text says why not.
-static bool knownFits(Known known, char* text, size_t size) {
+/// Whether Ultrahand was made for this kaiHEN, as its README says. The text says why not.
+static bool ultrahandFits(char* text, size_t size) {
+    char kaihen[64];
     text[0] = '\0';
-    if (known == Known_Ultrahand) {
-        // No kaiHEN of today has such a version yet.
-        char kaihen[64];
-        if (updateIsNumbered()) return true;
-        updateInstalledVersion(kaihen, sizeof(kaihen));
-        snprintf(text, size, "It is made for kaiHEN 1.0.0 or newer. You have %.32s: it may not "
-                 "work.", kaihen);
-        return false;
-    }
-    SetSysFirmwareVersion version = {0};
-    if (R_SUCCEEDED(setsysInitialize())) {
-        if (R_FAILED(setsysGetFirmwareVersion(&version))) version.major = 0;
-        setsysExit();
-    }
-    if (version.major == 23 && version.minor == 0 && version.micro == 1) {
-        if (!pluginExists(HOME_TILES_RIVAL)) return true;
-        snprintf(text, size, "You have SeedSwap's plugin, which changes the same part of the "
-                 "system: either the tiles or SeedSwap's games on HOME will not work.");
-        return false;
-    }
-    if (version.major)
-        snprintf(text, size, "It only works with firmware 23.0.1. You have %u.%u.%u.",
-                 version.major, version.minor, version.micro);
-    else
-        snprintf(text, size, "It only works with firmware 23.0.1.");
+    if (updateIsNumbered()) return true;
+    updateInstalledVersion(kaihen, sizeof(kaihen));
+    snprintf(text, size, "It is made for kaiHEN 1.0.0 or newer. You have %.32s: it may not "
+             "work.", kaihen);
     return false;
 }
 
 static void checkForKnown(void) {
     const KnownPlugin* plugin = &KnownPlugins[g_known];
-    char installed[APP_VERSION_SIZE], title[64], text[640], warning[192];
+    char installed[APP_VERSION_SIZE], title[64], text[640], warning[192] = "";
     switch (knownCheck(GITHUB_SERVER, g_known, showProgress, &g_known_release, text,
                        sizeof(text))) {
     case UpdateResult_Available: {
         const bool update = knownInstalled(g_known, installed);
-        const bool fits = knownFits(g_known, warning, sizeof(warning));
-        const double size = (double)(g_known_release.files[0].size + g_known_release.files[1].size);
+        const bool fits = g_known != Known_Ultrahand || ultrahandFits(warning, sizeof(warning));
         snprintf(title, sizeof(title), update ? "%s %s is available" : "Install %s %s?",
                  plugin->title, g_known_release.version);
-        snprintf(text, sizeof(text), "%s %.1f MB%s.%s%s%s%s%s", update ? plugin->stays
-                 : plugin->offer, size / 1e6, g_known_release.prerelease ? ", a prerelease" : "",
-                 fits ? "" : "\n", warning, g_known == Known_Ultrahand ? "\n" : "",
-                 g_known == Known_Ultrahand ? plugin->hint : "",
-                 g_known == Known_Ultrahand ? "." : "");
+        snprintf(text, sizeof(text), "%s %.1f MB%s.%s%s\n%s.", update ? plugin->stays
+                 : plugin->offer, (double)g_known_release.file.size / 1e6,
+                 g_known_release.prerelease ? ", a prerelease" : "", fits ? "" : "\n", warning,
+                 plugin->hint);
         mutexLock(&g_lock);
         g_worker.careful = !fits;
         mutexUnlock(&g_lock);
@@ -759,7 +736,7 @@ static void loadInfo(void) {
     qrMake(g_info_page.address, &g_info_page.code);
     if (found) {
         snprintf(text, sizeof(text), "The latest release%s is %s%s.\nScan the code for the full "
-                 "page.", known == Known_Ultrahand ? " for Switch 2" : "", version,
+                 "page.", known >= 0 ? " for Switch 2" : "", version,
                  known >= 0 && g_known_release.prerelease ? ", a prerelease" : "");
         g_info_page.notes = *notes ? notes : "There are no notes for this release.";
     } else {
@@ -771,7 +748,7 @@ static void loadInfo(void) {
     offer(Job_LoadInfo, List_None, known >= 0 ? KnownPlugins[known].title : name, text);
 }
 
-/// Then starts it, but not one that the user has stopped, or that does not fit.
+/// Then starts it, but not one that the user has stopped.
 static void installKnown(void) {
     const KnownPlugin* plugin = &KnownPlugins[g_known];
     char installed[APP_VERSION_SIZE], title[64], text[640], reason[256];
@@ -789,23 +766,8 @@ static void installKnown(void) {
                : "It starts when the console has restarted and kaiHEN runs again.");
         return;
     }
-    if (runs && g_known == Known_HomeTiles) {
-        // Its tiles go for a moment, and this app can have been opened from one.
-        finish(true, false, title, "The old version still runs. To change that, choose Restart in "
-               "its row. If you opened this app from a tile, open it from hbmenu for that.\n"
-               "If the tiles do not come back, restart the console.");
-        return;
-    }
     if (!runs && update) {
         finish(true, false, title, "It does not run now. Choose Start in its row to use it.");
-        return;
-    }
-    if (g_known == Known_HomeTiles && !knownFits(g_known, reason, sizeof(reason))) {
-        char unused[128];
-        const bool off = pluginSetAutomatic(plugin->plugin, false, unused, sizeof(unused));
-        snprintf(text, sizeof(text), "It was not started%s.\n%s",
-                 off ? ", and its automatic start is off" : "", reason);
-        finish(true, false, title, text);
         return;
     }
     HenPluginActionStatus status;

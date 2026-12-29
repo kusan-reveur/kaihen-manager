@@ -4,7 +4,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "hometiles.h"
 #include "ultrahand.h"
 
 #define MAX_FILE (64ull << 20)
@@ -21,33 +20,20 @@ const KnownPlugin KnownPlugins[Known_Count] = {
         .remove = "Its menu and its plugin " ULTRAHAND_PLUGIN ". Your settings, packages and other "
                   "overlays stay.",
         // "Ounce" is Switch 2. The others are for Switch 1.
-        .files = {"sdout-ounce.zip"}},
-    [Known_HomeTiles] = {
-        .title = "Home Tiles", .repository = "ItsNerisma/sw2-home-tiles",
-        .plugin = HOME_TILES_PLUGIN,
-        .about = "Puts your homebrew on the HOME Menu",
-        .hint = "Hide tiles in its own app, in hbmenu",
-        .offer = "Puts all homebrew in /switch on the HOME Menu, by ItsNerisma. It is experimental, "
-                 "and changes the console's title database.",
-        .stays = "Your tiles and hidden ones stay.",
-        .use = "The tiles come to the HOME Menu within seconds. If none come, restart the console. "
-               "To hide some, open its app Home Tiles in hbmenu.",
-        .remove = "Its plugin and its app. The tiles go when it stops, except that of an open app. "
-                  "Some of their data can stay on the console.",
-        .files = {"sw2-home-tiles.nso", "sw2-tile-manager.nro"}}};
+        .file = "sdout-ounce.zip",
+        .installed = ultrahandInstalled, .install = ultrahandInstall, .delete = ultrahandDelete}};
 
 bool knownInstalled(Known known, char version[APP_VERSION_SIZE]) {
-    return known == Known_Ultrahand ? ultrahandInstalled(version) : homeTilesInstalled(version);
+    return KnownPlugins[known].installed(version);
 }
 
 bool knownDelete(Known known) {
-    return known == Known_Ultrahand ? ultrahandDelete() : homeTilesDelete();
+    return KnownPlugins[known].delete();
 }
 
 bool knownInstall(Known known, const KnownRelease* release, UpdateProgress progress,
                   void (*before_install)(void), char* error, size_t error_size) {
-    return (known == Known_Ultrahand ? ultrahandInstall : homeTilesInstall)(
-        release, progress, before_install, error, error_size);
+    return KnownPlugins[known].install(release, progress, before_install, error, error_size);
 }
 
 /// Compares versions such as 2.7.0 and 2.10, number by number.
@@ -70,17 +56,13 @@ static bool readRelease(json_object* object, Known known, KnownRelease* release)
     if (!files || !*tag || strlen(tag) >= sizeof(release->version)) return false;
     for (size_t i = 0; i < json_object_array_length(files); i++) {
         json_object* asset = json_object_array_get_idx(files, i);
-        for (int j = 0; j < 2; j++) {
-            const char* name = KnownPlugins[known].files[j];
-            if (name && !strcmp(githubText(asset, "name"), name) &&
-                !githubReadFile(asset, MAX_FILE, &release->files[j]))
-                return false;
-        }
+        if (strcmp(githubText(asset, "name"), KnownPlugins[known].file) ||
+            !githubReadFile(asset, MAX_FILE, &release->file)) continue;
+        strcpy(release->version, tag);
+        notesRead(githubText(object, "body"), release->notes, sizeof(release->notes));
+        return true;
     }
-    if (!release->files[0].name[0]) return false;
-    strcpy(release->version, tag);
-    notesRead(githubText(object, "body"), release->notes, sizeof(release->notes));
-    return true;
+    return false;
 }
 
 UpdateResult knownCheck(const char* server, Known known, UpdateProgress progress,
@@ -114,7 +96,6 @@ UpdateResult knownCheck(const char* server, Known known, UpdateProgress progress
                  "installed.", repository);
         return UpdateResult_Failed;
     }
-    if (known == Known_HomeTiles) homeTilesRecognize(release);
     return !knownInstalled(known, installed) || !installed[0] ||
         isNewer(release->version, installed) ? UpdateResult_Available : UpdateResult_Current;
 }
