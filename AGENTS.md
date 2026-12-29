@@ -357,7 +357,8 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
   installed the real one over the real 20261219.1, reloadable and with the right files, and went
   back. Nobody has confirmed yet that it works on a console.
 - 2.8.0 no longer depends on names and `system.json`, as the notes on sources say, and no longer
-  installs Home Tiles. It is not released yet. 2.7.2 never was, but the owner had a build of it.
+  installs Home Tiles. It was released on 2026-12-29 too. 2.7.2 never was, but the owner had a
+  build of it.
   With GitHub's real lists of all three sources it finds the same releases as 2.7.1, and it
   installed the real zips of 20261219.1 and 1.0.0 on a computer, the latter also without its
   `system.json`. Not tried on a console.
