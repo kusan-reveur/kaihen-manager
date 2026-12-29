@@ -12,6 +12,7 @@
 #include "../source/notes.h"
 #include "../source/plugins.h"
 #include "../source/ui.h"
+#include "../source/ultrahand.h"
 #include "../source/update.h"
 
 static unsigned g_before;
@@ -153,6 +154,22 @@ int main(int argc, char** argv) {
                 ? UpdateResult_Installed : UpdateResult_Failed;
         printf("result %d version %s to %s at %s locked %u error \"%s\"\n", result,
                managerVersion(), release.version, path, g_before, error);
+        return 0;
+    }
+    // ultrahand SERVER [install]: what is installed, and the release to install.
+    if ((argc == 3 || argc == 4) && !strcmp(argv[1], "ultrahand")) {
+        static UltrahandRelease release;
+        char old[APP_VERSION_SIZE], installed[APP_VERSION_SIZE], error[512] = "";
+        const bool before = ultrahandInstalled(old);
+        UpdateResult result = ultrahandCheck(argv[2], progress, &release, error, sizeof(error));
+        if (argc == 4 && result != UpdateResult_Failed)
+            result = ultrahandInstall(&release, progress, beforeInstall, error, sizeof(error))
+                ? UpdateResult_Installed : UpdateResult_Failed;
+        const bool after = ultrahandInstalled(installed);
+        printf("%s %s result %d version %s%s numbered %d now %s %s locked %u error \"%s\"\n",
+               before ? "has" : "none", old, result, release.version,
+               release.prerelease ? " pre" : "", updateIsNumbered(),
+               after ? "has" : "none", installed, g_before, error);
         return 0;
     }
     // blacklist SYSTEM DOWNLOAD LOADED FIRMWARE: files, or "none". A file that is
@@ -422,33 +439,50 @@ int main(int argc, char** argv) {
 #define PLUGIN(...) (1u << UiControl_Switch | 1u << UiControl_Delete | __VA_ARGS__)
 #define RUN 1u << UiControl_Run
 #define RESTART 1u << UiControl_Restart
-        static const UiRow plugins[7] = {
-            {"edizon-overlay", "", "1.0.13", "0.6 MB", PLUGIN(RUN), false, false},
-            {"fps-counter", "", "", "0.1 MB, works inside games", PLUGIN(0), false, true},
-            {"nx-ovlloader", "Running", "2.1.0", "0.4 MB", PLUGIN(RUN | RESTART), true, true},
+        static const UiRow plugins[8] = {
+            {"Ultrahand", "", "2.7.0", "To open it: " ULTRAHAND_OPEN, RUN, "Update"},
+            {"edizon-overlay", "", "1.0.13", "0.6 MB", PLUGIN(RUN), .runs = false, .on = false},
+            {"fps-counter", "", "", "0.1 MB, works inside games", PLUGIN(0), .runs = false, .on = true},
+            {"nx-ovlloader", "Running", "2.1.0", "0.4 MB", PLUGIN(RUN | RESTART), .runs = true, .on = true},
             {"remote-ops", "", "",
              "Did not start: remote-ops.nso is incomplete or not an NSO",
-             PLUGIN(RUN), false, true},
-            {"sys-clk", "Running", "2.0.1", "0.9 MB", PLUGIN(RUN | RESTART), true, true},
+             PLUGIN(RUN), .runs = false, .on = true},
+            {"sys-clk", "Running", "2.0.1", "0.9 MB", PLUGIN(RUN | RESTART), .runs = true, .on = true},
             {"a-plugin-with-the-longest-name-that-kaihen-can-start-of-63-chars", "Restarting",
              "1.2.0-beta.11+20261229.abcdef12",
              "Did not start: its .nso could not be moved into its folder (stage 3)",
-             PLUGIN(RUN | RESTART), true, false},
+             PLUGIN(RUN | RESTART), .runs = true, .on = false},
             {"unpacked", "", "", "Not complete: there is no unpacked.nso in its folder",
-             1u << UiControl_Delete, false, false}};
+             1u << UiControl_Delete, .runs = false, .on = false}};
         writeScreen("plugins.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
-            .blacklist = &blocked, .row_count = 5, .title = "Plugins", .selected = 2,
+            .blacklist = &blocked, .row_count = 5, .title = "Plugins", .selected = 3,
             .footer = "Put new ones into " PLUGINS_FOLDER " on the SD card."});
         writeScreen("plugins2.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
-            .blacklist = &blocked, .row_count = 7, .title = "Plugins", .selected = 5, .first_row = 2,
+            .blacklist = &blocked, .row_count = 8, .title = "Plugins", .selected = 6, .first_row = 3,
             .control = UiControl_Delete, .hint = "Please wait.",
             .footer = "Put new ones into " PLUGINS_FOLDER " on the SD card."});
-        static UiRow old_plugins[3];
+        static UiRow old_plugins[4];
         memcpy(old_plugins, plugins, sizeof(old_plugins));
-        for (int i = 0; i < 3; i++) old_plugins[i].controls = PLUGIN(0), old_plugins[i].mark[0] = 0;
+        strcpy(old_plugins[0].button, "Install");
+        strcpy(old_plugins[0].text, "A popular menu that opens over any game");
+        old_plugins[0].note[0] = 0;
+        for (int i = 1; i < 4; i++) old_plugins[i].controls = PLUGIN(0), old_plugins[i].mark[0] = 0;
         writeScreen("plugins3.ppm", (UiView){.screen = UiScreen_List, .rows = old_plugins,
-            .blacklist = &blocked, .row_count = 3, .title = "Plugins", .selected = 2,
-            .control = UiControl_Switch, .footer = "A change counts from the console's next restart."});
+            .blacklist = &blocked, .row_count = 4, .title = "Plugins", .selected = 0,
+            .control = UiControl_Run, .footer = "A change counts from the console's next restart."});
+        static char about[NOTES_SIZE];
+        notesRead("- `volume <0-100>` now sets the system volume.\n"
+            "- Track bars can start at a live value.\n- New menu settings.\n", about, sizeof(about));
+        writeScreen("ultrahand.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
+            .title = "Install Ultrahand 2.7.0?", .text = "A menu that opens over any game, by "
+            "ppkantorski. 1.3 MB, a prerelease.\nIt is made for kaiHEN 1.0.0 or newer. You have "
+            "20261227.chlorine: it may not work.\nTo open it: " ULTRAHAND_OPEN ".",
+            .button = "Download and install", .other = "Not now", .selected = 1,
+            .note_count = uiSetNotes(about)});
+        writeScreen("ultrahand_done.ppm", (UiView){.screen = UiScreen_Result, .good = true,
+            .blacklist = &blocked, .title = "Ultrahand 2.7.0 was installed", .button = "OK",
+            .text = "It starts when the console has restarted and kaiHEN runs again.\n"
+            "Then open it: " ULTRAHAND_OPEN " for half a second."});
         writeScreen("plugin_delete.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Delete a-plugin-with-the-longest-name-that-kaihen-can-start-of-63-chars?",
             .button = "Delete", .other = "Cancel", .danger = true, .selected = 1,

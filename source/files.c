@@ -3,6 +3,7 @@
 
 #include <dirent.h>
 #include <errno.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -126,6 +127,30 @@ bool hashFile(const char* path, char hex[SHA256_TEXT_SIZE]) {
     free(buffer);
     if (file) fclose(file);
     return hex[0];
+}
+
+bool readAppVersion(const char* path, char version[APP_VERSION_SIZE]) {
+    enum { Limit = 32 << 20 };
+    unsigned char header[0x20], assets[0x28];
+    uint32_t size = 0;
+    uint64_t description = 0;
+    version[0] = '\0';
+    FILE* file = fopen(path, "rb");
+    if (!file) return false;
+    bool ok = fread(header, 1, sizeof(header), file) == sizeof(header) &&
+        !memcmp(header + 0x10, "NRO0", 4);
+    if (ok) memcpy(&size, header + 0x18, sizeof(size));
+    // Behind the program: where the icon and the description (NACP) are.
+    ok = ok && size < Limit && !fseek(file, (long)size, SEEK_SET) &&
+        fread(assets, 1, sizeof(assets), file) == sizeof(assets) && !memcmp(assets, "ASET", 4);
+    if (ok) memcpy(&description, assets + 0x18, sizeof(description));
+    ok = ok && description < Limit &&
+        !fseek(file, (long)(size + description + 0x3060), SEEK_SET) &&
+        fread(version, 1, APP_VERSION_SIZE, file) == APP_VERSION_SIZE &&
+        !version[APP_VERSION_SIZE - 1] && version[0];
+    fclose(file);
+    if (!ok) version[0] = '\0';
+    return ok;
 }
 
 bool safeName(const char* name) {

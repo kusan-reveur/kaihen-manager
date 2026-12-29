@@ -31,6 +31,14 @@ const Plugin* pluginsLoad(unsigned* count);
 /// and an error for the user, when it could not.
 bool pluginSetAutomatic(const char* name, bool automatic, char* error, size_t error_size);
 
+/// Whether its .nso is there.
+bool pluginExists(const char* name);
+
+/// Where a new .nso of the plugin belongs, below the SD card's root: in place of the old
+/// one, so that it still starts by itself or not, or else where the installed kaiHEN
+/// starts it.
+void pluginPlace(const char* name, char* path, size_t size);
+
 /// Deletes a plugin and everything in its folder. False when some of it is still
 /// there.
 bool pluginDelete(const char* name);

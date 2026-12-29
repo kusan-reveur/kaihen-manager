@@ -11,17 +11,12 @@
 #include <unistd.h>
 #include <json-c/json.h>
 #include <minizip/unzip.h>
+#include "install.h"
 #include "paths.h"
 
-#define WORK_FOLDER SD_ROOT "/kaihen/kaihen-manager"
-#define ZIP_FILE WORK_FOLDER "/update.zip"
-#define NEW_FOLDER WORK_FOLDER "/new"
-#define OLD_FOLDER WORK_FOLDER "/old"
 /// The version of the handover between two HENs (common/hen_reload.h).
 #define HEN_RELOAD_VERSION 1
 
-/// A folder inside a zip, and a file in it.
-#define MAX_ENTRY_NAME (2 * MAX_NAME)
 #define MAX_SYSTEM_FILE 0x10000
 #define MAX_ZIPS 64
 #define MAX_RELEASES 64
@@ -30,7 +25,6 @@
 /// A zip with more files is something else, such as a copy of an SD card.
 #define MAX_ZIP_ENTRIES 4096
 #define MAX_ZIP (512ull << 20)
-#define COPY_SIZE 0x40000
 
 //-----------------------------------------------------------------------------
 // The installed kaiHEN
@@ -119,6 +113,13 @@ static bool isNewer(const char* latest, const char* installed) {
     return false;
 }
 
+bool updateIsNumbered(void) {
+    char version[64];
+    Version parsed;
+    updateInstalledVersion(version, sizeof(version));
+    return parseVersion(version, &parsed) && parsed.parts[0];
+}
+
 static bool isTooOld(const char* tag) {
     Version version;
     return parseVersion(tag, &version) && !version.parts[0] && version.parts[1] < OLDEST_RELEASE;
@@ -195,19 +196,6 @@ static void compareReleases(UpdateRelease* releases, unsigned count) {
 // Unpacking and installing
 //-----------------------------------------------------------------------------
 
-static bool unpackFile(unzFile zip, const char* path, char* buffer) {
-    if (!makeParents(path) || unzOpenCurrentFile(zip) != UNZ_OK) return false;
-    FILE* file = fopen(path, "wb");
-    int size = file ? 1 : -1;
-    while (size > 0) {
-        size = unzReadCurrentFile(zip, buffer, COPY_SIZE);
-        if (size > 0 && fwrite(buffer, 1, (size_t)size, file) != (size_t)size) size = -1;
-    }
-    if (file && fclose(file)) size = -1;
-    // Also checks the file's CRC.
-    return unzCloseCurrentFile(zip) == UNZ_OK && !size;
-}
-
 /// Whether the entry is the bootstrap.bin beside the folder, as in a release,
 /// or in it.
 static bool isBootstrap(const char* name, const char* folder) {
@@ -218,48 +206,20 @@ static bool isBootstrap(const char* name, const char* folder) {
         (!strncmp(name, folder, beside) && !strcmp(name + beside, "bootstrap.bin"));
 }
 
-/// Unpacks kaiHEN itself into NEW_FOLDER: the kaihen/ folder in the zip's given
-/// folder, and bootstrap.bin. hbmenu and OunceShell, which a release also has,
-/// stay as the user has them.
-static bool unpackZip(const char* zip_path, const char* folder, FileList* files,
-                      UpdateProgress progress) {
+/// Takes kaiHEN itself: the kaihen/ folder in the zip's given folder, and bootstrap.bin.
+/// hbmenu and OunceShell, which a release also has, stay as the user has them.
+static const char* placeKaihen(void* context, const char* name, const FileList* files) {
     static const char Kaihen[] = "kaihen/";
+    const char* folder = context;
     const size_t prefix = strlen(folder);
-    unzFile zip = unzOpen64(zip_path);
-    char* buffer = malloc(COPY_SIZE);
-    unz_global_info64 global;
-    bool ok = zip && buffer && unzGetGlobalInfo64(zip, &global) == UNZ_OK;
-    for (uint64_t i = 0; ok && i < global.number_entry; i++) {
-        char name[MAX_ENTRY_NAME] = "";
-        unz_file_info64 info;
-        ok = (i ? unzGoToNextFile(zip) : unzGoToFirstFile(zip)) == UNZ_OK &&
-            unzGetCurrentFileInfo64(zip, &info, name, sizeof(name) - 1, NULL, 0, NULL, 0) == UNZ_OK;
-        const bool bootstrap = isBootstrap(name, folder);
-        if (!ok || (!bootstrap && (strncmp(name, folder, prefix) ||
-                                   strncmp(name + prefix, Kaihen, strlen(Kaihen))))) continue;
-        const char* relative = bootstrap ? BOOTSTRAP_FILE : name + prefix;
-        // A zip can have bootstrap.bin in both places.
-        if (name[strlen(name) - 1] == '/' ||
-            (!strcmp(relative, BOOTSTRAP_FILE) && hasFile(files, relative))) continue;
-        ok = info.size_filename < sizeof(name) - 1 && strlen(relative) < MAX_NAME &&
-            files->count < MAX_FILES && safeName(relative);
-        if (!ok) break;
-        char path[MAX_PATH_LENGTH];
-        snprintf(path, sizeof(path), "%s/%s", NEW_FOLDER, relative);
-        progress("Unpacking", relative, (float)i / (float)global.number_entry);
-        ok = unpackFile(zip, path, buffer);
-        if (ok) strcpy(files->names[files->count++], relative);
+    const char* relative = BOOTSTRAP_FILE;
+    if (!isBootstrap(name, folder)) {
+        if (strncmp(name, folder, prefix) || strncmp(name + prefix, Kaihen, strlen(Kaihen)))
+            return NULL;
+        relative = name + prefix;
     }
-    free(buffer);
-    if (zip) unzClose(zip);
-    return ok;
-}
-
-static void filePaths(const FileList* files, unsigned index, char* source, char* target,
-                      char* backup) {
-    snprintf(source, MAX_PATH_LENGTH, "%s/%s", NEW_FOLDER, files->names[index]);
-    snprintf(target, MAX_PATH_LENGTH, "%s/%s", SD_ROOT, files->names[index]);
-    snprintf(backup, MAX_PATH_LENGTH, "%s/%u", OLD_FOLDER, index);
+    // A zip can have bootstrap.bin in both places.
+    return strcmp(relative, BOOTSTRAP_FILE) || !hasFile(files, relative) ? relative : NULL;
 }
 
 /// Another release can have left a bootstrap.bin in the place that this one does
@@ -277,32 +237,6 @@ static bool replaceOtherBootstrap(FileList* files) {
     return true;
 }
 
-/// Moves the unpacked files into place. The files after the first new_count only
-/// go away. A failure puts the old ones back.
-static bool installFiles(const FileList* files, unsigned new_count, UpdateProgress progress) {
-    char source[MAX_PATH_LENGTH], target[MAX_PATH_LENGTH], backup[MAX_PATH_LENGTH];
-    if (!makeParents(OLD_FOLDER "/0")) return false;
-    unsigned done = 0;
-    bool ok = true;
-    for (; ok && done < files->count; done++) {
-        filePaths(files, done, source, target, backup);
-        progress("Installing", files->names[done], (float)done / (float)files->count);
-        ok = makeParents(target) && (!fileExists(target) || !rename(target, backup)) &&
-            (done >= new_count || !rename(source, target));
-    }
-    while (!ok && done) {
-        filePaths(files, --done, source, target, backup);
-        if (fileExists(backup)) {
-            unlink(target);
-            rename(backup, target);
-        } else if (done < new_count && !fileExists(source)) {
-            // It was new, and is in place.
-            unlink(target);
-        }
-    }
-    return ok;
-}
-
 /// Installs what is in NEW_FOLDER, after a backup of what it replaces. The files
 /// after the first new_count only go away.
 static bool replaceInstalled(FileList* files, unsigned new_count, UpdateProgress progress,
@@ -315,12 +249,7 @@ static bool replaceInstalled(FileList* files, unsigned new_count, UpdateProgress
                  "so nothing was changed. The SD card may be full.");
         return false;
     }
-    // The version file last: after a power cut the update is offered again.
-    for (unsigned i = 0; i + 1 < new_count; i++) {
-        if (strcmp(files->names[i], SYSTEM_FILE)) continue;
-        strcpy(files->names[i], files->names[new_count - 1]);
-        strcpy(files->names[new_count - 1], SYSTEM_FILE);
-    }
+    installLast(files, new_count, SYSTEM_FILE);
     before_install();
     if (!installFiles(files, new_count, progress)) {
         snprintf(info->error, sizeof(info->error),
@@ -334,7 +263,8 @@ static bool unpackAndInstall(const char* zip_path, const char* folder, UpdatePro
                              void (*before_install)(void), UpdateInfo* info) {
     static FileList files;
     files.count = 0;
-    if (!unpackZip(zip_path, folder, &files, progress) || !replaceOtherBootstrap(&files)) {
+    if (!installUnpack(zip_path, placeKaihen, (void*)folder, &files, progress) ||
+        !replaceOtherBootstrap(&files)) {
         snprintf(info->error, sizeof(info->error), "The release could not be unpacked. "
                  "The zip is damaged, or the SD card is full.");
         return false;

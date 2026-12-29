@@ -11,7 +11,8 @@
       when its zip was last changed, and VERSION.pre marks a prerelease.
       kaiHEN-VERSION-VARIANT.zip belongs to VERSION too, and VERSION.also names
       one more file of its release. VERSION.nro is kaihen-manager.nro in the
-      release VERSION, with a wrong digest beside VERSION.bad.
+      release VERSION, with a wrong digest beside VERSION.bad. vVERSION.sdout.zip and
+      vVERSION.sdout-ounce.zip are Ultrahand's files of the release vVERSION.
 """
 import datetime
 import hashlib
@@ -26,6 +27,7 @@ import zipfile
 SYSTEM = "sdcard/kaihen/system.json"
 API = re.compile(r"/repos/([^/]+)/([^/]+)/releases(/latest|\?per_page=\d+)")
 NRO = re.compile(r"v?([0-9][0-9.]*)\.nro")
+ULTRAHAND = re.compile(r"(v[0-9][0-9.]*)\.(sdout(?:-ounce)?\.zip)")
 ZIP = re.compile(r"kaiHEN-([0-9][0-9a-z.]*)(-.*)?\.zip")
 
 
@@ -53,8 +55,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         data = path.read_bytes()
         if path.with_suffix(".bad").exists():
             data += b"other"
+        ultrahand = ULTRAHAND.fullmatch(path.name)
         return {
-            "name": "kaihen-manager.nro" if path.suffix == ".nro" else path.name,
+            "name": "kaihen-manager.nro" if path.suffix == ".nro" else
+                    ultrahand[2] if ultrahand else path.name,
             "size": path.stat().st_size,
             "digest": "sha256:" + hashlib.sha256(data).hexdigest(),
             "browser_download_url": f"http://{self.headers['Host']}/redirect/{name}",
@@ -69,7 +73,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return None
         tags = {}
         for path in sorted(folder.glob("*.zip"), reverse=True):
-            match = ZIP.fullmatch(path.name)
+            match = ZIP.fullmatch(path.name) or ULTRAHAND.fullmatch(path.name)
             if match:
                 tags.setdefault(match[1], []).append(path)
         for path in folder.glob("*.nro"):
@@ -116,7 +120,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return None
         path = self.folder / self.path[1:]
         if ".." in path.parts or not path.is_file() or \
-                not (ZIP.fullmatch(path.name) or NRO.fullmatch(path.name)):
+                not any(kind.fullmatch(path.name) for kind in (ZIP, NRO, ULTRAHAND)):
             return self.send_error(404)
         self.send_response(200)
         self.send_header("Content-Type", "application/zip")

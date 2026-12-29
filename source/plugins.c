@@ -473,6 +473,18 @@ bool pluginSetAutomatic(const char* name, bool automatic, char* error, size_t er
     return false;
 }
 
+bool pluginExists(const char* name) {
+    const Paths paths = pathsOf(name);
+    return isFile(paths.loose) || isFile(paths.program);
+}
+
+void pluginPlace(const char* name, char* path, size_t size) {
+    const Paths paths = pathsOf(name);
+    const bool loose = isFile(paths.loose) ||
+        (!isFile(paths.program) && readRules().kind == Rule_File);
+    snprintf(path, size, "%s", (loose ? paths.loose : paths.program) + strlen(SD_ROOT "/"));
+}
+
 bool pluginDelete(const char* name) {
     if (!validName(name)) return false;
     const Paths paths = pathsOf(name);

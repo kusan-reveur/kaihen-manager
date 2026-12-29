@@ -17,7 +17,7 @@ A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ounce
 <img src="screenshots/menu.png" width="49%" alt="The menu, with an available update, and the blacklist's status at the top right"> <img src="screenshots/update.png" width="49%" alt="An update with its release notes">
 <img src="screenshots/releases.png" width="49%" alt="The list of a fork's releases"> <img src="screenshots/sources.png" width="49%" alt="The list of sources">
 <img src="screenshots/backups.png" width="49%" alt="The list of backups"> <img src="screenshots/blacklist.png" width="49%" alt="What the blacklist says about each game">
-<img src="screenshots/plugins.png" width="49%" alt="The list of plugins, with buttons to start, stop, restart and delete them and a switch for the automatic start">
+<img src="screenshots/plugins.png" width="49%" alt="Ultrahand and the list of plugins, with buttons to start, stop, restart and delete them and a switch for the automatic start">
 
 (Drawn on a computer by the app's own code, with example data. The console's font and button symbols look a little different.)
 
@@ -26,7 +26,7 @@ A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ounce
 Copy `kaihen-manager.nro` to `/switch/` on the SD card and open it from hbmenu. It is in the [latest release](https://github.com/kusan-reveur/kaihen-manager/releases/latest), or [build](#build) it.
 
 - **Check for update:** gets the latest release from the chosen source and reloads into it.
-- **Plugins:** lists your plugins, chooses which ones start with kaiHEN, and deletes some. With a newer kaiHEN it also starts, stops and restarts them.
+- **Plugins:** lists your plugins, chooses which ones start with kaiHEN, and deletes some. With a newer kaiHEN it also starts, stops and restarts them. It can install and update Ultrahand too.
 - **Choose a version:** lists the source's releases, also older ones and prereleases. Releases before 20261128 are left out: they have no version file.
 - **Change where kaiHEN comes from:** the official [ouncebrew/kaihen](https://github.com/ouncebrew/kaihen), or a fork: [SeanHeuc/kaihen](https://github.com/SeanHeuc/kaihen), [Ben216k/kaihen](https://github.com/Ben216k/kaihen), or one that you add. The app remembers the choice.
 - **Install from release zip:** lists every zip with kaiHEN's files on the root of the SD card, whatever its name, and marks the latest. Choose one to install, and whether to keep or delete the zip.
@@ -79,6 +79,18 @@ Each plugin has its buttons in its row. Touch one, or choose it with the arrows 
 - **Start**, **Stop** and **Restart** do that at once. They are only there when the running kaiHEN can do it: official releases up to 20261201.1 cannot, SeanHeuc's from 20261208.1 and Ben216k's from 20261207.chlorine can.
 - **Automatic start** is a switch: whether kaiHEN starts the plugin by itself. This changes nothing that runs now. It counts when kaiHEN starts next, and still does after an update of kaiHEN.
 - **The trash can** deletes the plugin and everything in its folder. The app asks first: it cannot be brought back, and backups have no plugins.
+
+#### Ultrahand
+
+[Ultrahand](https://github.com/ppkantorski/Ultrahand-Overlay) is a menu by ppkantorski that opens over any game. The first row of the Plugins screen installs it, and updates it later. **To open it, press ZL + ZR + Down, or hold the C button for half a second.** Both can be changed in its settings.
+
+- It says that it needs kaiHEN 1.0.0 or newer. No such version was out on 2026-12-29, so it may not work yet: the app warns you before it installs it. If it makes trouble, turn off or delete the plugin `nx-ovlloader` in the list.
+- The app takes the newest release that has files for Switch 2 (`sdout-ounce.zip`) from its GitHub page, and checks the download. It takes a prerelease only when no other release has these files.
+- An update keeps your settings, packages, other overlays and chosen sounds.
+- When the running kaiHEN can start plugins, Ultrahand runs at once. Otherwise choose **Reload kaiHEN** in the menu.
+- Deleting `nx-ovlloader` turns Ultrahand off for good. Its files in `/switch/.overlays`, `/switch/.packages` and `/config/ultrahand` stay.
+
+#### When something does not work
 
 When a plugin does not close within 5 seconds, the app asks whether to end it at once. When kaiHEN could not start one, the list says why.
 

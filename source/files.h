@@ -39,5 +39,10 @@ bool copyFile(const char* from, const char* to);
 /// Writes the file's SHA-256 as text. False, with an empty text, after a failure.
 bool hashFile(const char* path, char hex[SHA256_TEXT_SIZE]);
 
+#define APP_VERSION_SIZE 16
+/// Reads the version in the description of a homebrew app (NRO). False, with an empty
+/// version, when the file is none.
+bool readAppVersion(const char* path, char version[APP_VERSION_SIZE]);
+
 /// A relative path that stays below the folder it is put in.
 bool safeName(const char* name);

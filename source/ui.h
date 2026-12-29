@@ -57,6 +57,7 @@ typedef struct {
     char note[64]; ///< On the right, or after the title when there are controls.
     char text[256];
     unsigned controls; ///< The sum of 1 << UiControl. With 0 the whole row is a button.
+    char button[16];   ///< What UiControl_Run says, or empty for "Start" or "Stop".
     bool runs;         ///< UiControl_Run stops it.
     bool on;           ///< UiControl_Switch
 } UiRow;

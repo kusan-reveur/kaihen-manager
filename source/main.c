@@ -12,6 +12,7 @@
 #include "manager.h"
 #include "plugins.h"
 #include "ui.h"
+#include "ultrahand.h"
 #include "update.h"
 
 /// How long HEN may take to begin a reload.
@@ -37,6 +38,7 @@ typedef struct {
     u64 reload_start; ///< The tick when the reload began, or zero.
     bool finished;
     int offer;        ///< Finished, and the user may start this job. Or zero.
+    bool careful;     ///< The offer's harmless button is selected.
     int list;         ///< The list to choose from before that. Or zero.
     bool good;
     bool exit_home;   ///< hbmenu's sessions are gone: close the whole program.
@@ -52,7 +54,8 @@ static bool g_closing;
 static enum {
     Job_Check, Job_ListPlugins, Job_ListReleases, Job_ChooseSource, Job_FindZip, Job_ListBackups,
     Job_Reload, Job_CheckApp, Job_Install, Job_InstallZip, Job_Backup, Job_Restore,
-    Job_DeleteBackup, Job_InstallApp, Job_RunPlugin, Job_DeletePlugin
+    Job_DeleteBackup, Job_InstallApp, Job_RunPlugin, Job_DeletePlugin, Job_CheckUltrahand,
+    Job_InstallUltrahand
 } g_job;
 typedef enum {
     List_None, List_Releases, List_Sources, List_Zips, List_Backups, List_Plugins
@@ -76,6 +79,8 @@ static HenPluginAction g_plugin_action;
 /// This app's file, or empty, and the release that can replace it.
 static char g_app[MAX_PATH_LENGTH];
 static ManagerRelease g_app_release;
+/// The Ultrahand to install.
+static UltrahandRelease g_ultrahand;
 /// The latest releases, for the menu. The thread that looks for them beside the
 /// menu writes this, then the worker thread, and the screen's thread reads it while
 /// neither runs.
@@ -636,6 +641,78 @@ static void installApp(void) {
     finish(true, false, "The update is complete", text);
 }
 
+static void checkForUltrahand(void) {
+    char installed[APP_VERSION_SIZE], kaihen[64], title[64], text[640], before[128] = "";
+    switch (ultrahandCheck(GITHUB_SERVER, showProgress, &g_ultrahand, text, sizeof(text))) {
+    case UpdateResult_Available: {
+        const bool update = ultrahandInstalled(installed);
+        updateInstalledVersion(kaihen, sizeof(kaihen));
+        // As its README says. No kaiHEN of today has such a version yet.
+        const bool fits = updateIsNumbered();
+        if (!fits)
+            snprintf(before, sizeof(before), "It is made for kaiHEN 1.0.0 or newer. You have "
+                     "%.32s: it may not work.\n", kaihen);
+        snprintf(title, sizeof(title), update ? "Ultrahand %s is available"
+                 : "Install Ultrahand %s?", g_ultrahand.version);
+        snprintf(text, sizeof(text), "%s %.1f MB%s.\n%sTo open it: " ULTRAHAND_OPEN ".",
+                 update ? "Your settings and packages stay." : "A menu that opens over any game, "
+                 "by ppkantorski.", (double)g_ultrahand.file.size / 1e6,
+                 g_ultrahand.prerelease ? ", a prerelease" : "", before);
+        mutexLock(&g_lock);
+        g_worker.careful = !fits;
+        mutexUnlock(&g_lock);
+        offer(Job_InstallUltrahand, List_None, title, text);
+        break;
+    }
+    case UpdateResult_Current:
+        ultrahandInstalled(installed);
+        snprintf(text, sizeof(text), "You have %s. The newest for Switch 2 is %s.\nTo open it: "
+                 ULTRAHAND_OPEN ".", installed, g_ultrahand.version);
+        finish(true, false, "Ultrahand is up to date", text);
+        break;
+    default:
+        finish(false, false, "The check failed", text);
+        break;
+    }
+}
+
+/// Then starts its plugin, if the running HEN can, but not one that the user has stopped.
+static void installUltrahand(void) {
+    char installed[APP_VERSION_SIZE], title[64], text[640], reason[256];
+    const bool update = ultrahandInstalled(installed);
+    if (!ultrahandInstall(&g_ultrahand, showProgress, lockHome, text, sizeof(text))) {
+        finish(false, false, "The installation failed", text);
+        return;
+    }
+    snprintf(title, sizeof(title), "Ultrahand %s was installed", g_ultrahand.version);
+    const int state = pluginState(ULTRAHAND_PLUGIN);
+    const bool runs = state == HenPluginState_Running || state == HenPluginState_Closing;
+    if (state == HenPluginState_Stopped && update) {
+        finish(true, false, title, "Its plugin " ULTRAHAND_PLUGIN " does not run now. Start it in "
+               "the list to use Ultrahand.");
+    } else if (runs || state == HenPluginState_Stopped) {
+        HenPluginActionStatus status;
+        snprintf(g_plugin.name, sizeof(g_plugin.name), "%s", ULTRAHAND_PLUGIN);
+        showProgress(runs ? "Restarting the plugin" : "Starting the plugin", g_plugin.name, -1);
+        const Result rc = runPluginAction(runs ? HenPluginAction_Restart : HenPluginAction_Start,
+                                          &status);
+        if (R_SUCCEEDED(rc) || rc == MAKERESULT(Module_Libnx, LibnxError_AlreadyInitialized)) {
+            finish(true, false, title, "It runs now, as the plugin " ULTRAHAND_PLUGIN ".\nTo open "
+                   "it: " ULTRAHAND_OPEN " for half a second.");
+            return;
+        }
+        describePluginError(rc, status.stage, reason, sizeof(reason));
+        snprintf(text, sizeof(text), "But its plugin " ULTRAHAND_PLUGIN " did not start.\n%s",
+                 reason);
+        finish(false, false, title, text);
+    } else {
+        snprintf(text, sizeof(text), "%s\nThen open it: " ULTRAHAND_OPEN " for half a second.",
+                 updateCanReload() ? "To start it, choose Reload kaiHEN in the menu."
+                 : "It starts when the console has restarted and kaiHEN runs again.");
+        finish(true, false, title, text);
+    }
+}
+
 static void listReleases(void) {
     g_releases = updateListReleases(GITHUB_SERVER, showProgress, &g_release_count, &g_info);
     if (g_releases)
@@ -704,6 +781,10 @@ static void workerMain(void* argument) {
         checkForApp();
     else if (g_job == Job_InstallApp)
         installApp();
+    else if (g_job == Job_CheckUltrahand)
+        checkForUltrahand();
+    else if (g_job == Job_InstallUltrahand)
+        installUltrahand();
     else
         checkForUpdate();
     socketExit();
@@ -834,7 +915,8 @@ static unsigned fillBackups(UiRow* rows) {
 /// The rows of the list on the screen, or behind the screen.
 static UiRow g_rows[MAX_ROWS];
 
-/// What the Plugins screen shows, by row. The states are HenPluginState, or -1.
+/// What the Plugins screen shows. Its first row is Ultrahand, so plugin 0 is in row 1. The
+/// states are HenPluginState, or -1.
 static const Plugin* g_plugins;
 static int g_plugin_states[MAX_ROWS];
 static unsigned g_plugin_count;
@@ -845,11 +927,19 @@ static bool pluginRuns(int state) {
 
 static unsigned fillPlugins(UiRow* rows, bool* can_run) {
     g_plugins = pluginsLoad(&g_plugin_count);
-    if (g_plugin_count > MAX_ROWS) g_plugin_count = MAX_ROWS;
+    if (g_plugin_count > MAX_ROWS - 1) g_plugin_count = MAX_ROWS - 1;
     *can_run = false;
+    char version[APP_VERSION_SIZE];
+    const bool installed = ultrahandInstalled(version);
+    snprintf(rows[0].title, sizeof(rows[0].title), "Ultrahand");
+    snprintf(rows[0].note, sizeof(rows[0].note), "%s", version);
+    snprintf(rows[0].text, sizeof(rows[0].text), "%s", installed ? "To open it: " ULTRAHAND_OPEN
+             : "A popular menu that opens over any game");
+    snprintf(rows[0].button, sizeof(rows[0].button), installed ? "Update" : "Install");
+    rows[0].controls = 1u << UiControl_Run;
     for (unsigned i = 0; i < g_plugin_count; i++) {
         const Plugin* plugin = &g_plugins[i];
-        UiRow* row = &rows[i];
+        UiRow* row = &rows[i + 1];
         const int state = g_plugin_states[i] = pluginState(plugin->name);
         *can_run = *can_run || state >= 0;
         snprintf(row->title, sizeof(row->title), "%s", plugin->name);
@@ -883,11 +973,7 @@ static unsigned fillPlugins(UiRow* rows, bool* can_run) {
                      ? ", was started with kaiHEN" : "");
         }
     }
-    if (g_plugin_count) return g_plugin_count;
-    snprintf(rows[0].title, sizeof(rows[0].title), "No plugins");
-    snprintf(rows[0].text, sizeof(rows[0].text), "There are none in " PLUGINS_FOLDER " on the SD "
-             "card");
-    return 1;
+    return g_plugin_count + 1;
 }
 
 /// Selects a row of the list on the screen, or the last one when there are fewer.
@@ -1052,8 +1138,8 @@ static bool askAboutBackup(UiView* view, bool delete) {
 /// Asks before the plugin in the selected row is deleted.
 static void askAboutPlugin(UiView* view) {
     static char title[96], text[512];
-    const int state = g_plugin_states[view->selected];
-    g_plugin = g_plugins[view->selected];
+    const int state = g_plugin_states[view->selected - 1];
+    g_plugin = g_plugins[view->selected - 1];
     snprintf(title, sizeof(title), "Delete %s?", g_plugin.name);
     snprintf(text, sizeof(text), "The plugin and everything in its folder, %.1f MB.\n%s"
              "It cannot be brought back, and is in no backup.", g_plugin.megabytes,
@@ -1243,14 +1329,20 @@ static void runScreen(Framebuffer* framebuffer) {
                 if (tapped_control >= 0) view.control = (unsigned)tapped_control;
                 static char error[256];
                 const bool chosen = (down & HidNpadButton_A) || tapped_control >= 0;
-                if (!chosen || !g_rows[row].controls) {
+                if (!chosen) {
                     // A touch beside the controls only selects the row.
+                } else if (!row) {
+                    if (startWorker(&thread, Job_CheckUltrahand)) {
+                        appletSetAutoSleepDisabled(true);
+                        view.footer = NULL;
+                        view.screen = UiScreen_Busy;
+                    }
                 } else if (view.control == UiControl_Delete) {
                     offered = Job_DeletePlugin;
                     askAboutPlugin(&view);
                 } else if (view.control == UiControl_Switch) {
-                    if (pluginSetAutomatic(g_plugins[row].name, !g_plugins[row].automatic, error,
-                                           sizeof(error))) {
+                    if (pluginSetAutomatic(g_plugins[row - 1].name,
+                                           !g_plugins[row - 1].automatic, error, sizeof(error))) {
                         showPlugins(&view, row);
                     } else {
                         view.title = "The choice was not saved";
@@ -1262,7 +1354,7 @@ static void runScreen(Framebuffer* framebuffer) {
                     }
                 } else {
                     const bool restart = view.control == UiControl_Restart;
-                    g_plugin = g_plugins[row];
+                    g_plugin = g_plugins[row - 1];
                     g_plugin_action = restart ? HenPluginAction_Restart :
                         g_rows[row].runs ? HenPluginAction_Stop : HenPluginAction_Start;
                     if (startWorker(&thread, Job_RunPlugin)) {
@@ -1398,10 +1490,11 @@ static void runScreen(Framebuffer* framebuffer) {
                     worker.exit_home ? "Close" : !worker.new_app ? "OK" :
                     envHasNextLoad() ? "Restart app" : "Close";
                 view.other = "Not now";
-                view.selected = worker.offer == Job_RunPlugin;
+                view.selected = worker.offer == Job_RunPlugin || worker.careful;
                 view.screen = worker.offer ? UiScreen_Offer : UiScreen_Result;
                 offered = worker.offer;
                 showNotes(&view, offered == Job_InstallApp ? g_app_release.notes :
+                          offered == Job_InstallUltrahand ? g_ultrahand.notes :
                           offered == Job_Install ? g_release.notes : "");
                 list = (List)worker.list;
                 if (list == List_Plugins) showPlugins(&view, list_row);

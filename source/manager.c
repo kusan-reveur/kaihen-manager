@@ -73,30 +73,6 @@ UpdateResult managerCheck(const char* server, UpdateProgress progress, ManagerRe
     return isNewer(numbers) ? UpdateResult_Available : UpdateResult_Current;
 }
 
-/// Whether the file is a homebrew app that has this version in its description.
-/// If not, the app would offer the same update again and again.
-static bool isApp(const char* path, const char* version) {
-    unsigned char header[0x20], assets[0x28];
-    char described[16] = "";
-    uint32_t size = 0;
-    uint64_t description = 0;
-    FILE* file = fopen(path, "rb");
-    if (!file) return false;
-    bool ok = fread(header, 1, sizeof(header), file) == sizeof(header) &&
-        !memcmp(header + 0x10, "NRO0", 4);
-    if (ok) memcpy(&size, header + 0x18, sizeof(size));
-    // Behind the program: where the icon and the description (NACP) are.
-    ok = ok && size < MAX_SIZE && !fseek(file, (long)size, SEEK_SET) &&
-        fread(assets, 1, sizeof(assets), file) == sizeof(assets) && !memcmp(assets, "ASET", 4);
-    if (ok) memcpy(&description, assets + 0x18, sizeof(description));
-    ok = ok && description < MAX_SIZE &&
-        !fseek(file, (long)(size + description + 0x3060), SEEK_SET) &&
-        fread(described, 1, sizeof(described), file) == sizeof(described) &&
-        !described[sizeof(described) - 1] && !strcmp(described, version);
-    fclose(file);
-    return ok;
-}
-
 bool managerInstall(const ManagerRelease* release, const char* path, UpdateProgress progress,
                     void (*before_install)(void), char* error, size_t error_size) {
     char new_path[MAX_PATH_LENGTH], old_path[MAX_PATH_LENGTH], name[64];
@@ -111,7 +87,9 @@ bool managerInstall(const ManagerRelease* release, const char* path, UpdateProgr
     snprintf(old_path, sizeof(old_path), "%.*s-old.nro", (int)(length - 4), path);
     snprintf(name, sizeof(name), "KaiHEN Manager %s", release->version);
     bool ok = githubDownload(&release->file, new_path, name, progress, error, error_size);
-    if (ok && !isApp(new_path, release->version)) {
+    char described[APP_VERSION_SIZE];
+    // With another version in it, the app would offer the same update again and again.
+    if (ok && (!readAppVersion(new_path, described) || strcmp(described, release->version))) {
         snprintf(error, error_size, "The downloaded file is not KaiHEN Manager %s.",
                  release->version);
         ok = false;

@@ -58,6 +58,9 @@ void updateInstalledVersion(char* version, size_t size);
 /// The source of the installed kaiHEN. Empty when this app did not install it.
 void updateInstalledSource(char* source, size_t size);
 
+/// Whether the installed kaiHEN is 1.0.0 or newer. Before that, versions are dates.
+bool updateIsNumbered(void);
+
 /// Whether kaiHEN can reload into the files on the SD card. False after a
 /// release without hot reload was installed.
 bool updateCanReload(void);

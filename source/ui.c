@@ -552,7 +552,8 @@ static void drawControls(Rect r, const UiRow* row, unsigned selected) {
             drawIcon(button.x + 13, button.y + 13, 26, Icon_Delete,
                      i == selected ? UI_WHITE : UI_RED, UI_WHITE);
         } else {
-            const char* text = i == UiControl_Restart ? "Restart" : row->runs ? "Stop" : "Start";
+            const char* text = i == UiControl_Restart ? "Restart" : row->button[0]
+                ? row->button : row->runs ? "Stop" : "Start";
             const int size = fittingSize(text, 22, 14, button.width - 16);
             drawCentered(middle, button.y + 34, size, UI_TEXT, text);
         }

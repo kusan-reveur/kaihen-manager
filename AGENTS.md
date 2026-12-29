@@ -13,6 +13,8 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `source/backup.c`: copies of the installed kaiHEN
 - `source/plugins.c`: the plugins on the SD card, their versions and automatic start, and
   deleting them
+- `source/ultrahand.c`: installs and updates Ultrahand
+- `source/install.c`: unpacks a zip and puts its files in place, for kaiHEN and Ultrahand
 - `source/files.c`, `source/paths.h`: files and paths that several of these use
 - `source/manager.c`: the updates of this app itself
 - `source/github.c`: asks GitHub's API, and downloads with a check of the SHA-256
@@ -22,6 +24,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `source/ui.c`: draws the screens
 - `tests/`, `test.sh`: the host test, which needs no console
 - `tests/nso.py`: writes made-up plugins for it, with and without a version
+- `tests/ultrahand.py`: writes made-up Ultrahand zips for it
 - `tests/screenshots.py`: draws the pictures in `screenshots/`
 - `third_party/`: copies of other projects' files; do not edit them
 
@@ -104,6 +107,24 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - Ben216k's 20261227.chlorine has plugins that are parts of games (`"attach": true`). HEN does not
   start these.
 
+## Ultrahand
+
+- It is `ppkantorski/Ultrahand-Overlay`, which has files for Switch 2 (`sdout-ounce.zip`) since
+  2.7.0 of 2026-12-29, a prerelease. `releases/latest` was still one for Switch 1 alone, so
+  `ultrahandCheck` looks through the releases.
+- It has two parts: the plugin `nx-ovlloader`, and the menu `/switch/.overlays/ovlmenu.ovl`. The
+  menu is an NRO: its description has the version, and it ends with `ULTR2` when it is for
+  Switch 2. So the version is right also after Ultrahand has updated itself.
+- Its README asks for kaiHEN 1.0.0 or newer, which none of the three sources had on 2026-12-29:
+  the app warns, and selects "Not now". By their source, the older ones have what the plugin
+  needs to start. Nobody has tried it. When 1.0.0 is out, `updateIsNumbered` ends the warning.
+- `place` in `source/ultrahand.c` says which files may be replaced. It refuses a zip with files
+  elsewhere: a new release that needs others needs a change there. `hasOwnSounds` follows the
+  `update.ini` of Ultrahand's own update.
+- `pluginPlace` puts the plugin where the installed kaiHEN looks for it: kaiHENs without plugin
+  folders do not start one that is only unpacked, as its README says to do.
+- The way to open it is `ULTRAHAND_OPEN`: from its README, and the user can change it.
+
 ## The update check beside the menu, and release notes
 
 - `lookMain` in `source/main.c` runs in a thread of its own when the app opens, when another
@@ -145,7 +166,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 2.3.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 2.4.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -240,6 +261,8 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
   the release notes say so: change the README when the owner has confirmed it. The host test
   covers `source/plugins.c`, but not what `source/main.c` asks HEN. The code of 1.4.0, 1.5.0,
   2.0.0, 2.1.0 and 2.2.0 updated to the released 2.3.0 on a computer.
+- 2.4.0, with Ultrahand, is not released. It was tested with made-up zips that have the names of
+  the real one's files, not with the real one.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
   were read correctly on 2026-12-29.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep

@@ -938,4 +938,134 @@ python3 "$here/tests/nso.py" newer.nso packed 1.0.10 ''
 result=$(./test plugins newer.nso | tr '\n' '|')
 [ "$result" = '[loose] on version 3.1|[zebra] on version 1.0.10|count 2|' ] || { echo "FAILED: $result"; exit 1; }
 echo "ok: reads it again from a new file"
+
+# Ultrahand.
+two_plugins
+flag_kaihen
+rm -rf sd/switch/.overlays sd/config/ultrahand
+uh=release/ppkantorski/Ultrahand-Overlay
+menu=sd/switch/.overlays/ovlmenu.ovl
+loader=$plugins/nx-ovlloader/nx-ovlloader.nso
+mkdir -p $uh
+# publish TAG [OPTION...]: a release for Switch 2. See ultrahand.py.
+publish() {
+    tag=$1
+    shift
+    python3 "$here/tests/ultrahand.py" "$uh/$tag.sdout-ounce.zip" "${tag#v}" "$@"
+}
+# ultrahand NAME TEXT [install]
+ultrahand() {
+    name=$1 text=$2
+    shift 2
+    run "$name" "$text" ultrahand $server_url "$@"
+}
+nothing_new() {
+    [ ! -e sd/switch/.overlays ] && [ ! -e sd/config/ultrahand ] && [ ! -e "$plugins/nx-ovlloader" ] ||
+        { echo "FAILED: something was installed"; exit 1; }
+}
+ultrahand "says that Ultrahand has no release" 'none  result 0 version  numbered'
+echo zip > $uh/v2.6.5.sdout.zip
+ultrahand "does not take the files for Switch 1" 'error "No release of ppkantorski/Ultrahand-Overlay has files for Switch 2'
+publish v2.7.0
+touch $uh/v2.7.0.pre
+touch -t 202601010000 $uh/v2.7.0.sdout-ounce.zip
+ultrahand "takes a prerelease when no other has files for Switch 2" 'none  result 2 version 2.7.0 pre'
+publish v2.6.9
+touch -t 202512010000 $uh/v2.6.9.sdout-ounce.zip
+ultrahand "but rather one that is none" 'none  result 2 version 2.6.9 numbered'
+publish v2.6.10
+touch -t 202512020000 $uh/v2.6.10.sdout-ounce.zip
+ultrahand "and the newest of these" 'none  result 2 version 2.6.10 numbered'
+echo '{"version": "20261227.chlorine"}' > sd/kaihen/system.json
+ultrahand "knows a kaiHEN with a date for a version" 'version 2.6.10 numbered 0'
+echo '{"version": "1.0.0"}' > sd/kaihen/system.json
+ultrahand "and one with a number" 'version 2.6.10 numbered 1'
+nothing_new
+
+rm $uh/v2.7.0.* $uh/v2.6.9.*
+touch $uh/v2.6.10.sdout-ounce.bad
+ultrahand "refuses a damaged download of Ultrahand" 'result 0 version 2.6.10 numbered 1 now none  locked 0 error "The downloaded file is damaged' install
+rm $uh/v2.6.10.sdout-ounce.bad
+for file in kaihen/bin/hen/main ../outside switch/kaihen-manager.nro atmosphere/hosts/x; do
+    publish v2.6.10 $file
+    ultrahand "refuses a zip with $file" 'locked 0 error "The release could not be unpacked' install
+done
+publish v2.6.10 switch1
+ultrahand "refuses the menu for Switch 1" 'locked 0 error "The zip is not Ultrahand for Switch 2' install
+publish v2.6.10 without=kaihen/plugins/nx-ovlloader/nx-ovlloader.nso
+ultrahand "refuses a zip without the plugin" 'locked 0 error "The zip is not Ultrahand for Switch 2' install
+nothing_new
+[ ! -e outside ] && [ ! -e sd/atmosphere ]
+
+publish v2.6.10 README.md
+cp -r sd/kaihen kaihen-before-ultrahand
+ultrahand "installs Ultrahand" 'none  result 3 version 2.6.10 numbered 1 now has 2.6.10 locked 1 error ""' install
+result=$(cd sd && find switch/.overlays switch/.packages switch/Ultrahand-Reload config/ultrahand | sort | xargs echo)
+[ "$result" = "config/ultrahand config/ultrahand/.sounds config/ultrahand/.sounds/default.zip config/ultrahand/assets config/ultrahand/assets/notifications config/ultrahand/assets/ppkantorski-1.rgba config/ultrahand/downloads config/ultrahand/flags config/ultrahand/flags/NTP_SYNC_PENDING.flag config/ultrahand/flags/notifications config/ultrahand/lang config/ultrahand/lang/en.json config/ultrahand/notifications config/ultrahand/sounds config/ultrahand/sounds/move.wav config/ultrahand/sounds/on.wav config/ultrahand/themes config/ultrahand/themes/ultra.ini config/ultrahand/wallpapers config/ultrahand/wallpapers/atmosphere.rgba switch/.overlays switch/.overlays/ovlmenu.ovl switch/.packages switch/Ultrahand-Reload switch/Ultrahand-Reload/Ultrahand-Reload.nro" ] ||
+    { echo "FAILED: $result"; exit 1; }
+[ ! -e sd/README.md ]
+echo "ok: with all its files and folders"
+plugins_are "and its plugin, which starts with kaiHEN" '[loose] on|[nx-ovlloader] on|[zebra] on|count 3'
+mv "$plugins/nx-ovlloader" installed-loader
+diff -r kaihen-before-ultrahand sd/kaihen
+mv installed-loader "$plugins/nx-ovlloader"
+echo "ok: changes nothing else of kaiHEN"
+ultrahand "is up to date then" 'has 2.6.10 result 1 version 2.6.10'
+publish v2.6.9
+touch -t 203001010000 $uh/v2.6.9.sdout-ounce.zip
+ultrahand "does not offer an older version" 'has 2.6.10 result 1 version 2.6.9'
+rm $uh/v2.6.9.* $uh/v2.6.10.*
+
+# An update keeps what is the user's.
+user_files="config/ultrahand/config.ini config/ultrahand/theme.ini switch/.packages/package.ini config/nx-ovlloader/heap_size.bin kaihen/plugins/nx-ovlloader/toolbox.json"
+mkdir -p sd/config/nx-ovlloader
+for file in $user_files; do echo mine > sd/$file; done
+echo mine > sd/switch/.overlays/other.ovl
+printf '[other]\ncurrent_sounds_x=default\n[ultrahand]\r\n current_sounds = chimes\r\nkey=1\n' > sd/config/ultrahand/config.ini
+cp sd/config/ultrahand/config.ini config.before
+echo mine | tee sd/config/ultrahand/sounds/on.wav sd/config/ultrahand/lang/en.json "$loader" > /dev/null
+plugin "turns off its plugin" done nx-ovlloader off
+publish v2.7.0 $user_files switch/.overlays/other.ovl
+ultrahand "updates Ultrahand" 'has 2.6.10 result 3 version 2.7.0 numbered 1 now has 2.7.0 locked 1 error ""' install
+for file in $user_files switch/.overlays/other.ovl; do
+    [ $file = config/ultrahand/config.ini ] || [ "$(cat sd/$file)" = mine ] || { echo "FAILED: $file changed"; exit 1; }
+done
+cmp config.before sd/config/ultrahand/config.ini
+[ "$(cat sd/config/ultrahand/sounds/on.wav)" = mine ]
+echo "ok: keeps the user's settings, packages, sounds and overlays"
+[ "$(cat sd/config/ultrahand/lang/en.json) $(cat "$loader")" = "new new" ]
+echo "ok: and replaces its own files"
+plugins_are "leaves its plugin off" '[loose] on|[nx-ovlloader] off|[zebra] on|count 3'
+printf 'current_sounds=default' > sd/config/ultrahand/config.ini
+publish v2.7.1
+ultrahand "updates it again" 'now has 2.7.1' install
+[ "$(cat sd/config/ultrahand/sounds/on.wav)" = new ]
+echo "ok: replaces the usual sounds"
+
+# The files that it began with come back when one cannot be replaced.
+publish v2.7.2
+echo mine > "$loader"
+mv sd/switch/Ultrahand-Reload/Ultrahand-Reload.nro reload.nro
+rmdir sd/switch/Ultrahand-Reload
+echo "in the way" > sd/switch/Ultrahand-Reload
+ultrahand "puts the old files back after a failure" 'has 2.7.1 result 0 version 2.7.2 numbered 1 now has 2.7.1 locked 1 error "The files could not be replaced' install
+[ "$(cat "$loader") $(cat sd/switch/Ultrahand-Reload)" = "mine in the way" ]
+rm sd/switch/Ultrahand-Reload
+
+# With an older kaiHEN the plugin must be beside the folders.
+python3 "$here/tests/ultrahand.py" menu.zip 2.7.1 switch1
+unzip -q -o menu.zip switch/.overlays/ovlmenu.ovl -d sd
+ultrahand "does not count the menu for Switch 1" 'none  result 2 version 2.7.2'
+plugin "deletes its plugin" done nx-ovlloader delete
+rm $menu
+old_kaihen
+ultrahand "installs it with an older kaiHEN" 'none  result 3 version 2.7.2 numbered 1 now has 2.7.2' install
+plugins_are "where that one starts it" '[loose] on|[nx-ovlloader] on|[zebra] off fixed|count 3'
+[ -f "$plugins/nx-ovlloader.nso" ] && [ ! -e "$plugins/nx-ovlloader" ]
+flag_kaihen
+publish v2.7.3
+ultrahand "updates it there" 'now has 2.7.3' install
+[ -f "$plugins/nx-ovlloader.nso" ] && [ ! -e "$plugins/nx-ovlloader" ]
+plugin "deletes its plugin there" done nx-ovlloader delete
+ultrahand "misses its plugin" 'none  result 2 version 2.7.3'
 echo "All tests passed."
