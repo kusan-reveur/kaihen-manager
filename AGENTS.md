@@ -165,6 +165,11 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   was first. When it was first itself, SeedSwap leaves these places alone, and its games fail the
   header check. So `knownFits` also warns when that plugin is there (`HOME_TILES_RIVAL`). Look
   again when one of the two changes this.
+- The owner's console had this on 2026-12-29, with Home Tiles first. `/kaihen/seedswap-sig-status.txt`
+  then says `found: 0x34`, `already patched: 0x10` and "FS's code verification data was already
+  changed by something else": both header checks and the code info are taken, which SeedSwap needs
+  for HOME, and the reader is the same in both. Without Home Tiles, `found` should be `0x3f`.
+  Stopping Home Tiles is not enough: its patches stay until the console restarts.
 - After an update the app does not restart it by itself: its README asks to close apps that were
   opened from a tile, and this app can be one. When it stops, it keeps the tile of a running app.
 
