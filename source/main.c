@@ -8,6 +8,7 @@
 #include <switch.h>
 #include <kaihen.h>
 #include "blacklist.h"
+#include "hometiles.h"
 #include "http.h"
 #include "known.h"
 #include "manager.h"
@@ -684,7 +685,12 @@ static bool knownFits(Known known, char* text, size_t size) {
         if (R_FAILED(setsysGetFirmwareVersion(&version))) version.major = 0;
         setsysExit();
     }
-    if (version.major == 23 && version.minor == 0 && version.micro == 1) return true;
+    if (version.major == 23 && version.minor == 0 && version.micro == 1) {
+        if (!pluginExists(HOME_TILES_RIVAL)) return true;
+        snprintf(text, size, "You have SeedSwap's plugin, which changes the same part of the "
+                 "system: either the tiles or SeedSwap's games on HOME will not work.");
+        return false;
+    }
     if (version.major)
         snprintf(text, size, "It only works with firmware 23.0.1. You have %u.%u.%u.",
                  version.major, version.minor, version.micro);
@@ -695,7 +701,7 @@ static bool knownFits(Known known, char* text, size_t size) {
 
 static void checkForKnown(void) {
     const KnownPlugin* plugin = &KnownPlugins[g_known];
-    char installed[APP_VERSION_SIZE], title[64], text[640], warning[128];
+    char installed[APP_VERSION_SIZE], title[64], text[640], warning[192];
     switch (knownCheck(GITHUB_SERVER, g_known, showProgress, &g_known_release, text,
                        sizeof(text))) {
     case UpdateResult_Available: {
@@ -780,8 +786,9 @@ static void installKnown(void) {
     }
     if (runs && g_known == Known_HomeTiles) {
         // Its tiles go for a moment, and this app can have been opened from one.
-        finish(true, false, title, "The old version still runs. Choose Restart in its row, but not "
-               "if you opened this app from a tile: then the new one starts with kaiHEN.");
+        finish(true, false, title, "The old version still runs. To change that, choose Restart in "
+               "its row. If you opened this app from a tile, open it from hbmenu for that.\n"
+               "If the tiles do not come back, restart the console.");
         return;
     }
     if (!runs && update) {
@@ -789,7 +796,10 @@ static void installKnown(void) {
         return;
     }
     if (g_known == Known_HomeTiles && !knownFits(g_known, reason, sizeof(reason))) {
-        snprintf(text, sizeof(text), "It was not started.\n%s", reason);
+        char unused[128];
+        const bool off = pluginSetAutomatic(plugin->plugin, false, unused, sizeof(unused));
+        snprintf(text, sizeof(text), "It was not started%s.\n%s",
+                 off ? ", and its automatic start is off" : "", reason);
         finish(true, false, title, text);
         return;
     }

@@ -6,6 +6,9 @@
 #include "known.h"
 
 #define HOME_TILES_PLUGIN "sw2-home-tiles"
+/// SeedSwap's plugin, for its games on the HOME Menu. Both change the same code of the file
+/// system process, and leave alone what the other one has changed there.
+#define HOME_TILES_RIVAL "seedswap-sig"
 
 bool homeTilesInstalled(char version[APP_VERSION_SIZE]);
 /// Its files do not say their version. When the installed plugin is the release's, that is

@@ -147,14 +147,24 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - It is `ItsNerisma/sw2-home-tiles`, GPL-2.0-only as its README says. Its releases have loose
   files: the plugin, and since 0.2.0 `sw2-tile-manager.nro`, which hides tiles. Only read it, and
   copy no code from it.
-- It needs firmware 23.0.1 (`knownFits`): with another one the app warns, selects "Not now" and
-  does not start it. It also needs a kaiHEN with `henGetFilesystemProcess` and cooperative stops.
+- It needs firmware 23.0.1 (`knownFits`): with another one the app warns, selects "Not now", does
+  not start it, and turns its automatic start off. It also needs a kaiHEN with `henGetFilesystemProcess` and cooperative stops.
   By their source, all that open the Plugins screen have both.
 - Nothing in its files says a version. `config/kaihen-manager/home-tiles.txt` has the version and
   the plugin's SHA-256. It counts while the hash is right, and `homeTilesRecognize` writes it when
   the user had copied the release's file.
 - `/switch/sw2-home-tiles/config` is the user's, and can have private keys in it: never delete,
   show or send it. `ids.txt` links apps to tiles, so an update copies it, as its README asks.
+- It needs no console restart (its README has one, as a copied plugin only starts with kaiHEN): it
+  looks for homebrew every 5 seconds, and adds and removes the menu's records while the console
+  runs. But it patches the FS process, and these patches stay when it stops or kaiHEN reloads. It
+  goes on with its own. With others, also those of its 0.1.0, it writes "reboot required" to its
+  log and makes no tiles. Read in the source of 0.2.0 on 2026-12-29, not tried.
+- One of those others is `seedswap-sig`, SeedSwap's plugin for games on the HOME Menu: both change
+  the two header checks, the NCA reader and the code info in FS. Home Tiles gives up when SeedSwap
+  was first. When it was first itself, SeedSwap leaves these places alone, and its games fail the
+  header check. So `knownFits` also warns when that plugin is there (`HOME_TILES_RIVAL`). Look
+  again when one of the two changes this.
 - After an update the app does not restart it by itself: its README asks to close apps that were
   opened from a tile, and this app can be one. When it stops, it keeps the tile of a running app.
 
@@ -209,7 +219,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 2.6.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 2.6.1 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -316,6 +326,8 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 - 2.6.0, with Home Tiles and the blocked Plugins screen, was released on 2026-12-29 too. The
   real list of releases was read correctly, and gave 0.2.0. The installation was only tested with
   made-up files, not with the real ones or on a console.
+- 2.6.1, which warns about SeedSwap's plugin and no longer asks for a needless console restart, was
+  built on 2026-12-29 and is not released yet.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
   were read correctly on 2026-12-29.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep

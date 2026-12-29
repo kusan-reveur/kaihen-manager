@@ -512,13 +512,15 @@ int main(int argc, char** argv) {
         writeScreen("hometiles.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install Home Tiles 0.2.0?", .text = "Puts all homebrew in /switch on the HOME "
             "Menu, by ItsNerisma. It is experimental, and changes the console's title database. "
-            "0.8 MB.\nIt only works with firmware 23.0.1. You have 22.1.0.",
+            "0.8 MB.\nYou have SeedSwap's plugin, which changes the same part of the system: either "
+            "the tiles or SeedSwap's games on HOME will not work.",
             .button = "Download and install", .other = "Not now", .selected = 1,
             .note_count = uiSetNotes(about)});
         writeScreen("hometiles_done.ppm", (UiView){.screen = UiScreen_Result, .good = true,
             .blacklist = &blocked, .title = "Home Tiles 0.2.0 was installed", .button = "OK",
-            .text = "The old version still runs. Choose Restart in its row, but not if you opened "
-            "this app from a tile: then the new one starts with kaiHEN."});
+            .text = "The old version still runs. To change that, choose Restart in its row. If you "
+            "opened this app from a tile, open it from hbmenu for that.\nIf the tiles do not come "
+            "back, restart the console."});
         writeScreen("hometiles_delete.ppm", (UiView){.screen = UiScreen_Offer, .danger = true,
             .blacklist = &blocked, .title = "Delete Home Tiles?", .text = "Its plugin and its app. "
             "The tiles go when it stops, except that of an open app. Some of their data can stay on "

@@ -30,8 +30,8 @@ const KnownPlugin KnownPlugins[Known_Count] = {
         .offer = "Puts all homebrew in /switch on the HOME Menu, by ItsNerisma. It is experimental, "
                  "and changes the console's title database.",
         .stays = "Your tiles and hidden ones stay.",
-        .use = "The tiles come to the HOME Menu within seconds. To hide some, open its app Home "
-               "Tiles in hbmenu.",
+        .use = "The tiles come to the HOME Menu within seconds. If none come, restart the console. "
+               "To hide some, open its app Home Tiles in hbmenu.",
         .remove = "Its plugin and its app. The tiles go when it stops, except that of an open app. "
                   "Some of their data can stay on the console.",
         .files = {"sw2-home-tiles.nso", "sw2-tile-manager.nro"}}};
