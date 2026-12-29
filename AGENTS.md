@@ -253,16 +253,19 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
   sizes as its released NRO.
 - The owner said on 2026-12-29, just after the release of 2.0.0, that it works on their Switch 2.
   They did not say which functions they tried. Nothing is known about reloading from one fork
-  into another, reading the console's blacklist, opening the new version after an update of
-  this app, the thread of the update check, or scrolling by touch. `source/main.c` is not in the
-  host test, so ask the owner about these before you rely on them.
+  into another, reading the console's blacklist, the thread of the update check, or scrolling by
+  touch. `source/main.c` is not in the host test, so ask the owner about these before you rely
+  on them.
+- The owner has updated this app many times, as they said on 2026-12-29, and does not need a test
+  of updating from older versions before a release, unless `source/manager.c` changes.
 - 2.1.0, with the plugins, 2.2.0, with the buttons in their rows, and 2.3.0, with their versions,
   were released on 2026-12-29 before anybody confirmed that they work on a console. The README and
   the release notes say so: change the README when the owner has confirmed it. The host test
   covers `source/plugins.c`, but not what `source/main.c` asks HEN. The code of 1.4.0, 1.5.0,
   2.0.0, 2.1.0 and 2.2.0 updated to the released 2.3.0 on a computer.
-- 2.4.0, with Ultrahand, is not released. It was tested with made-up zips that have the names of
-  the real one's files, not with the real one.
+- 2.4.0, with Ultrahand, was released on 2026-12-29 too. Ultrahand's real list of releases was read
+  correctly, and gave the prerelease 2.7.0. The installation was only tested with made-up zips that
+  have the names of the real one's files, not with the real one or on a console.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
   were read correctly on 2026-12-29.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep
