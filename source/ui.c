@@ -32,11 +32,13 @@ typedef struct {
 #define GAP 14
 #define COLUMN_WIDTH ((FULL_WIDTH - GAP) / 2)
 #define RIGHT_COLUMN (MARGIN + COLUMN_WIDTH + GAP)
+#define LARGE_WIDTH 740
 #define RADIUS 18
 
-/// The first one is large, the others are below it in two columns.
+/// Two columns, of which the first row is higher and begins with the largest one.
 static const Rect MenuButtons[UI_MENU_BUTTONS] = {
-    {MARGIN, 112, FULL_WIDTH, 128},
+    {MARGIN, 112, LARGE_WIDTH, 128},
+    {MARGIN + LARGE_WIDTH + GAP, 112, FULL_WIDTH - LARGE_WIDTH - GAP, 128},
     {MARGIN, 254, COLUMN_WIDTH, 116}, {RIGHT_COLUMN, 254, COLUMN_WIDTH, 116},
     {MARGIN, 384, COLUMN_WIDTH, 116}, {RIGHT_COLUMN, 384, COLUMN_WIDTH, 116},
     {MARGIN, 514, COLUMN_WIDTH, 116}, {RIGHT_COLUMN, 514, COLUMN_WIDTH, 116}};
@@ -364,7 +366,7 @@ typedef struct {
 } Stroke;
 
 typedef enum {
-    Icon_Update, Icon_Versions, Icon_Sources, Icon_Zip, Icon_Backups, Icon_Reload, Icon_Logo,
+    Icon_Update, Icon_Plugins, Icon_Versions, Icon_Sources, Icon_Zip, Icon_Backups, Icon_Reload, Icon_Logo,
     Icon_Question, Icon_Good, Icon_Bad
 } Icon;
 
@@ -376,6 +378,9 @@ typedef enum {
 static const Stroke Icons[][6] = {
     [Icon_Update] = {ARC(false, 48, 48, 40, 0, 100), LINE(true, 48, 68, 48, 30),
                      LINE(true, 32, 44, 48, 28, 64, 44)},
+    [Icon_Plugins] = {LINE(false, 20, 42, 20, 32, 76, 32, 76, 42), ARC(false, 48, 42, 28, 25, 50),
+                      LINE(true, 34, 9, 34, 18), LINE(true, 62, 9, 62, 18),
+                      LINE(true, 48, 84, 48, 88)},
     [Icon_Versions] = {LINE(false, 36, 20, 84, 20), LINE(false, 36, 48, 84, 48),
                        LINE(false, 36, 76, 84, 76), {Stroke_Line, true, 16, 1, {13, 20}},
                        {Stroke_Line, true, 16, 1, {13, 48}}, {Stroke_Line, true, 16, 1, {13, 76}}},
@@ -458,6 +463,7 @@ static void drawMenu(const UiView* view) {
     snprintf(app, sizeof(app), "Now: KaiHEN Manager %.32s", view->app);
     const char* const texts[UI_MENU_BUTTONS][2] = {
         {"Check for update", view->update ? view->update : check},
+        {"Plugins", "Choose which start with kaiHEN, or delete some"},
         {"Choose a version", choose},
         {"Change where kaiHEN comes from", from},
         {"Install from release zip", "A zip on the root of the SD card"},
@@ -483,7 +489,7 @@ static void drawMenu(const UiView* view) {
                      (float)dot / 2, UI_GREEN, 255);
         }
         const bool two = textWidth(texts[i][1], size) > (float)width;
-        const int y = r.y + (large ? 58 : two ? 42 : 52);
+        const int y = r.y + (large ? 58 : r.height / 2 - (two ? 16 : 6));
         drawText((float)x, y, fittingSize(texts[i][0], title, 18, width), UI_TEXT, texts[i][0]);
         drawTextBlock(x, y + (large ? 36 : two ? 27 : 30), r.y + r.height - 14, step, width, size,
                       selected ? UI_SELECTED_SOFT : ready[i] ? UI_GREEN : UI_SOFT, false,
@@ -492,12 +498,10 @@ static void drawMenu(const UiView* view) {
 }
 
 unsigned uiMenuMove(unsigned selected, int x, int y) {
-    // Below the first one there are two in each row.
-    if (y < 0) return selected > 2 ? selected - 2 : 0;
-    if (y > 0) return !selected ? 1 : selected + 2 < UI_MENU_BUTTONS ? selected + 2 : selected;
-    if (x < 0 && selected && !(selected & 1)) return selected - 1;
-    if (x > 0 && (selected & 1) && selected + 1 < UI_MENU_BUTTONS) return selected + 1;
-    return selected;
+    // There are two in each row.
+    if (y < 0) return selected > 1 ? selected - 2 : selected;
+    if (y > 0) return selected + 2 < UI_MENU_BUTTONS ? selected + 2 : selected;
+    return x < 0 ? selected & ~1u : x > 0 ? selected | 1 : selected;
 }
 
 static Rect rowRect(unsigned place) {
@@ -709,7 +713,7 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
     switch (view->screen) {
     case UiScreen_Menu:
         drawMenu(view);
-        hint = "\xee\x83\xa3 Blacklist    \xee\x83\xa0 Select    \xee\x83\xaf Exit";
+        hint = UI_Y " Blacklist    " UI_A " Select    " UI_PLUS " Exit";
         break;
     case UiScreen_Busy:
         drawMessage(view, Icon_Update, UI_BLUE);
@@ -717,14 +721,12 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
         break;
     case UiScreen_List:
         drawList(view);
-        hint = view->deletable
-            ? "\xee\x83\xa2 Delete    \xee\x83\xa0 Select    \xee\x83\xa1 Back"
-            : "\xee\x83\xa0 Select    \xee\x83\xa1 Back";
+        hint = view->hint ? view->hint : UI_A " Select    " UI_B " Back";
         break;
     case UiScreen_Offer:
         hint = view->note_count > UI_NOTE_ROWS
-            ? "Up/Down Scroll    \xee\x83\xa0 Select    \xee\x83\xa1 Back"
-            : "\xee\x83\xa0 Select    \xee\x83\xa1 Back";
+            ? "Up/Down Scroll    " UI_A " Select    " UI_B " Back"
+            : UI_A " Select    " UI_B " Back";
         if (view->note_count) {
             drawNotes(view);
             break;
@@ -736,7 +738,7 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
     case UiScreen_Result:
         drawMessage(view, view->good ? Icon_Good : Icon_Bad, view->good ? UI_GREEN : UI_RED);
         drawButton(CloseButton, true, false, 30, view->button);
-        hint = "\xee\x83\xa0 Select";
+        hint = UI_A " Select";
         break;
     }
     const float hint_x = UI_WIDTH - MARGIN - textWidth(hint, 25);

@@ -12,11 +12,12 @@
 
 Chooses, installs, updates and reloads [kaiHEN](https://github.com/ouncebrew/kaihen) and its forks on Switch 2, without a computer and mostly without restarting the console.
 
-A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ouncebrew, renamed and changed since 2026-12-29. It adds the choice between forks and versions, backups, a check of Nintendo's blacklist, release notes, and updates of the app itself.
+A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ouncebrew, renamed and changed since 2026-12-29. It adds the choice between forks and versions, backups, plugin management, a check of Nintendo's blacklist, release notes, and updates of the app itself.
 
 <img src="screenshots/menu.png" width="49%" alt="The menu, with an available update, and the blacklist's status at the top right"> <img src="screenshots/update.png" width="49%" alt="An update with its release notes">
 <img src="screenshots/releases.png" width="49%" alt="The list of a fork's releases"> <img src="screenshots/sources.png" width="49%" alt="The list of sources">
 <img src="screenshots/backups.png" width="49%" alt="The list of backups"> <img src="screenshots/blacklist.png" width="49%" alt="What the blacklist says about each game">
+<img src="screenshots/plugins.png" width="49%" alt="The list of plugins, two of them running">
 
 (Drawn on a computer by the app's own code, with example data. The console's font and button symbols look a little different.)
 
@@ -25,6 +26,7 @@ A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ounce
 Copy `kaihen-manager.nro` to `/switch/` on the SD card and open it from hbmenu. It is in the [latest release](https://github.com/kusan-reveur/kaihen-manager/releases/latest), or [build](#build) it.
 
 - **Check for update:** gets the latest release from the chosen source and reloads into it.
+- **Plugins:** lists your plugins, chooses which ones start with kaiHEN, and deletes some. With a newer kaiHEN it also starts, stops and restarts them.
 - **Choose a version:** lists the source's releases, also older ones and prereleases. Releases before 20261128 are left out: they have no version file.
 - **Change where kaiHEN comes from:** the official [ouncebrew/kaihen](https://github.com/ouncebrew/kaihen), or a fork: [SeanHeuc/kaihen](https://github.com/SeanHeuc/kaihen), [Ben216k/kaihen](https://github.com/Ben216k/kaihen), or one that you add. The app remembers the choice.
 - **Install from release zip:** lists every zip with kaiHEN's files on the root of the SD card, whatever its name, and marks the latest. Choose one to install, and whether to keep or delete the zip.
@@ -65,6 +67,18 @@ This app needs a kaiHEN that starts. **When kaiHEN no longer starts, use a compu
 3. Open the `kaihen` folder in it. Copy what is *inside* (`bin`, `lib` and the files) into the `kaihen` folder of the SD card, and replace what is there.
 
 Do not replace the SD card's whole `kaihen` folder: your plugins, settings and mods are in it. The backups folder has these steps in `README.txt` too.
+
+### Plugins
+
+The list has every plugin in `/kaihen/plugins` on the SD card. To add one, copy it there with a computer, as `NAME.nso` or as a folder `NAME` with `NAME.nso` in it.
+
+- **Y** turns the automatic start on or off: whether kaiHEN starts the plugin by itself. This changes nothing that runs now. It counts when kaiHEN starts next, and still does after an update of kaiHEN.
+- **X** deletes the plugin and everything in its folder. The app asks first: it cannot be brought back, and backups have no plugins.
+- **A** starts a plugin at once, or stops or restarts one that runs. The app only offers this when the running kaiHEN can do it: official releases up to 20261201.1 cannot, SeanHeuc's from 20261208.1 and Ben216k's from 20261207.chlorine can.
+
+When a plugin does not close within 5 seconds, the app asks whether to end it at once. When kaiHEN could not start one, the list says why.
+
+How the automatic start is turned off depends on the installed kaiHEN, and the app does what that one needs: a file `flags/manual.flag` in the plugin's folder, `"auto_start": false` in its `toolbox.json`, or, for versions without plugin folders, moving `NAME.nso` into a folder.
 
 ### Blacklist
 

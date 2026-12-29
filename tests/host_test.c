@@ -10,6 +10,7 @@
 #include "../source/http.h"
 #include "../source/manager.h"
 #include "../source/notes.h"
+#include "../source/plugins.h"
 #include "../source/ui.h"
 #include "../source/update.h"
 
@@ -214,6 +215,26 @@ int main(int argc, char** argv) {
                info.no_reload ? " restart" : "", g_before, info.error);
         return 0;
     }
+    // plugins, or plugin NAME on|off|delete
+    if (argc == 2 && !strcmp(argv[1], "plugins")) {
+        unsigned count = 0;
+        const Plugin* plugins = pluginsLoad(&count);
+        for (unsigned i = 0; i < count; i++)
+            printf("[%s] %s%s%s%s%s%s%s%s\n", plugins[i].name, plugins[i].automatic ? "on" : "off",
+                   plugins[i].complete ? "" : " incomplete", plugins[i].for_games ? " games" : "",
+                   plugins[i].startable ? "" : " fixed", plugins[i].was_started ? " started" : "",
+                   plugins[i].problem[0] ? " problem: " : "", plugins[i].problem,
+                   plugins[i].megabytes > 0 ? "" : " EMPTY");
+        printf("count %u\n", count);
+        return 0;
+    }
+    if (argc == 4 && !strcmp(argv[1], "plugin")) {
+        char error[256] = "";
+        const bool done = !strcmp(argv[3], "delete") ? pluginDelete(argv[2])
+            : pluginSetAutomatic(argv[2], !strcmp(argv[3], "on"), error, sizeof(error));
+        printf("%s%s%s\n", done ? "done" : "not done", done ? "" : ": ", done ? "" : error);
+        return 0;
+    }
     // move: where each direction leads from each of the menu's buttons, then what is
     // touched in the middle of each, and between them.
     if (argc == 2 && !strcmp(argv[1], "move")) {
@@ -221,9 +242,10 @@ int main(int argc, char** argv) {
             printf("%u%u%u%u ", uiMenuMove(i, -1, 0), uiMenuMove(i, 1, 0), uiMenuMove(i, 0, -1),
                    uiMenuMove(i, 0, 1));
         const UiView view = {.screen = UiScreen_Menu};
-        static const int Points[][2] = {{640, 176}, {340, 312}, {940, 312}, {340, 442}, {940, 442},
-                                        {340, 572}, {940, 572}, {640, 442}, {640, 247}, {20, 176}};
-        for (int i = 0; i < 10; i++) printf("%d", uiButtonAt(&view, Points[i][0], Points[i][1]));
+        static const int Points[][2] = {{400, 176}, {1000, 176}, {340, 312}, {940, 312},
+                                        {340, 442}, {940, 442}, {340, 572}, {940, 572}, {640, 442},
+                                        {640, 247}, {795, 176}, {20, 176}};
+        for (int i = 0; i < 12; i++) printf("%d", uiButtonAt(&view, Points[i][0], Points[i][1]));
         puts("");
         return 0;
     }
@@ -365,7 +387,7 @@ int main(int argc, char** argv) {
              "Not installed by this app, in 0001-kaiHEN-20261201.1"}};
         writeScreen("backups.ppm", (UiView){.screen = UiScreen_List, .rows = backups,
             .blacklist = &blocked, .row_count = 3, .title = "Choose a backup to restore",
-            .selected = 1, .deletable = true,
+            .selected = 1, .hint = UI_X " Delete    " UI_A " Select    " UI_B " Back",
             .footer = "If kaiHEN no longer starts, use a computer: see README.txt in "
                 BACKUPS_FOLDER});
         writeScreen("delete.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
@@ -374,6 +396,39 @@ int main(int argc, char** argv) {
             .text = "kaiHEN 20261227.chlorine, backed up on 2026-12-29 18:20, 27.5 MB.\n"
                     "This is your only backup.\n"
                     "It cannot be brought back. The installed kaiHEN stays as it is."});
+        static const UiRow plugins[6] = {
+            {"edizon-overlay", "", "Automatic start: off", "0.6 MB"},
+            {"fps-counter", "", "In games: on", "0.1 MB, works inside games"},
+            {"nx-ovlloader", "Running", "Automatic start: on", "0.4 MB"},
+            {"remote-ops", "", "Automatic start: on",
+             "Did not start with kaiHEN: remote-ops.nso is incomplete or not an NSO"},
+            {"sys-clk", "Running", "Automatic start: on", "0.9 MB"},
+            {"a-plugin-with-the-longest-name-that-kaihen-can-start-of-63-chars", "Closing",
+             "Automatic start: off", "0.9 MB"}};
+        writeScreen("plugins.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
+            .blacklist = &blocked, .row_count = 5, .title = "Plugins", .selected = 2,
+            .hint = UI_Y " Auto start    " UI_X " Delete    " UI_A " Stop/restart    " UI_B
+                " Back",
+            .footer = "Put new ones into " PLUGINS_FOLDER " on the SD card."});
+        writeScreen("plugins2.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
+            .blacklist = &blocked, .row_count = 6, .title = "Plugins", .selected = 5, .first_row = 1,
+            .hint = UI_Y " Auto start    " UI_X " Delete    " UI_B " Back",
+            .footer = "A change counts from the console's next restart."});
+        writeScreen("plugin.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
+            .title = "nx-ovlloader is running", .button = "Stop", .other = "Restart",
+            .text = "Once stopped, it stays off until you start it or kaiHEN starts again."});
+        writeScreen("plugin_delete.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
+            .title = "Delete a-plugin-with-the-longest-name-that-kaihen-can-start-of-63-chars?",
+            .button = "Delete", .other = "Cancel", .danger = true, .selected = 1,
+            .text = "The plugin and everything in its folder, 0.9 MB.\n"
+                    "If it runs now, it does so until the console restarts.\n"
+                    "It cannot be brought back, and is in no backup."});
+        writeScreen("plugin_closing.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
+            .title = "a-plugin-with-the-longest-name-that-kaih is still closing",
+            .button = "End it at once", .other = "Not now", .selected = 1,
+            .text = "It was asked to close, and still runs after 5 seconds. It may need more time.\n"
+                    "Ending it at once can leave something that it changed, until the console "
+                    "restarts."});
         static const UiRow releases[5] = {
             {"kaiHEN 20261219.1", "Latest", "21.0 MB    2026-12-19",
              "kaiHEN-20261219.1.zip"},

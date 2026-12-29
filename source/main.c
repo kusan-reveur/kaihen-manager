@@ -10,6 +10,7 @@
 #include "blacklist.h"
 #include "http.h"
 #include "manager.h"
+#include "plugins.h"
 #include "ui.h"
 #include "update.h"
 
@@ -19,6 +20,9 @@
 #define RELOAD_SECONDS 120
 /// How long the exit to hbmenu waits for the look for updates to end.
 #define CLOSE_SECONDS 3
+/// How long HEN may take to start or stop a plugin. It waits for a game that is
+/// being started, for the plugin to close, and for the plugin to be ready.
+#define PLUGIN_SECONDS 40
 
 /// 1 makes the exit close the whole program, not return to hbmenu.
 u32 __nx_applet_exit_mode = 0;
@@ -43,14 +47,16 @@ static Mutex g_lock;
 static WorkerState g_worker;
 /// The console wants to close the program. Under g_lock.
 static bool g_closing;
-/// The first ones are the menu's buttons. Job_ChooseSource and Job_ListBackups
-/// need no thread.
+/// The first ones are the menu's buttons. Job_ListPlugins, Job_ChooseSource and
+/// Job_ListBackups need no thread.
 static enum {
-    Job_Check, Job_ListReleases, Job_ChooseSource, Job_FindZip, Job_ListBackups, Job_Reload,
-    Job_CheckApp, Job_Install, Job_InstallZip, Job_Backup, Job_Restore, Job_DeleteBackup,
-    Job_InstallApp
+    Job_Check, Job_ListPlugins, Job_ListReleases, Job_ChooseSource, Job_FindZip, Job_ListBackups,
+    Job_Reload, Job_CheckApp, Job_Install, Job_InstallZip, Job_Backup, Job_Restore,
+    Job_DeleteBackup, Job_InstallApp, Job_RunPlugin, Job_DeletePlugin
 } g_job;
-typedef enum { List_None, List_Releases, List_Sources, List_Zips, List_Backups } List;
+typedef enum {
+    List_None, List_Releases, List_Sources, List_Zips, List_Backups, List_Plugins
+} List;
 static UpdateInfo g_info;
 /// The release to install: the latest one, or what the user chose.
 static UpdateRelease g_release;
@@ -64,6 +70,9 @@ static unsigned g_zip;
 static bool g_delete_zip;
 /// The backup to restore or delete.
 static Backup g_backup;
+/// The plugin to start, stop or delete, and which of HEN's actions does it.
+static Plugin g_plugin;
+static HenPluginAction g_plugin_action;
 /// This app's file, or empty, and the release that can replace it.
 static char g_app[MAX_PATH_LENGTH];
 static ManagerRelease g_app_release;
@@ -377,6 +386,115 @@ static void deleteBackup(void) {
                "The SD card may be write-protected or damaged.");
 }
 
+/// A HenPluginState, or -1 when the running HEN cannot start and stop plugins: only
+/// newer ones can.
+static int pluginState(const char* name) {
+    HenPluginName plugin = {0};
+    HenPluginProcess process = {0};
+    snprintf(plugin.name, sizeof(plugin.name), "%s", name);
+    if (R_FAILED(g_hen_result) || R_FAILED(henGetPluginProcess(&g_hen, &plugin, &process)))
+        return -1;
+    return (int)process.state;
+}
+
+/// Lets HEN start or stop g_plugin, and waits for the end.
+static Result runPluginAction(HenPluginAction action, HenPluginActionStatus* status) {
+    HenPluginName plugin = {0};
+    snprintf(plugin.name, sizeof(plugin.name), "%s", g_plugin.name);
+    memset(status, 0, sizeof(*status));
+    Result rc = henRunPluginAction(&g_hen, &plugin, action);
+    const u64 deadline = armGetSystemTick() + armNsToTicks(PLUGIN_SECONDS * 1000000000ull);
+    while (R_SUCCEEDED(rc)) {
+        rc = henGetPluginActionStatus(&g_hen, status);
+        if (R_FAILED(rc)) break;
+        if (status->phase == HenPluginActionPhase_Finished) return status->result;
+        if (armGetSystemTick() > deadline) return KAIHEN_RESULT_PLUGIN_BUSY;
+        svcSleepThread(50000000);
+    }
+    return rc;
+}
+
+/// Why HEN did not do it, for the user.
+static void describePluginError(Result rc, u32 stage, char* text, size_t size) {
+    const char* reason = NULL;
+    switch (rc) {
+    case KAIHEN_RESULT_BAD_PLUGIN_FILE:
+        reason = "Its file is not a complete plugin. Copy it to the SD card again.";
+        break;
+    case KAIHEN_RESULT_PLUGIN_EXITED:
+        reason = "It ended at once. It may not work with this kaiHEN or this firmware.";
+        break;
+    case KAIHEN_RESULT_PLUGIN_BUSY:
+    case MAKERESULT(Module_Libnx, LibnxError_NotInitialized):
+        reason = "kaiHEN is busy with something else, such as another plugin or a game that is "
+                 "starting. Try again in a moment.";
+        break;
+    case KAIHEN_RESULT_PLUGIN_UNKNOWN:
+        reason = "kaiHEN cannot tell which of the running programs it is. Restart the console "
+                 "first.";
+        break;
+    case KAIHEN_RESULT_PLUGIN_STILL_RUNNING:
+        reason = "It was asked to close, and still runs after 5 seconds.";
+        break;
+    case MAKERESULT(Module_Libnx, LibnxError_OutOfMemory):
+        reason = "Too many plugins run already. Stop another one first.";
+        break;
+    }
+    if (reason) snprintf(text, size, "%s", reason);
+    else snprintf(text, size, "kaiHEN reported 0x%x in step %u.", rc, stage);
+}
+
+static void runPlugin(void) {
+    const bool stops = g_plugin_action == HenPluginAction_Stop ||
+        g_plugin_action == HenPluginAction_ForceStop;
+    showProgress(stops ? "Stopping the plugin" : g_plugin_action == HenPluginAction_Start
+                 ? "Starting the plugin" : "Restarting the plugin", g_plugin.name, -1);
+    HenPluginActionStatus status;
+    const Result rc = runPluginAction(g_plugin_action, &status);
+    char title[64], text[320];
+    if (rc == KAIHEN_RESULT_PLUGIN_STILL_RUNNING && g_plugin_action != HenPluginAction_ForceStop &&
+        g_plugin_action != HenPluginAction_ForceRestart) {
+        g_plugin_action = stops ? HenPluginAction_ForceStop : HenPluginAction_ForceRestart;
+        snprintf(title, sizeof(title), "%.40s is still closing", g_plugin.name);
+        offer(Job_RunPlugin, List_None, title, "It was asked to close, and still runs after 5 "
+              "seconds. It may need more time.\nEnding it at once can leave something that it "
+              "changed, until the console restarts.");
+    } else if (R_SUCCEEDED(rc) && status.outcome == HenPluginOutcome_NotReady) {
+        finish(true, false, "The plugin runs", "But it did not say within 5 seconds that it is "
+               "ready. It may need more time, or not work.");
+    } else if (R_SUCCEEDED(rc) || rc == MAKERESULT(Module_Libnx, LibnxError_NotFound) ||
+               rc == MAKERESULT(Module_Libnx, LibnxError_AlreadyInitialized)) {
+        // The last two: it had ended, or been started, by itself. The list shows it.
+        offer(Job_RunPlugin, List_Plugins, "", "");
+    } else {
+        describePluginError(rc, status.stage, text, sizeof(text));
+        finish(false, false, stops ? "The plugin was not stopped" : "The plugin was not started",
+               text);
+    }
+}
+
+/// Then the list is shown again, without it.
+static void deletePlugin(void) {
+    showProgress("Deleting the plugin", g_plugin.name, -1);
+    const int state = pluginState(g_plugin.name);
+    if (state == HenPluginState_Running || state == HenPluginState_Closing) {
+        HenPluginActionStatus status;
+        const Result rc = runPluginAction(HenPluginAction_Stop, &status);
+        if (R_FAILED(rc) && rc != MAKERESULT(Module_Libnx, LibnxError_NotFound)) {
+            char reason[256], text[320];
+            describePluginError(rc, status.stage, reason, sizeof(reason));
+            snprintf(text, sizeof(text), "It could not be stopped first.\n%s", reason);
+            finish(false, false, "The plugin was not deleted", text);
+            return;
+        }
+    }
+    if (pluginDelete(g_plugin.name))
+        offer(Job_DeletePlugin, List_Plugins, "", "");
+    else
+        finish(false, false, "The plugin was not deleted",
+               "Some of its files are still there. The SD card may be write-protected or damaged.");
+}
+
 /// After an installation: reloads into it, or asks for a restart.
 static void finishInstalled(void) {
     char text[640];
@@ -556,6 +674,14 @@ static void workerMain(void* argument) {
         deleteBackup();
         return;
     }
+    if (g_job == Job_RunPlugin) {
+        runPlugin();
+        return;
+    }
+    if (g_job == Job_DeletePlugin) {
+        deletePlugin();
+        return;
+    }
     const Result rc = socketInitializeDefault();
     if (R_FAILED(rc)) {
         char text[320];
@@ -705,6 +831,70 @@ static unsigned fillBackups(UiRow* rows) {
     return count + 1;
 }
 
+/// What the Plugins screen shows, by row. The states are HenPluginState, or -1.
+static const Plugin* g_plugins;
+static int g_plugin_states[MAX_ROWS];
+static unsigned g_plugin_count;
+
+static bool pluginRuns(int state) {
+    return state == HenPluginState_Running || state == HenPluginState_Closing;
+}
+
+static unsigned fillPlugins(UiRow* rows, bool* can_run) {
+    g_plugins = pluginsLoad(&g_plugin_count);
+    if (g_plugin_count > MAX_ROWS) g_plugin_count = MAX_ROWS;
+    *can_run = false;
+    for (unsigned i = 0; i < g_plugin_count; i++) {
+        const Plugin* plugin = &g_plugins[i];
+        UiRow* row = &rows[i];
+        const int state = g_plugin_states[i] = pluginState(plugin->name);
+        *can_run = *can_run || state >= 0;
+        snprintf(row->title, sizeof(row->title), "%s", plugin->name);
+        snprintf(row->mark, sizeof(row->mark), "%s", state == HenPluginState_Running ? "Running" :
+                 state == HenPluginState_Closing ? "Closing" : "");
+        snprintf(row->note, sizeof(row->note), "%s: %s", plugin->for_games ? "In games"
+                 : "Automatic start", plugin->automatic ? "on" : "off");
+        char* text = row->text;
+        const size_t size = sizeof(row->text);
+        if (!plugin->complete) {
+            row->note[0] = '\0';
+            snprintf(text, size, "Not complete: there is no %s.nso in its folder", plugin->name);
+        } else if (state == HenPluginState_Unknown) {
+            snprintf(text, size, "%.1f MB. May run: kaiHEN cannot tell until the console restarts",
+                     plugin->megabytes);
+        } else if (plugin->problem[0] && !pluginRuns(state)) {
+            snprintf(text, size, "Did not start with kaiHEN: %s", plugin->problem);
+        } else {
+            snprintf(text, size, "%.1f MB%s", plugin->megabytes, plugin->for_games
+                     ? ", works inside games" : state < 0 && plugin->was_started
+                     ? ", was started with kaiHEN" : "");
+        }
+    }
+    if (g_plugin_count) return g_plugin_count;
+    memset(rows, 0, sizeof(*rows));
+    snprintf(rows[0].title, sizeof(rows[0].title), "No plugins");
+    snprintf(rows[0].text, sizeof(rows[0].text), "There are none in " PLUGINS_FOLDER " on the SD "
+             "card");
+    return 1;
+}
+
+/// Whether the A Button does something for this row: starts it, or asks what to do.
+/// Never with a kaiHEN that cannot.
+static bool pluginSelectable(unsigned row) {
+    return row < g_plugin_count && (pluginRuns(g_plugin_states[row]) ||
+        (g_plugin_states[row] == HenPluginState_Stopped && g_plugins[row].startable));
+}
+
+/// The buttons that do something for the selected row.
+static const char* pluginHint(unsigned row) {
+    if (row >= g_plugin_count) return UI_B " Back";
+    if (!g_plugins[row].complete) return UI_X " Delete    " UI_B " Back";
+    if (!pluginSelectable(row)) return UI_Y " Auto start    " UI_X " Delete    " UI_B " Back";
+    return pluginRuns(g_plugin_states[row])
+        ? UI_Y " Auto start    " UI_X " Delete    " UI_A " Stop/restart    " UI_B " Back"
+        : UI_Y " Auto start    " UI_X " Delete    " UI_A " Start    " UI_B " Back";
+}
+
 /// Selects a row of the list on the screen, or the last one when there are fewer.
 static void selectRow(UiView* view, unsigned row) {
     view->selected = row < view->row_count ? row : view->row_count - 1;
@@ -729,6 +919,13 @@ static void showList(UiView* view, List list) {
         snprintf(title, sizeof(title), "Choose a backup to restore");
         view->footer = "If kaiHEN no longer starts, use a computer: see README.txt in "
             BACKUPS_FOLDER;
+    } else if (list == List_Plugins) {
+        bool can_run = false;
+        view->row_count = fillPlugins(rows, &can_run);
+        snprintf(title, sizeof(title), "Plugins");
+        view->footer = can_run || !g_plugin_count
+            ? "Put new ones into " PLUGINS_FOLDER " on the SD card."
+            : "A change counts from the console's next restart.";
     } else {
         view->row_count = fillZips(rows);
         snprintf(title, sizeof(title), "Choose a version to install");
@@ -844,6 +1041,39 @@ static bool askAboutBackup(UiView* view, bool delete) {
     return true;
 }
 
+/// Asks before the plugin in the selected row is deleted, or what to do with it while
+/// it runs. True when both buttons do something.
+static bool askAboutPlugin(UiView* view, bool delete) {
+    static char title[96], text[512];
+    const int state = g_plugin_states[view->selected];
+    g_plugin = g_plugins[view->selected];
+    if (delete) {
+        snprintf(title, sizeof(title), "Delete %s?", g_plugin.name);
+        snprintf(text, sizeof(text), "The plugin and everything in its folder, %.1f MB.\n%s"
+                 "It cannot be brought back, and is in no backup.", g_plugin.megabytes,
+                 pluginRuns(state) ? "It is stopped first.\n" : state == HenPluginState_Stopped ||
+                 g_plugin.for_games || !g_plugin.complete
+                 ? "" : "If it runs now, it does so until the console restarts.\n");
+    } else {
+        snprintf(title, sizeof(title), "%s is running", g_plugin.name);
+        snprintf(text, sizeof(text), "%s",
+                 g_plugin.automatic ? "Once stopped, it stays off until you start it or kaiHEN "
+                                      "starts again."
+                                    : "Once stopped, it stays off until you start it.");
+    }
+    // Where kaiHEN does not find its file, it can only be stopped.
+    const bool restart = !delete && g_plugin.startable;
+    view->title = title;
+    view->text = text;
+    view->button = delete ? "Delete" : "Stop";
+    view->other = restart ? "Restart" : "Cancel";
+    showNotes(view, "");
+    view->selected = delete;
+    view->footer = NULL;
+    view->screen = UiScreen_Offer;
+    return restart;
+}
+
 /// Asks what to do with the zip. Nothing is installed before the answer.
 static void askAboutZip(UiView* view) {
     static char title[96], text[512];
@@ -900,6 +1130,10 @@ static void runScreen(Framebuffer* framebuffer) {
     // The list on the screen, or the one that the offer on the screen is from.
     List list = List_None;
     unsigned list_row = 0;
+    // The Plugins screen is open or behind this one, which leads back to it.
+    bool plugins = false;
+    // Both buttons of the offer on the screen do something.
+    bool both = false;
     // What the offer on the screen starts.
     int offered = Job_Check;
     // Where a finger began to pull the notes, and the topmost line then.
@@ -949,6 +1183,7 @@ static void runScreen(Framebuffer* framebuffer) {
         const bool pressed = (down & HidNpadButton_A) || tapped >= 0;
 
         if (view.screen == UiScreen_Menu) {
+            plugins = false;
             // The worker thread does not run now, so nothing else reads them.
             if (check || (down & HidNpadButton_Y)) blacklistCheck(&blacklist);
             if (!isLooking()) {
@@ -971,6 +1206,10 @@ static void runScreen(Framebuffer* framebuffer) {
             if (down & HidNpadButton_Y) {
                 showBlacklist(&view, &blacklist);
                 worker.exit_home = worker.new_app = false;
+            } else if (pressed && view.selected == Job_ListPlugins) {
+                plugins = true;
+                list = List_Plugins;
+                showList(&view, list);
             } else if (pressed && view.selected == Job_ChooseSource) {
                 sourcesWriteExample();
                 list = List_Sources;
@@ -983,6 +1222,7 @@ static void runScreen(Framebuffer* framebuffer) {
                 view.screen = UiScreen_Busy;
             }
         } else if (view.screen == UiScreen_List) {
+            const unsigned before = view.selected;
             if ((down & HidNpadButton_AnyUp) && view.selected) view.selected--;
             if ((down & HidNpadButton_AnyDown) && view.selected + 1 < view.row_count)
                 view.selected++;
@@ -993,8 +1233,49 @@ static void runScreen(Framebuffer* framebuffer) {
             if (down & HidNpadButton_B) {
                 showMenu(&view, list == List_Zips ? Job_FindZip :
                          list == List_Sources ? Job_ChooseSource :
+                         list == List_Plugins ? Job_ListPlugins :
                          list == List_Backups ? Job_ListBackups : Job_ListReleases);
                 check = true;
+            } else if (list == List_Plugins) {
+                const unsigned row = view.selected;
+                list_row = row;
+                // Without a question, so not with the finger that selects it.
+                const bool chosen = (down & HidNpadButton_A) || (tapped >= 0 && row == before);
+                if (chosen && pluginSelectable(row)) {
+                    offered = Job_RunPlugin;
+                    if (pluginRuns(g_plugin_states[row])) {
+                        both = askAboutPlugin(&view, false);
+                    } else {
+                        g_plugin = g_plugins[row];
+                        g_plugin_action = HenPluginAction_Start;
+                        if (startWorker(&thread, offered)) {
+                            appletSetAutoSleepDisabled(true);
+                            view.footer = NULL;
+                            view.screen = UiScreen_Busy;
+                        }
+                    }
+                } else if ((down & HidNpadButton_X) && row < g_plugin_count) {
+                    offered = Job_DeletePlugin;
+                    both = askAboutPlugin(&view, true);
+                } else if ((down & HidNpadButton_Y) && row < g_plugin_count &&
+                           g_plugins[row].complete) {
+                    static char error[256];
+                    if (pluginSetAutomatic(g_plugins[row].name, !g_plugins[row].automatic, error,
+                                           sizeof(error))) {
+                        const unsigned first_row = view.first_row;
+                        showList(&view, list);
+                        selectRow(&view, row);
+                        if (first_row <= view.selected && view.selected - first_row < UI_LIST_ROWS)
+                            view.first_row = first_row;
+                    } else {
+                        view.title = "The choice was not saved";
+                        view.text = error;
+                        view.button = "OK";
+                        view.footer = NULL;
+                        view.good = worker.exit_home = worker.new_app = false;
+                        view.screen = UiScreen_Result;
+                    }
+                }
             } else if (pressed && list == List_Sources) {
                 unsigned count = 0;
                 const Source* sources = sourcesLoad(&count);
@@ -1020,15 +1301,16 @@ static void runScreen(Framebuffer* framebuffer) {
                        (pressed || (down & HidNpadButton_X))) {
                 list_row = view.selected;
                 offered = pressed ? Job_Restore : Job_DeleteBackup;
+                both = false;
                 if (!askAboutBackup(&view, !pressed)) showList(&view, list);
             } else if (pressed) {
                 list_row = view.selected;
                 offered = worker.offer;
+                both = list == List_Zips;
                 if (list == List_Zips) askAboutZip(&view);
                 else askAboutRelease(&view);
             }
         } else if (view.screen == UiScreen_Offer) {
-            const bool zip = list == List_Zips;
             if (scroll & HidNpadButton_AnyUp) scrollNotes(&view, (int)view.first_note - 1);
             if (scroll & HidNpadButton_AnyDown) scrollNotes(&view, (int)view.first_note + 1);
             if (pulling && touched)
@@ -1038,12 +1320,16 @@ static void runScreen(Framebuffer* framebuffer) {
             if (down & HidNpadButton_AnyRight) view.selected = 1;
             if (tapped >= 0) view.selected = (unsigned)tapped;
             g_delete_zip = view.selected == 1;
-            const bool cancel = (down & HidNpadButton_B) || (pressed && !zip && view.selected);
+            const bool cancel = (down & HidNpadButton_B) || (pressed && !both && view.selected);
+            if (pressed && !cancel && offered == Job_RunPlugin && list == List_Plugins)
+                g_plugin_action = view.selected ? HenPluginAction_Restart : HenPluginAction_Stop;
+            if (cancel && plugins) list = List_Plugins;
             if (cancel && list != List_None) {
                 const unsigned first_row = view.first_row;
                 showList(&view, list);
                 view.first_row = first_row;
                 view.selected = list_row;
+                if (plugins) selectRow(&view, list_row);
             } else if (cancel) {
                 showMenu(&view, offered == Job_InstallApp ? Job_CheckApp : Job_Check);
                 check = true;
@@ -1064,9 +1350,15 @@ static void runScreen(Framebuffer* framebuffer) {
                 if (envHasNextLoad()) envSetNextLoad(g_app, argument);
                 break;
             }
-            readInstalled(installed, sizeof(installed));
-            showMenu(&view, 0);
-            check = true;
+            if (plugins) {
+                list = List_Plugins;
+                showList(&view, list);
+                selectRow(&view, list_row);
+            } else {
+                readInstalled(installed, sizeof(installed));
+                showMenu(&view, 0);
+                check = true;
+            }
         }
 
         if (view.screen == UiScreen_Busy) {
@@ -1104,23 +1396,28 @@ static void runScreen(Framebuffer* framebuffer) {
             }
             if (worker.finished) {
                 appletSetAutoSleepDisabled(false);
-                view.button = worker.offer ? "Download and install" :
+                view.button = worker.offer == Job_RunPlugin ? "End it at once" :
+                    worker.offer ? "Download and install" :
                     worker.exit_home ? "Close" : !worker.new_app ? "OK" :
                     envHasNextLoad() ? "Restart app" : "Close";
                 view.other = "Not now";
-                view.selected = 0;
+                view.selected = worker.offer == Job_RunPlugin;
                 view.screen = worker.offer ? UiScreen_Offer : UiScreen_Result;
                 offered = worker.offer;
+                both = false;
                 showNotes(&view, offered == Job_InstallApp ? g_app_release.notes :
                           offered == Job_Install ? g_release.notes : "");
                 list = (List)worker.list;
                 if (list != List_None) showList(&view, list);
-                if (offered == Job_DeleteBackup) selectRow(&view, list_row);
+                if (offered == Job_DeleteBackup || plugins) selectRow(&view, list_row);
             }
         }
 
-        view.deletable = list == List_Backups && view.selected;
-        view.danger = view.screen == UiScreen_Offer && offered == Job_DeleteBackup;
+        view.hint = list == List_Plugins ? pluginHint(view.selected) :
+            list == List_Backups && view.selected
+            ? UI_X " Delete    " UI_A " Select    " UI_B " Back" : NULL;
+        view.danger = view.screen == UiScreen_Offer &&
+            (offered == Job_DeleteBackup || offered == Job_DeletePlugin);
         view.seconds = (double)armTicksToNs(armGetSystemTick()) / 1e9;
         u32 stride = 0;
         u32* pixels = framebufferBegin(framebuffer, &stride);

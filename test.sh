@@ -409,7 +409,7 @@ run_line 1 "survives odd lists and records" '20 | SmileBASIC: blocked | Civ 7: a
     blacklist system.json odd.json 10 23.0.1
 
 # The menu: left, right, up and down from each button, then what a finger touches.
-run "moves through the menu" '0001 1203 1204 3415 3426 5635 5646 0123456-1-1-1' move
+run "moves through the menu" '0102 0113 2304 2315 4526 4537 6746 6757 01234567-1-1-1-1' move
 
 # Release notes: GitHub's Markdown becomes plain lines. "#" stands for a heading.
 notes_are() { # notes_are NAME TEXT, with | between the lines; the Markdown is on stdin
@@ -699,4 +699,205 @@ mv $app away.nro
 run "needs this app's file" 'no file' manager $server_url ''
 diff -r kaihen-before sd/kaihen
 echo "ok: changes nothing of kaiHEN"
+
+# Plugins. Which kaiHEN is installed shows in the texts of whatever starts it.
+plugins=sd/kaihen/plugins
+mv "$plugins" plugins-before
+mkdir -p "$plugins"
+# kaihen_with TEXT...: installs one with these texts.
+kaihen_with() {
+    { printf 'MOD0\000\001/kaihen/plugins\000fla'; printf '%s\000' "$@"; printf 'end'; } \
+        > sd/kaihen/bin/bootstrap.bin
+}
+flag_kaihen() {
+    kaihen_with "not started: flags/manual.flag (started by hand only)" "added to games: attach in toolbox.json"
+}
+toolbox_kaihen() { kaihen_with "not started: auto_start is false in its toolbox.json"; }
+old_kaihen() { kaihen_with /kaihen/plugins/ .nso @Sdcard:/kaihen/plugin-packages/; }
+# add NAME: a plugin in its folder.
+add() {
+    mkdir -p "$plugins/$1"
+    echo "program of $1" > "$plugins/$1/$1.nso"
+}
+# Only zebra in its folder and loose beside it.
+two_plugins() {
+    [ ! -e plugins-old ] || rm -r plugins-old
+    mv "$plugins" plugins-old
+    mkdir -p "$plugins"
+    add zebra
+    echo loose > "$plugins/loose.nso"
+}
+# plugins_are NAME TEXT, with | between the lines.
+plugins_are() {
+    result=$(./test plugins | tr '\n' '|')
+    [ "$result" = "$2|" ] || { echo "FAILED: $1: $result"; exit 1; }
+    echo "ok: $1"
+}
+# plugin NAME RESULT PLUGIN on|off|delete
+plugin() {
+    result=$(./test plugin "$3" "$4")
+    case "$result" in "$2"*) echo "ok: $1" ;; *) echo "FAILED: $1: $result"; exit 1 ;; esac
+}
+# plugin_files_are NAME FILES
+plugin_files_are() {
+    result=$(cd "$plugins" && find . -type f | sort | xargs echo)
+    [ "$result" = "$2" ] || { echo "FAILED: $1: $result"; exit 1; }
+    echo "ok: $1"
+}
+# toolbox_is NAME TEXT: what Python reads in zebra's.
+toolbox_is() {
+    result=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])))' "$plugins/zebra/toolbox.json")
+    [ "$result" = "$2" ] || { echo "FAILED: $1: $result"; exit 1; }
+    echo "ok: $1"
+}
+
+flag_kaihen
+plugins_are "finds no plugins" 'count 0'
+mv "$plugins" no-plugins
+plugins_are "nor without their folder" 'count 0'
+mv no-plugins "$plugins"
+add zebra
+add Apple
+echo loose > "$plugins/loose.nso"
+echo loose > "$plugins/apple.NSO"
+echo '{"attach": true}' > "$plugins/Apple/toolbox.json"
+mkdir -p "$plugins/empty" "$plugins/layeredfs" "$plugins/__MACOSX" "$plugins/.hidden"
+echo x | tee "$plugins/layeredfs.nso" "$plugins/._zebra.nso" "$plugins/readme.txt" "$plugins/.nso" > /dev/null
+long=$(printf 'n%.0s' $(seq 63))
+echo x | tee "$plugins/$long.nso" "$plugins/n$long.nso" > /dev/null
+plugins_are "lists plugins in folders and beside them once, by name" \
+    "[Apple] on games fixed|[empty] off incomplete fixed EMPTY|[loose] on|[$long] on|[zebra] on|count 5"
+
+two_plugins
+add off
+add late
+add broken
+cat > sd/kaihen/plugin-status.txt <<'EOF'
+zebra: running; HEN lists its service
+loose: not started: its .nso could not be moved into its folder (stage 3, result 0x202)
+other: running
+off: not started: flags/manual.flag (started by hand only)
+broken: not started: <name>.nso is incomplete or not an NSO
+late: failed to start; the plugins after it were not started
+zeb: running
+EOF
+plugins_are "reads what kaiHEN wrote about them" \
+    '[broken] on problem: broken.nso is incomplete or not an NSO|[late] on problem: failed to start; the plugins after it were not started|[loose] on problem: its .nso could not be moved into its folder (stage 3, result 0x202)|[off] on|[zebra] on started|count 5'
+rm sd/kaihen/plugin-status.txt
+
+# A kaiHEN that looks for flags/manual.flag.
+two_plugins
+plugin "keeps a plugin from starting" done zebra off
+plugin "also one that is not in a folder yet" done loose off
+plugins_are "shows that" '[loose] off|[zebra] off|count 2'
+plugin_files_are "does it with a file of its own" \
+    './loose.nso ./loose/flags/manual.flag ./zebra/flags/manual.flag ./zebra/zebra.nso'
+plugin "lets it start again" done zebra on
+plugin "and the other one" done loose on
+plugin "does not mind when it does already" done loose on
+plugin_files_are "leaves nothing behind" './loose.nso ./zebra/zebra.nso'
+[ "$(ls "$plugins" | xargs echo) $(ls "$plugins/zebra")" = "loose.nso zebra zebra.nso" ]
+echo '{"auto_start": false}' > "$plugins/zebra/toolbox.json"
+plugins_are "ignores toolbox.json when kaiHEN does" '[loose] on|[zebra] on|count 2'
+mkdir -p "$plugins/zebra/flags/manual.flag"
+plugins_are "and a folder with the flag's name" '[loose] on|[zebra] on|count 2'
+
+# One that looks in toolbox.json.
+two_plugins
+toolbox_kaihen
+plugin "keeps a plugin from starting with toolbox.json" done zebra off
+toolbox_is "by writing that into it" "{'auto_start': False}"
+plugins_are "shows that too" '[loose] on|[zebra] off|count 2'
+flag_kaihen
+plugins_are "and it still counts after an update of kaiHEN" '[loose] on|[zebra] off|count 2'
+toolbox_kaihen
+plugin "lets it start again too" done zebra on
+plugin_files_are "leaves no toolbox.json behind that was not there" './loose.nso ./zebra/zebra.nso'
+printf '\357\273\277{"load_priority": 7, "url": "a/b", "auto_start": true, "more": {"auto_start": false}}\r\n' > "$plugins/zebra/toolbox.json"
+plugins_are "reads a file from Windows" '[loose] on|[zebra] on|count 2'
+plugin "turns off a plugin that has a toolbox.json" done zebra off
+grep -q '"a/b"' "$plugins/zebra/toolbox.json"
+toolbox_is "changes only one thing in it" "{'load_priority': 7, 'url': 'a/b', 'auto_start': False, 'more': {'auto_start': False}}"
+plugin "and turns it on" done zebra on
+toolbox_is "with the rest still there" "{'load_priority': 7, 'url': 'a/b', 'more': {'auto_start': False}}"
+for text in '{"auto_start": false' '{"auto_start": false} x' '["auto_start"]' '{"auto_start": false,}' \
+    "{\"auto_start\": false, \"x\": \"$(printf '%01000d' 0)\"}" ''; do
+    printf '%s' "$text" > "$plugins/zebra/toolbox.json"
+    cp "$plugins/zebra/toolbox.json" toolbox.before
+    result=$(./test plugins | tail -2 | head -1)
+    [ "$result" = '[zebra] on' ] || { echo "FAILED: toolbox.json $text: $result"; exit 1; }
+    result=$(./test plugin zebra off)
+    case "$result" in "not done: The file toolbox.json"*) ;; *) echo "FAILED: $text: $result"; exit 1 ;; esac
+    cmp toolbox.before "$plugins/zebra/toolbox.json"
+    [ ! -e "$plugins/zebra/flags" ]
+done
+echo "ok: leaves a toolbox.json alone that kaiHEN ignores"
+for text in '{"auto_start": 0}' '{"auto_start": "false"}' '{"auto_start": null}'; do
+    echo "$text" > "$plugins/zebra/toolbox.json"
+    result=$(./test plugins | tail -2 | head -1)
+    [ "$result" = '[zebra] on' ] || { echo "FAILED: toolbox.json $text: $result"; exit 1; }
+done
+echo "ok: only takes false for off, as kaiHEN does"
+printf '{"x": "%01000d"}' 0 > "$plugins/zebra/toolbox.json"
+plugin "does not make toolbox.json too large for kaiHEN" "not done: The file toolbox.json" zebra off
+printf '{"x": "%0993d"}' 0 > "$plugins/zebra/toolbox.json"
+plugin "but uses what room there is" done zebra off
+[ "$(wc -c < "$plugins/zebra/toolbox.json")" -le 1024 ]
+plugins_are "so that it counts" '[loose] on|[zebra] off|count 2'
+
+# An older one, which starts every file beside the folders.
+two_plugins
+old_kaihen
+mkdir -p "$plugins/data"
+plugins_are "knows what an older kaiHEN starts" '[loose] on|[zebra] off fixed|count 2'
+plugin "keeps a plugin from starting with an older kaiHEN" done loose off
+plugin_files_are "by moving it into a folder" \
+    './loose/flags/manual.flag ./loose/loose.nso ./zebra/zebra.nso'
+plugins_are "shows that as well" '[loose] off fixed|[zebra] off fixed|count 2'
+flag_kaihen
+plugins_are "which a newer kaiHEN understands" '[data] off incomplete fixed EMPTY|[loose] off|[zebra] on|count 3'
+old_kaihen
+plugin "lets it start again with an older kaiHEN" done loose on
+plugin_files_are "by moving it back" './loose.nso ./zebra/zebra.nso'
+[ ! -e "$plugins/loose" ]
+[ "$(cat "$plugins/loose.nso")" = loose ]
+echo newer > "$plugins/zebra.nso"
+plugin "takes the newer one of two files" done zebra off
+[ "$(cat "$plugins/zebra/zebra.nso")" = newer ]
+[ ! -e "$plugins/zebra.nso" ]
+plugin "also on the way back" done zebra on
+[ "$(cat "$plugins/zebra.nso")" = newer ]
+[ ! -e "$plugins/zebra" ]
+
+two_plugins
+rm sd/kaihen/bin/bootstrap.bin
+printf '@Sdcard:/kaihen/plugin-packages/' > sd/kaihen/bootstrap.bin
+plugins_are "looks in the other place for it" '[loose] on|[zebra] off fixed|count 2'
+printf '@Sdcard:/kaihen/plugin-package' > sd/kaihen/bootstrap.bin
+plugins_are "expects an unknown kaiHEN to be a new one" '[loose] on|[zebra] on|count 2'
+rm sd/kaihen/bootstrap.bin
+plugins_are "also when there is none" '[loose] on|[zebra] on|count 2'
+flag_kaihen
+
+# Deleting.
+add folder
+mkdir -p "$plugins/zebra/data/deep" sd/kaihen/plugin-packages
+echo x > "$plugins/zebra/data/deep/file"
+echo x | tee sd/kaihen/plugin-packages/zebra.nsp sd/kaihen/plugin-packages/loose.nsp > /dev/null
+for name in '' . .. ../plugins folder/folder.nso /folder 'folder\' folder/ "n$long"; do
+    plugin "does not delete the plugin \"$(printf '%.20s' "$name")\"" "not done" "$name" delete
+done
+plugin_files_are "and deleted nothing" \
+    './folder/folder.nso ./loose.nso ./zebra/data/deep/file ./zebra/zebra.nso'
+plugin "deletes a plugin" done zebra delete
+plugin_files_are "with all that is in its folder, and nothing else" './folder/folder.nso ./loose.nso'
+[ "$(ls sd/kaihen/plugin-packages) $(ls "$plugins" | xargs echo)" = "loose.nsp folder loose.nso" ]
+plugin "does not mind when it is gone" done zebra delete
+if [ "$(id -u)" != 0 ]; then
+    chmod 555 "$plugins/folder"
+    plugin "says when a plugin cannot be deleted" "not done" folder delete
+    plugin "or not changed" "not done: The SD card" folder off
+    chmod 755 "$plugins/folder"
+    plugins_are "and it is as before then" '[folder] on|[loose] on|count 2'
+fi
 echo "All tests passed."

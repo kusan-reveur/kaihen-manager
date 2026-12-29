@@ -10,11 +10,18 @@
 
 #define UI_WIDTH 1280
 #define UI_HEIGHT 720
-#define UI_MENU_BUTTONS 7
+#define UI_MENU_BUTTONS 8
 #define UI_LIST_ROWS 5
 #define UI_NOTE_ROWS 14
 #define UI_NOTE_STEP 26 ///< The height of one of these rows.
 #define UI_RGB(r, g, b) (0xff000000u | (uint32_t)(b) << 16 | (uint32_t)(g) << 8 | (uint32_t)(r))
+
+/// The buttons' symbols, for texts.
+#define UI_A "\xee\x83\xa0"
+#define UI_B "\xee\x83\xa1"
+#define UI_X "\xee\x83\xa2"
+#define UI_Y "\xee\x83\xa3"
+#define UI_PLUS "\xee\x83\xaf"
 
 /// The logo's colors, and what goes with them.
 #define UI_NIGHT_TOP UI_RGB(29, 44, 77)
@@ -58,7 +65,7 @@ typedef struct {
     const UiRow* rows;     ///< UiScreen_List
     unsigned row_count;
     unsigned first_row;    ///< The topmost one on the screen.
-    bool deletable;        ///< UiScreen_List: the X Button deletes the selected row.
+    const char* hint;      ///< UiScreen_List: what the buttons do, or null for A and B.
     const char* title;     ///< The other screens' heading and text.
     const char* text;      ///< Lines end with '\n'.
     float fraction;        ///< UiScreen_Busy: 0 to 1, or negative when unknown.

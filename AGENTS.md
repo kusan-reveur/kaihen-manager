@@ -11,6 +11,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `source/update.c`: finds, compares, downloads, checks and installs kaiHEN releases
 - `source/sources.c`: the list of sources, the chosen one, and what was installed
 - `source/backup.c`: copies of the installed kaiHEN
+- `source/plugins.c`: the plugins on the SD card, their automatic start, and deleting them
 - `source/files.c`, `source/paths.h`: files and paths that several of these use
 - `source/manager.c`: the updates of this app itself
 - `source/github.c`: asks GitHub's API, and downloads with a check of the SHA-256
@@ -70,6 +71,28 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   all of them. The question about it begins on "Cancel".
 - The SD card ignores case in names, so `hasFile` does too.
 
+## Plugins
+
+- kaiHEN's rules are in its `libkaihen/PLUGINS.md`, but they differ between versions, and version
+  numbers do not tell. `readRules` in `source/plugins.c` looks for texts in the installed
+  `bootstrap.bin`, a flat binary: `flags/manual.flag` (Ben216k's 20261227.chlorine, and
+  ouncebrew's main since 2026-12-28), `auto_start is false` (SeanHeuc's 20261219.1), or
+  `@Sdcard:/kaihen/plugin-packages/` (all before these: only loose `NAME.nso` files start).
+  With none of them it expects a new kaiHEN, with the flag. These texts are in the source of
+  each of the three sources' releases up to 2026-12-29. They were not looked for in a
+  released file.
+- `flags/manual.flag` is written with all three, so that the choice survives an update.
+- `toolbox.json` is the plugin's own file: only `auto_start` is changed in it, only for a kaiHEN
+  that reads it, and it stays below the 1 KiB that kaiHEN accepts.
+- Start, stop and restart are HEN's `RunPluginAction`, in `source/main.c`. Only offer them when
+  `pluginState` is not -1, that is when HEN answers `GetPluginProcess`: the owner wants them
+  only for the newer versions that have them. `HEN_PROTOCOL_VERSION` is 14 with and without.
+- A plugin is only ended by force after it did not close in 5 seconds, and the user said so. The
+  questions about that and about deleting begin on the harmless button. A finger's first touch
+  of a row only selects it, as starting asks no question.
+- Ben216k's 20261227.chlorine has plugins that are parts of games (`"attach": true`). HEN does not
+  start these.
+
 ## The update check beside the menu, and release notes
 
 - `lookMain` in `source/main.c` runs in a thread of its own when the app opens, when another
@@ -99,8 +122,8 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   that white text on it is easy to read.
 - There are no picture files, and none are needed: `Icons` in `source/ui.c` has each icon as a few
   lines and arcs, and `drawIcon` draws them at any size. The owner wants the app to stay small.
-- `uiMenuMove` and `MenuButtons` belong together: the first button is large, the others are in
-  two columns. The buttons have the order of the `Job_` names in `source/main.c`, and of `Icons`.
+- `uiMenuMove` and `MenuButtons` belong together: two buttons in each row, the first of them
+  larger. The buttons have the order of the `Job_` names in `source/main.c`, and of `Icons`.
 - The names of forks and versions can be long. Use `drawTextBlock`, `drawShortened` or
   `fittingSize` for them. `update3.ppm` of the example screens has the longest ones.
 - The whole screen is drawn again for each frame. `blendRow` does most of that work.
@@ -111,7 +134,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 2.0.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 2.1.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -201,6 +224,8 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
   into another, reading the console's blacklist, opening the new version after an update of
   this app, the thread of the update check, or scrolling by touch. `source/main.c` is not in the
   host test, so ask the owner about these before you rely on them.
+- 2.1.0, with the plugins, is not released, and nobody has tried it on a console yet. The host test
+  covers `source/plugins.c`, but not what `source/main.c` asks HEN.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
   were read correctly on 2026-12-29.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep

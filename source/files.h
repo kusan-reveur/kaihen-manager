@@ -27,7 +27,7 @@ bool fileExists(const char* path);
 /// Makes the folders that a file needs.
 bool makeParents(const char* path);
 /// Deletes a folder with everything in it. Only ever called with this app's own
-/// folders.
+/// folders, and with a plugin that the user wants to delete.
 void removeTree(const char* path);
 /// The first bytes of a file, up to the limit, or null. The caller frees them.
 char* readText(const char* path, size_t limit);
