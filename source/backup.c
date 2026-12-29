@@ -163,13 +163,17 @@ const Backup* backupsLoad(const char* version, unsigned* count) {
 // Making and using them
 //-----------------------------------------------------------------------------
 
-static void removeBackup(const char* folder) {
+/// Returns whether nothing of it is left.
+static bool removeBackup(const char* folder) {
     char path[MAX_PATH_LENGTH];
-    // First what makes it a backup: a power cut must not leave half of one.
+    // First what makes it a backup: a power cut must not leave half of one. If that
+    // cannot be deleted, the rest stays too.
     backupPath(path, folder, DESCRIPTION);
     unlink(path);
+    if (fileExists(path)) return false;
     backupPath(path, folder, "");
     removeTree(path);
+    return !fileExists(path);
 }
 
 /// Removes what an interrupted backup left. Returns the highest number in use.
@@ -323,6 +327,11 @@ bool backupUnpack(const Backup* backup, const char* target, FileList* files,
     }
     json_object_put(root);
     return ok && hasFile(files, HEN_FILE);
+}
+
+bool backupDelete(const char* folder) {
+    // Another name, or none, could be a folder that is no backup, or all of them.
+    return folderNumber(folder) && !strchr(folder, '/') && removeBackup(folder);
 }
 
 void backupsPrune(const char* keep, const char* also_keep) {

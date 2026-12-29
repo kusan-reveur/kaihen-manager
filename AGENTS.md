@@ -66,6 +66,8 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   other file that the installation is about to replace.
 - A restoration leaves exactly the backup's files in those places, also without files that
   came later. They are in the backup that was made just before.
+- `backupDelete` only takes the name of a backup's folder: with an empty one it would delete
+  all of them. The question about it begins on "Cancel".
 - The SD card ignores case in names, so `hasFile` does too.
 
 ## The update check beside the menu, and release notes
@@ -92,7 +94,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 1.5.1 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 1.6.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -161,6 +163,12 @@ data and `source/ui.c` draws them. After a change to a screen, build `tests/host
 On macOS the two fonts are `Arial.ttf` and `Arial Unicode.ttf` in
 `/System/Library/Fonts/Supplemental`. The script gives circled letters the console's codes for
 the button symbols. The texts of `source/main.c` are copied into the example data: change both.
+
+**The console's font seems to be wider than Arial.** The owner saw a text run into the button
+hints that fits in these pictures. So also draw the screens (`TEST screens TEXT_FONT SYMBOL_FONT`, in an
+empty folder) with a Japanese font, such as macOS's Hiragino Sans W4, whose `.ttc` in
+`/System/Library/Fonts` has a Japanese name. Look at `unread.ppm` too: it has the longest
+blacklist line. `drawFooter` and `drawBlacklist` measure the space that they have.
 
 ## State
 

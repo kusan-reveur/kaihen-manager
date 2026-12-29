@@ -46,7 +46,8 @@ static bool g_closing;
 /// need no thread.
 static enum {
     Job_Check, Job_ListReleases, Job_ChooseSource, Job_FindZip, Job_ListBackups, Job_Reload,
-    Job_CheckApp, Job_Install, Job_InstallZip, Job_Backup, Job_Restore, Job_InstallApp
+    Job_CheckApp, Job_Install, Job_InstallZip, Job_Backup, Job_Restore, Job_DeleteBackup,
+    Job_InstallApp
 } g_job;
 typedef enum { List_None, List_Releases, List_Sources, List_Zips, List_Backups } List;
 static UpdateInfo g_info;
@@ -60,7 +61,7 @@ static const UpdateZip* g_zips;
 static unsigned g_zip_count;
 static unsigned g_zip;
 static bool g_delete_zip;
-/// The backup to restore.
+/// The backup to restore or delete.
 static Backup g_backup;
 /// This app's file, or empty, and the release that can replace it.
 static char g_app[MAX_PATH_LENGTH];
@@ -365,6 +366,16 @@ static void offer(int job, List list, const char* title, const char* text) {
     finish(true, false, title, text);
 }
 
+/// Then the list is shown again, without it.
+static void deleteBackup(void) {
+    showProgress("Deleting the backup", g_backup.folder, -1);
+    if (backupDelete(g_backup.folder))
+        offer(Job_DeleteBackup, List_Backups, "", "");
+    else
+        finish(false, false, "The backup was not deleted",
+               "The SD card may be write-protected or damaged.");
+}
+
 /// After an installation: reloads into it, or asks for a restart.
 static void finishInstalled(void) {
     char text[640];
@@ -540,6 +551,10 @@ static void workerMain(void* argument) {
         restoreBackup();
         return;
     }
+    if (g_job == Job_DeleteBackup) {
+        deleteBackup();
+        return;
+    }
     const Result rc = socketInitializeDefault();
     if (R_FAILED(rc)) {
         char text[96];
@@ -689,6 +704,12 @@ static unsigned fillBackups(UiRow* rows) {
     return count + 1;
 }
 
+/// Selects a row of the list on the screen, or the last one when there are fewer.
+static void selectRow(UiView* view, unsigned row) {
+    view->selected = row < view->row_count ? row : view->row_count - 1;
+    view->first_row = view->selected < UI_LIST_ROWS ? 0 : view->selected - UI_LIST_ROWS + 1;
+}
+
 /// Shows a list from its top. For the sources, the chosen one is selected.
 static void showList(UiView* view, List list) {
     static UiRow rows[MAX_ROWS];
@@ -705,12 +726,13 @@ static void showList(UiView* view, List list) {
     } else if (list == List_Backups) {
         view->row_count = fillBackups(rows);
         snprintf(title, sizeof(title), "Choose a backup to restore");
-        view->footer = "If kaiHEN no longer starts: " BACKUPS_FOLDER "/README.txt, on a computer";
+        view->footer = "If kaiHEN no longer starts, use a computer: see README.txt in "
+            BACKUPS_FOLDER;
     } else {
         view->row_count = fillZips(rows);
         snprintf(title, sizeof(title), "Choose a version to install");
     }
-    view->first_row = view->selected < UI_LIST_ROWS ? 0 : view->selected - UI_LIST_ROWS + 1;
+    selectRow(view, view->selected);
     view->rows = rows;
     view->title = title;
     view->screen = UiScreen_List;
@@ -790,8 +812,9 @@ static void askAboutRelease(UiView* view) {
     view->screen = UiScreen_Offer;
 }
 
-/// Asks before the backup in the selected row is restored. False when it is gone.
-static bool askAboutBackup(UiView* view) {
+/// Asks before the backup in the selected row is restored, or deleted. False when it
+/// is gone.
+static bool askAboutBackup(UiView* view, bool delete) {
     static char title[96], text[512];
     unsigned count = 0;
     const Backup* backups = loadBackups(&count);
@@ -801,12 +824,20 @@ static bool askAboutBackup(UiView* view) {
     snprintf(text, sizeof(text), "%sBacked up on %s.\nThe installed kaiHEN is backed up first.\n"
              "All plugins will be restarted. If it has no hot reload, the console must be too.",
              g_backup.installed ? "This version is installed already.\n" : "", g_backup.made);
+    if (delete) {
+        strcpy(title, "Delete this backup?");
+        snprintf(text, sizeof(text), "kaiHEN %s, backed up on %s, %.1f MB.\n%s"
+                 "It cannot be brought back. The installed kaiHEN stays as it is.",
+                 g_backup.version, g_backup.made, g_backup.megabytes,
+                 count == 1 ? "This is your only backup.\n" : "");
+    }
     view->title = title;
     view->text = text;
-    view->button = "Restore";
+    view->button = delete ? "Delete" : "Restore";
     view->other = "Cancel";
     showNotes(view, "");
-    view->selected = 0;
+    // A second press of the button must not delete anything.
+    view->selected = delete;
     view->footer = NULL;
     view->screen = UiScreen_Offer;
     return true;
@@ -984,10 +1015,11 @@ static void runScreen(Framebuffer* framebuffer) {
                     view.footer = NULL;
                     view.screen = UiScreen_Busy;
                 }
-            } else if (pressed && list == List_Backups) {
+            } else if (list == List_Backups && view.selected &&
+                       (pressed || (down & HidNpadButton_X))) {
                 list_row = view.selected;
-                offered = Job_Restore;
-                if (!askAboutBackup(&view)) showList(&view, list);
+                offered = pressed ? Job_Restore : Job_DeleteBackup;
+                if (!askAboutBackup(&view, !pressed)) showList(&view, list);
             } else if (pressed) {
                 list_row = view.selected;
                 offered = worker.offer;
@@ -1082,9 +1114,11 @@ static void runScreen(Framebuffer* framebuffer) {
                           offered == Job_Install ? g_release.notes : "");
                 list = (List)worker.list;
                 if (list != List_None) showList(&view, list);
+                if (offered == Job_DeleteBackup) selectRow(&view, list_row);
             }
         }
 
+        view.deletable = list == List_Backups && view.selected;
         view.seconds = (double)armTicksToNs(armGetSystemTick()) / 1e9;
         u32 stride = 0;
         u32* pixels = framebufferBegin(framebuffer, &stride);

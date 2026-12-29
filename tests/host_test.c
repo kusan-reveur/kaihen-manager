@@ -213,6 +213,11 @@ int main(int argc, char** argv) {
                info.no_reload ? " restart" : "", g_before, info.error);
         return 0;
     }
+    // delete FOLDER
+    if (argc == 3 && !strcmp(argv[1], "delete")) {
+        printf("%s\n", backupDelete(argv[2]) ? "deleted" : "not deleted");
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "installed")) {
         char version[64], source[SOURCE_NAME_SIZE];
         updateInstalledVersion(version, sizeof(version));
@@ -338,7 +343,14 @@ int main(int argc, char** argv) {
              "Not installed by this app, in 0001-kaiHEN-20261201.1"}};
         writeScreen("backups.ppm", (UiView){.screen = UiScreen_List, .rows = backups,
             .blacklist = &blocked, .row_count = 3, .title = "Choose a backup to restore",
-            .footer = "If kaiHEN no longer starts: " BACKUPS_FOLDER "/README.txt, on a computer"});
+            .selected = 1, .deletable = true,
+            .footer = "If kaiHEN no longer starts, use a computer: see README.txt in "
+                BACKUPS_FOLDER});
+        writeScreen("delete.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
+            .title = "Delete this backup?", .button = "Delete", .other = "Cancel", .selected = 1,
+            .text = "kaiHEN 20261227.chlorine, backed up on 2026-12-29 18:20, 27.5 MB.\n"
+                    "This is your only backup.\n"
+                    "It cannot be brought back. The installed kaiHEN stays as it is."});
         static const UiRow releases[5] = {
             {"kaiHEN 20261219.1", "Latest", "21.0 MB    2026-12-19",
              "kaiHEN-20261219.1.zip"},

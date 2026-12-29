@@ -43,13 +43,14 @@ typedef struct {
     const char* app_update; ///< and about a new version of this app, or null.
     bool update_ready;     ///< There is one: makes the text green.
     bool app_update_ready;
-    const char* footer;    ///< Bottom left, or null.
+    const char* footer;    ///< Bottom left, or null. In two lines when it is long.
     const Blacklist* blacklist; ///< Shown below the installed version, or null.
     enum { UiScreen_Menu, UiScreen_Busy, UiScreen_List, UiScreen_Offer, UiScreen_Result } screen;
     unsigned selected;     ///< The selected button or row.
     const UiRow* rows;     ///< UiScreen_List
     unsigned row_count;
     unsigned first_row;    ///< The topmost one on the screen.
+    bool deletable;        ///< UiScreen_List: the X Button deletes the selected row.
     const char* title;     ///< The other screens' heading and text.
     const char* text;      ///< Lines end with '\n'.
     float fraction;        ///< UiScreen_Busy: 0 to 1, or negative when unknown.

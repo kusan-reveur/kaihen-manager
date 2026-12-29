@@ -47,5 +47,9 @@ bool backupMake(const char* version, const FileList* other, UpdateProgress progr
 bool backupUnpack(const Backup* backup, const char* target, FileList* files,
                   UpdateProgress progress);
 
+/// Deletes one. False when some of it is still there: it is then either a whole
+/// backup as before, or no longer in the list.
+bool backupDelete(const char* folder);
+
 /// Deletes the oldest ones, but never the two given ones. Each can be empty.
 void backupsPrune(const char* keep, const char* also_keep);

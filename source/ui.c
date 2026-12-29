@@ -384,19 +384,50 @@ static void drawProgress(const UiView* view) {
     if (bar.width >= 14) fillRect(bar, 7, UI_BLUE, 255);
 }
 
-/// Which games can start kaiHEN, on the right.
-static void drawBlacklist(const Blacklist* blacklist) {
+/// Which games can start kaiHEN, on the right. Smaller when it needs more than the
+/// width.
+static void drawBlacklist(const Blacklist* blacklist, float width) {
+    char texts[BLACKLIST_GAMES][64];
+    for (int i = 0; i < BLACKLIST_GAMES; i++)
+        snprintf(texts[i], sizeof(texts[i]), "%s: %s", blacklist->games[i].name,
+                 blacklistWord(blacklist->games[i].status));
+    int size = 20;
+    for (; size > 12; size--) {
+        float all = 24 * (BLACKLIST_GAMES - 1);
+        for (int i = 0; i < BLACKLIST_GAMES; i++) all += textWidth(texts[i], size);
+        if (all <= width) break;
+    }
     float x = UI_WIDTH - 60;
     for (int i = BLACKLIST_GAMES - 1; i >= 0; i--) {
-        const BlacklistStatus status = blacklist->games[i].status;
-        char text[64];
-        snprintf(text, sizeof(text), "%s: %s", blacklist->games[i].name, blacklistWord(status));
-        x -= textWidth(text, 20);
-        drawText(x, 68, 20, status == Blacklist_Blocked ? UI_RED : UI_SOFT, text);
+        x -= textWidth(texts[i], size);
+        drawText(x, 68, size, blacklist->games[i].status == Blacklist_Blocked ? UI_RED : UI_SOFT,
+                 texts[i]);
         x -= 24;
     }
     const char* warning = blacklistWarning(blacklist);
     if (warning) drawText(UI_WIDTH - 60 - textWidth(warning, 20), 93, 20, UI_RED, warning);
+}
+
+/// Draws the text at the bottom left, in two lines if it is wider than the space
+/// beside the hints. The console's font is wider than those of most computers.
+static void drawFooter(const char* text, int width) {
+    if (textWidth(text, 21) <= (float)width) {
+        drawText(60, 688, 21, UI_SOFT, text);
+        return;
+    }
+    char first[256] = "";
+    size_t used = 0;
+    for (size_t at = 0; text[at] && at < sizeof(first); at++) {
+        if (text[at] != ' ') continue;
+        char longer[sizeof(first)];
+        memcpy(longer, text, at);
+        longer[at] = '\0';
+        if (textWidth(longer, 20) > (float)width) break;
+        strcpy(first, longer);
+        used = at + 1;
+    }
+    drawText(60, 676, 20, UI_SOFT, first);
+    drawShortened(60, 702, width, 20, UI_SOFT, text + used);
 }
 
 void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
@@ -406,12 +437,14 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
         for (size_t x = 0; x < UI_WIDTH; x++) pixels[y * stride + x] = UI_BACKGROUND;
 
     const int center = UI_WIDTH / 2;
-    drawText(60, 74, 40, UI_TEXT, "KaiHEN Manager");
+    static const char Name[] = "KaiHEN Manager";
+    drawText(60, 74, 40, UI_TEXT, Name);
     char version[96] = "kaiHEN ";
     strncat(version, view->installed, sizeof(version) - strlen(version) - 1);
     drawText(UI_WIDTH - 60 - textWidth(version, 24), view->blacklist ? 42 : 72, 24, UI_SOFT,
              version);
-    if (view->blacklist) drawBlacklist(view->blacklist);
+    if (view->blacklist)
+        drawBlacklist(view->blacklist, UI_WIDTH - 60 - 60 - 30 - textWidth(Name, 40));
     fillRect((Rect){40, 104, UI_WIDTH - 80, 2}, 0, UI_LINE, 255);
     fillRect((Rect){40, 646, UI_WIDTH - 80, 2}, 0, UI_LINE, 255);
 
@@ -430,7 +463,9 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
         break;
     case UiScreen_List:
         drawList(view);
-        hint = "\xee\x83\xa0 Select    \xee\x83\xa1 Back";
+        hint = view->deletable
+            ? "\xee\x83\xa2 Delete    \xee\x83\xa0 Select    \xee\x83\xa1 Back"
+            : "\xee\x83\xa0 Select    \xee\x83\xa1 Back";
         break;
     case UiScreen_Offer:
         if (view->note_count) {
@@ -456,8 +491,9 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
         hint = "\xee\x83\xa0 Select";
         break;
     }
-    drawText(UI_WIDTH - 60 - textWidth(hint, 26), 690, 26, UI_TEXT, hint);
-    if (view->footer) drawText(60, 688, 21, UI_SOFT, view->footer);
+    const float hint_x = UI_WIDTH - 60 - textWidth(hint, 26);
+    drawText(hint_x, 690, 26, UI_TEXT, hint);
+    if (view->footer) drawFooter(view->footer, (int)hint_x - 60 - 40);
 }
 
 static bool contains(Rect r, int x, int y) {

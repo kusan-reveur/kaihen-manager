@@ -28,7 +28,7 @@ Copy `kaihen-manager.nro` to `/switch/` on the SD card and open it from hbmenu. 
 - **Choose a version:** lists the source's releases, also older ones and prereleases. Releases before 20261128 are left out: they have no version file.
 - **Change where kaiHEN comes from:** the official [ouncebrew/kaihen](https://github.com/ouncebrew/kaihen), or a fork: [SeanHeuc/kaihen](https://github.com/SeanHeuc/kaihen), [Ben216k/kaihen](https://github.com/Ben216k/kaihen), or one that you add. The app remembers the choice.
 - **Install from release zip:** lists every zip with kaiHEN's files on the root of the SD card, whatever its name, and marks the latest. Choose one to install, and whether to keep or delete the zip.
-- **Backups:** goes back to a kaiHEN that you had, or backs up the installed one now.
+- **Backups:** goes back to a kaiHEN that you had, backs up the installed one now, or deletes a backup.
 - **Reload kaiHEN:** use it after replacing kaiHEN's files yourself.
 - **Update this app:** gets the latest release of KaiHEN Manager, checks it, replaces the app's own file and opens it again. kaiHEN stays as it is.
 
@@ -47,6 +47,8 @@ To add a fork, write its `OWNER/NAME` on a line of `/config/kaihen-manager/sourc
 ### Backups
 
 Before it installs or restores anything, the app copies the installed kaiHEN to `/config/kaihen-manager/backups` on the SD card and checks the copy. Without a good copy it changes nothing. A backup has about 27 MB: kaiHEN's programs and libraries, but not your settings, plugins and mods, which no installation changes. The same kaiHEN is only backed up once, and the newest five are kept.
+
+To delete a backup yourself, select it and press X. The app asks first: a deleted backup cannot be brought back. The installed kaiHEN stays as it is.
 
 This app needs a kaiHEN that starts. **When kaiHEN no longer starts, use a computer:**
 

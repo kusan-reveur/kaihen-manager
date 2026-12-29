@@ -553,6 +553,39 @@ run "restores the oldest" 'result 3 version 20261219.1 locked 1 error ""' restor
 run "and keeps it as well" 'count 6' backups
 [ -e "$backups/$oldest/backup.json" ]
 
+# Deleting one by hand.
+# deletes NAME RESULT FOLDER
+deletes() {
+    result=$(./test delete "$3")
+    [ "$result" = "$2" ] || { echo "FAILED: $1: $result"; exit 1; }
+    echo "ok: $1"
+}
+mkdir -p $backups/0098-kaiHEN-1/kaihen
+gone=$(./test backups | sed -n '3s/^\[\(.*\)\].*/\1/p')
+./test backups | grep -v "^\[$gone\]\|^count" > backups-left
+cp -r sd/kaihen before-delete
+deletes "deletes a backup" deleted "$gone"
+[ ! -e "$backups/$gone" ]
+./test backups | grep -v '^count' | cmp - backups-left
+run "and only that one" 'count 5' backups
+back_to before-delete
+deletes "does not mind when it is gone already" deleted "$gone"
+for name in '' . .. mine README.txt ../backups "$oldest/../mine" "$oldest/kaihen" "/$oldest"; do
+    deletes "does not delete \"$name\"" "not deleted" "$name"
+done
+[ "$(cat $backups/mine/file)" = mine ]
+[ -e $backups/README.txt ]
+deletes "deletes what is left of one" deleted 0098-kaiHEN-1
+[ ! -e $backups/0098-kaiHEN-1 ]
+# Not for root, who may delete anything.
+if [ "$(id -u)" != 0 ]; then
+    chmod 555 "$backups/$oldest"
+    deletes "says when it cannot delete one" "not deleted" "$oldest"
+    chmod 755 "$backups/$oldest"
+    run "and keeps it whole then" 'count 5' backups
+    [ -e "$backups/$oldest/kaihen/bin/hen/main" ]
+fi
+
 # The backup cannot be written: nothing may change.
 echo 7 > sd/kaihen/bin/extra3
 mv $backups backups-away
