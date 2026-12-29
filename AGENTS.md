@@ -287,7 +287,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 2.9.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 3.0.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -396,7 +396,7 @@ On 2026-12-29, before showing the app to others:
   (their versions), 2.4.0 (Ultrahand), 2.4.1, 2.5.0 (Info page), 2.6.0 (Home Tiles), 2.7.0 (hbmenu,
   finds 1.0.0), 2.7.1 (installs 1.0.0) and 2.8.0 (looks into zips, Home Tiles is out). 2.6.1 and
   2.7.2 never were, but the owner had builds of them. `git log` says what each one changed.
-- 2.9.0 has the catalog. It is built and tested on a computer, and not released yet.
+- 3.0.0 has the catalog. The owner had a build of it that was called 2.9.0, which never was released.
 - On a computer, the real zips of 20261219.1 and 1.0.0 were installed over each other and went back,
   and GitHub's real lists of all three sources and of Ultrahand were read correctly. The host test
   itself only has made-up files.
