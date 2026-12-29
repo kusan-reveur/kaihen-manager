@@ -355,8 +355,9 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
   real list of releases was read correctly, and gave 0.2.0. The installation was only tested with
   made-up files, not with the real ones or on a console.
 - 2.7.0 warns about SeedSwap's plugin, no longer asks for a needless console restart, finds kaiHEN
-  1.0.0 and warns about its autoloader, and installs hbmenu. It was built on 2026-12-29, and
-  replaces 2.6.1, which was never released: the owner had two builds with that number. The
+  1.0.0 and warns about its autoloader, and installs hbmenu. It was released on 2026-12-29, and
+  2.6.1 never was: the owner had two builds with that number. Nobody has confirmed yet that
+  installing 1.0.0 or hbmenu works on a console; the owner wants to check that. The
   real list of releases was read correctly. The real `kaihen_1_0_0.zip` was not opened: if its
   `system.json` has another version than "1.0.0", `unpackAndInstall` refuses it.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
