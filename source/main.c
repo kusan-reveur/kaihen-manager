@@ -831,6 +831,9 @@ static unsigned fillBackups(UiRow* rows) {
     return count + 1;
 }
 
+/// The rows of the list on the screen, or behind the screen.
+static UiRow g_rows[MAX_ROWS];
+
 /// What the Plugins screen shows, by row. The states are HenPluginState, or -1.
 static const Plugin* g_plugins;
 static int g_plugin_states[MAX_ROWS];
@@ -852,18 +855,27 @@ static unsigned fillPlugins(UiRow* rows, bool* can_run) {
         snprintf(row->title, sizeof(row->title), "%s", plugin->name);
         snprintf(row->mark, sizeof(row->mark), "%s", state == HenPluginState_Running ? "Running" :
                  state == HenPluginState_Closing ? "Closing" : "");
-        snprintf(row->note, sizeof(row->note), "%s: %s", plugin->for_games ? "In games"
-                 : "Automatic start", plugin->automatic ? "on" : "off");
+        // Start, stop and restart only with a kaiHEN that can. A plugin whose file it no
+        // longer finds can still be stopped.
+        row->runs = pluginRuns(state);
+        row->on = plugin->automatic;
+        row->controls = 1u << UiControl_Delete;
+        if (plugin->complete) row->controls |= 1u << UiControl_Switch;
+        if (row->runs || (state == HenPluginState_Stopped && plugin->startable))
+            row->controls |= 1u << UiControl_Run;
+        if (row->runs && plugin->startable) row->controls |= 1u << UiControl_Restart;
         char* text = row->text;
         const size_t size = sizeof(row->text);
         if (!plugin->complete) {
-            row->note[0] = '\0';
             snprintf(text, size, "Not complete: there is no %s.nso in its folder", plugin->name);
         } else if (state == HenPluginState_Unknown) {
             snprintf(text, size, "%.1f MB. May run: kaiHEN cannot tell until the console restarts",
                      plugin->megabytes);
         } else if (plugin->problem[0] && !pluginRuns(state)) {
-            snprintf(text, size, "Did not start with kaiHEN: %s", plugin->problem);
+            snprintf(text, size, "Did not start: %s", plugin->problem);
+        } else if (state == HenPluginState_Stopped && !plugin->startable && !plugin->for_games) {
+            snprintf(text, size, "%.1f MB. Starts only with automatic start on",
+                     plugin->megabytes);
         } else {
             snprintf(text, size, "%.1f MB%s", plugin->megabytes, plugin->for_games
                      ? ", works inside games" : state < 0 && plugin->was_started
@@ -871,40 +883,24 @@ static unsigned fillPlugins(UiRow* rows, bool* can_run) {
         }
     }
     if (g_plugin_count) return g_plugin_count;
-    memset(rows, 0, sizeof(*rows));
     snprintf(rows[0].title, sizeof(rows[0].title), "No plugins");
     snprintf(rows[0].text, sizeof(rows[0].text), "There are none in " PLUGINS_FOLDER " on the SD "
              "card");
     return 1;
 }
 
-/// Whether the A Button does something for this row: starts it, or asks what to do.
-/// Never with a kaiHEN that cannot.
-static bool pluginSelectable(unsigned row) {
-    return row < g_plugin_count && (pluginRuns(g_plugin_states[row]) ||
-        (g_plugin_states[row] == HenPluginState_Stopped && g_plugins[row].startable));
-}
-
-/// The buttons that do something for the selected row.
-static const char* pluginHint(unsigned row) {
-    if (row >= g_plugin_count) return UI_B " Back";
-    if (!g_plugins[row].complete) return UI_X " Delete    " UI_B " Back";
-    if (!pluginSelectable(row)) return UI_Y " Auto start    " UI_X " Delete    " UI_B " Back";
-    return pluginRuns(g_plugin_states[row])
-        ? UI_Y " Auto start    " UI_X " Delete    " UI_A " Stop/restart    " UI_B " Back"
-        : UI_Y " Auto start    " UI_X " Delete    " UI_A " Start    " UI_B " Back";
-}
-
 /// Selects a row of the list on the screen, or the last one when there are fewer.
 static void selectRow(UiView* view, unsigned row) {
     view->selected = row < view->row_count ? row : view->row_count - 1;
+    view->control = uiControlMove(&view->rows[view->selected], view->control, 0);
     view->first_row = view->selected < UI_LIST_ROWS ? 0 : view->selected - UI_LIST_ROWS + 1;
 }
 
 /// Shows a list from its top. For the sources, the chosen one is selected.
 static void showList(UiView* view, List list) {
-    static UiRow rows[MAX_ROWS];
+    UiRow* const rows = g_rows;
     static char title[96];
+    memset(g_rows, 0, sizeof(g_rows));
     view->selected = 0;
     view->footer = NULL;
     if (list == List_Releases) {
@@ -930,10 +926,21 @@ static void showList(UiView* view, List list) {
         view->row_count = fillZips(rows);
         snprintf(title, sizeof(title), "Choose a version to install");
     }
-    selectRow(view, view->selected);
     view->rows = rows;
+    selectRow(view, view->selected);
     view->title = title;
     view->screen = UiScreen_List;
+}
+
+/// Shows the plugins again, scrolled as before.
+static void showPlugins(UiView* view, unsigned row) {
+    unsigned first_row = view->first_row;
+    showList(view, List_Plugins);
+    selectRow(view, row);
+    const unsigned last = view->row_count > UI_LIST_ROWS ? view->row_count - UI_LIST_ROWS : 0;
+    if (first_row > last) first_row = last;
+    if (first_row <= view->selected && view->selected - first_row < UI_LIST_ROWS)
+        view->first_row = first_row;
 }
 
 /// Says in the menu what is known about updates.
@@ -1041,37 +1048,25 @@ static bool askAboutBackup(UiView* view, bool delete) {
     return true;
 }
 
-/// Asks before the plugin in the selected row is deleted, or what to do with it while
-/// it runs. True when both buttons do something.
-static bool askAboutPlugin(UiView* view, bool delete) {
+/// Asks before the plugin in the selected row is deleted.
+static void askAboutPlugin(UiView* view) {
     static char title[96], text[512];
     const int state = g_plugin_states[view->selected];
     g_plugin = g_plugins[view->selected];
-    if (delete) {
-        snprintf(title, sizeof(title), "Delete %s?", g_plugin.name);
-        snprintf(text, sizeof(text), "The plugin and everything in its folder, %.1f MB.\n%s"
-                 "It cannot be brought back, and is in no backup.", g_plugin.megabytes,
-                 pluginRuns(state) ? "It is stopped first.\n" : state == HenPluginState_Stopped ||
-                 g_plugin.for_games || !g_plugin.complete
-                 ? "" : "If it runs now, it does so until the console restarts.\n");
-    } else {
-        snprintf(title, sizeof(title), "%s is running", g_plugin.name);
-        snprintf(text, sizeof(text), "%s",
-                 g_plugin.automatic ? "Once stopped, it stays off until you start it or kaiHEN "
-                                      "starts again."
-                                    : "Once stopped, it stays off until you start it.");
-    }
-    // Where kaiHEN does not find its file, it can only be stopped.
-    const bool restart = !delete && g_plugin.startable;
+    snprintf(title, sizeof(title), "Delete %s?", g_plugin.name);
+    snprintf(text, sizeof(text), "The plugin and everything in its folder, %.1f MB.\n%s"
+             "It cannot be brought back, and is in no backup.", g_plugin.megabytes,
+             pluginRuns(state) ? "It is stopped first.\n" : state == HenPluginState_Stopped ||
+             g_plugin.for_games || !g_plugin.complete
+             ? "" : "If it runs now, it does so until the console restarts.\n");
     view->title = title;
     view->text = text;
-    view->button = delete ? "Delete" : "Stop";
-    view->other = restart ? "Restart" : "Cancel";
+    view->button = "Delete";
+    view->other = "Cancel";
     showNotes(view, "");
-    view->selected = delete;
+    view->selected = 1;
     view->footer = NULL;
     view->screen = UiScreen_Offer;
-    return restart;
 }
 
 /// Asks what to do with the zip. Nothing is installed before the answer.
@@ -1132,8 +1127,9 @@ static void runScreen(Framebuffer* framebuffer) {
     unsigned list_row = 0;
     // The Plugins screen is open or behind this one, which leads back to it.
     bool plugins = false;
-    // Both buttons of the offer on the screen do something.
-    bool both = false;
+    // It stays on the screen while HEN starts or stops one.
+    bool stays = false;
+    static UiView staying;
     // What the offer on the screen starts.
     int offered = Job_Check;
     // Where a finger began to pull the notes, and the topmost line then.
@@ -1173,6 +1169,8 @@ static void runScreen(Framebuffer* framebuffer) {
         hidGetTouchScreenStates(&touch, 1);
         const int tapped = touch.count && !touched
             ? uiButtonAt(&view, (int)touch.touches[0].x, (int)touch.touches[0].y) : -1;
+        const int tapped_control = touch.count && !touched
+            ? uiControlAt(&view, (int)touch.touches[0].x, (int)touch.touches[0].y) : -1;
         if (!touched) {
             pulling = touch.count && uiIsOnNotes(&view, (int)touch.touches[0].x,
                                                  (int)touch.touches[0].y);
@@ -1209,6 +1207,7 @@ static void runScreen(Framebuffer* framebuffer) {
             } else if (pressed && view.selected == Job_ListPlugins) {
                 plugins = true;
                 list = List_Plugins;
+                view.control = UiControl_Run;
                 showList(&view, list);
             } else if (pressed && view.selected == Job_ChooseSource) {
                 sourcesWriteExample();
@@ -1222,7 +1221,6 @@ static void runScreen(Framebuffer* framebuffer) {
                 view.screen = UiScreen_Busy;
             }
         } else if (view.screen == UiScreen_List) {
-            const unsigned before = view.selected;
             if ((down & HidNpadButton_AnyUp) && view.selected) view.selected--;
             if ((down & HidNpadButton_AnyDown) && view.selected + 1 < view.row_count)
                 view.selected++;
@@ -1239,34 +1237,20 @@ static void runScreen(Framebuffer* framebuffer) {
             } else if (list == List_Plugins) {
                 const unsigned row = view.selected;
                 list_row = row;
-                // Without a question, so not with the finger that selects it.
-                const bool chosen = (down & HidNpadButton_A) || (tapped >= 0 && row == before);
-                if (chosen && pluginSelectable(row)) {
-                    offered = Job_RunPlugin;
-                    if (pluginRuns(g_plugin_states[row])) {
-                        both = askAboutPlugin(&view, false);
-                    } else {
-                        g_plugin = g_plugins[row];
-                        g_plugin_action = HenPluginAction_Start;
-                        if (startWorker(&thread, offered)) {
-                            appletSetAutoSleepDisabled(true);
-                            view.footer = NULL;
-                            view.screen = UiScreen_Busy;
-                        }
-                    }
-                } else if ((down & HidNpadButton_X) && row < g_plugin_count) {
+                view.control = uiControlMove(&g_rows[row], view.control,
+                    !!(down & HidNpadButton_AnyRight) - !!(down & HidNpadButton_AnyLeft));
+                if (tapped_control >= 0) view.control = (unsigned)tapped_control;
+                static char error[256];
+                const bool chosen = (down & HidNpadButton_A) || tapped_control >= 0;
+                if (!chosen || !g_rows[row].controls) {
+                    // A touch beside the controls only selects the row.
+                } else if (view.control == UiControl_Delete) {
                     offered = Job_DeletePlugin;
-                    both = askAboutPlugin(&view, true);
-                } else if ((down & HidNpadButton_Y) && row < g_plugin_count &&
-                           g_plugins[row].complete) {
-                    static char error[256];
+                    askAboutPlugin(&view);
+                } else if (view.control == UiControl_Switch) {
                     if (pluginSetAutomatic(g_plugins[row].name, !g_plugins[row].automatic, error,
                                            sizeof(error))) {
-                        const unsigned first_row = view.first_row;
-                        showList(&view, list);
-                        selectRow(&view, row);
-                        if (first_row <= view.selected && view.selected - first_row < UI_LIST_ROWS)
-                            view.first_row = first_row;
+                        showPlugins(&view, row);
                     } else {
                         view.title = "The choice was not saved";
                         view.text = error;
@@ -1274,6 +1258,21 @@ static void runScreen(Framebuffer* framebuffer) {
                         view.footer = NULL;
                         view.good = worker.exit_home = worker.new_app = false;
                         view.screen = UiScreen_Result;
+                    }
+                } else {
+                    const bool restart = view.control == UiControl_Restart;
+                    g_plugin = g_plugins[row];
+                    g_plugin_action = restart ? HenPluginAction_Restart :
+                        g_rows[row].runs ? HenPluginAction_Stop : HenPluginAction_Start;
+                    if (startWorker(&thread, Job_RunPlugin)) {
+                        appletSetAutoSleepDisabled(true);
+                        strcpy(g_rows[row].mark, restart ? "Restarting" : g_rows[row].runs
+                               ? "Stopping" : "Starting");
+                        staying = view;
+                        staying.hint = "Please wait.";
+                        stays = true;
+                        view.footer = NULL;
+                        view.screen = UiScreen_Busy;
                     }
                 }
             } else if (pressed && list == List_Sources) {
@@ -1301,12 +1300,10 @@ static void runScreen(Framebuffer* framebuffer) {
                        (pressed || (down & HidNpadButton_X))) {
                 list_row = view.selected;
                 offered = pressed ? Job_Restore : Job_DeleteBackup;
-                both = false;
                 if (!askAboutBackup(&view, !pressed)) showList(&view, list);
             } else if (pressed) {
                 list_row = view.selected;
                 offered = worker.offer;
-                both = list == List_Zips;
                 if (list == List_Zips) askAboutZip(&view);
                 else askAboutRelease(&view);
             }
@@ -1319,17 +1316,17 @@ static void runScreen(Framebuffer* framebuffer) {
             if (down & HidNpadButton_AnyLeft) view.selected = 0;
             if (down & HidNpadButton_AnyRight) view.selected = 1;
             if (tapped >= 0) view.selected = (unsigned)tapped;
+            const bool zip = list == List_Zips;
             g_delete_zip = view.selected == 1;
-            const bool cancel = (down & HidNpadButton_B) || (pressed && !both && view.selected);
-            if (pressed && !cancel && offered == Job_RunPlugin && list == List_Plugins)
-                g_plugin_action = view.selected ? HenPluginAction_Restart : HenPluginAction_Stop;
-            if (cancel && plugins) list = List_Plugins;
-            if (cancel && list != List_None) {
+            const bool cancel = (down & HidNpadButton_B) || (pressed && !zip && view.selected);
+            if (cancel && plugins) {
+                list = List_Plugins;
+                showPlugins(&view, list_row);
+            } else if (cancel && list != List_None) {
                 const unsigned first_row = view.first_row;
                 showList(&view, list);
                 view.first_row = first_row;
                 view.selected = list_row;
-                if (plugins) selectRow(&view, list_row);
             } else if (cancel) {
                 showMenu(&view, offered == Job_InstallApp ? Job_CheckApp : Job_Check);
                 check = true;
@@ -1352,8 +1349,7 @@ static void runScreen(Framebuffer* framebuffer) {
             }
             if (plugins) {
                 list = List_Plugins;
-                showList(&view, list);
-                selectRow(&view, list_row);
+                showPlugins(&view, list_row);
             } else {
                 readInstalled(installed, sizeof(installed));
                 showMenu(&view, 0);
@@ -1404,24 +1400,24 @@ static void runScreen(Framebuffer* framebuffer) {
                 view.selected = worker.offer == Job_RunPlugin;
                 view.screen = worker.offer ? UiScreen_Offer : UiScreen_Result;
                 offered = worker.offer;
-                both = false;
                 showNotes(&view, offered == Job_InstallApp ? g_app_release.notes :
                           offered == Job_Install ? g_release.notes : "");
                 list = (List)worker.list;
-                if (list != List_None) showList(&view, list);
-                if (offered == Job_DeleteBackup || plugins) selectRow(&view, list_row);
+                if (list == List_Plugins) showPlugins(&view, list_row);
+                else if (list != List_None) showList(&view, list);
+                if (offered == Job_DeleteBackup) selectRow(&view, list_row);
             }
         }
 
-        view.hint = list == List_Plugins ? pluginHint(view.selected) :
-            list == List_Backups && view.selected
+        view.hint = list == List_Backups && view.selected
             ? UI_X " Delete    " UI_A " Select    " UI_B " Back" : NULL;
         view.danger = view.screen == UiScreen_Offer &&
             (offered == Job_DeleteBackup || offered == Job_DeletePlugin);
         view.seconds = (double)armTicksToNs(armGetSystemTick()) / 1e9;
         u32 stride = 0;
         u32* pixels = framebufferBegin(framebuffer, &stride);
-        uiDraw(pixels, stride / sizeof(u32), &view);
+        stays = stays && view.screen == UiScreen_Busy;
+        uiDraw(pixels, stride / sizeof(u32), stays ? &staying : &view);
         framebufferEnd(framebuffer);
     }
     blockHome(false);

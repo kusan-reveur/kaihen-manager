@@ -5,7 +5,7 @@
 > [!WARNING]
 > **This is beta software. It can break your console. Use it at your own risk.**
 >
-> It changes the files of a homebrew enabler. Version 2.0.0 works on the author's Switch 2; the Plugins screen, new in 2.1.0, has not been tried on a console yet. Nobody has tried the app on other consoles, and its automatic tests run on a computer. Nobody is liable for a console that no longer starts, a ban, or lost data. There is no warranty: see the [license](LICENSE). Copy the SD card's `kaihen` folder to a computer before you try it.
+> It changes the files of a homebrew enabler. Version 2.0.0 works on the author's Switch 2; the Plugins screen came later, and nobody has confirmed yet that it works on a console. Nobody has tried the app on other consoles, and its automatic tests run on a computer. Nobody is liable for a console that no longer starts, a ban, or lost data. There is no warranty: see the [license](LICENSE). Copy the SD card's `kaihen` folder to a computer before you try it.
 
 > [!IMPORTANT]
 > **We do not develop or provide kaiHEN, and are not affiliated with it.** This is an independent app. It downloads kaiHEN from the GitHub releases of its own developers, or of the fork that you choose. We do not check, change or support what they publish. We are not affiliated with those projects, KaiHEN Updater, Nintendo, or the makers of the games named here either.
@@ -17,7 +17,7 @@ A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ounce
 <img src="screenshots/menu.png" width="49%" alt="The menu, with an available update, and the blacklist's status at the top right"> <img src="screenshots/update.png" width="49%" alt="An update with its release notes">
 <img src="screenshots/releases.png" width="49%" alt="The list of a fork's releases"> <img src="screenshots/sources.png" width="49%" alt="The list of sources">
 <img src="screenshots/backups.png" width="49%" alt="The list of backups"> <img src="screenshots/blacklist.png" width="49%" alt="What the blacklist says about each game">
-<img src="screenshots/plugins.png" width="49%" alt="The list of plugins, two of them running">
+<img src="screenshots/plugins.png" width="49%" alt="The list of plugins, with buttons to start, stop, restart and delete them and a switch for the automatic start">
 
 (Drawn on a computer by the app's own code, with example data. The console's font and button symbols look a little different.)
 
@@ -72,9 +72,11 @@ Do not replace the SD card's whole `kaihen` folder: your plugins, settings and m
 
 The list has every plugin in `/kaihen/plugins` on the SD card. To add one, copy it there with a computer, as `NAME.nso` or as a folder `NAME` with `NAME.nso` in it.
 
-- **Y** turns the automatic start on or off: whether kaiHEN starts the plugin by itself. This changes nothing that runs now. It counts when kaiHEN starts next, and still does after an update of kaiHEN.
-- **X** deletes the plugin and everything in its folder. The app asks first: it cannot be brought back, and backups have no plugins.
-- **A** starts a plugin at once, or stops or restarts one that runs. The app only offers this when the running kaiHEN can do it: official releases up to 20261201.1 cannot, SeanHeuc's from 20261208.1 and Ben216k's from 20261207.chlorine can.
+Each plugin has its buttons in its row. Touch one, or choose it with the arrows and press A:
+
+- **Start**, **Stop** and **Restart** do that at once. They are only there when the running kaiHEN can do it: official releases up to 20261201.1 cannot, SeanHeuc's from 20261208.1 and Ben216k's from 20261207.chlorine can.
+- **Automatic start** is a switch: whether kaiHEN starts the plugin by itself. This changes nothing that runs now. It counts when kaiHEN starts next, and still does after an update of kaiHEN.
+- **The trash can** deletes the plugin and everything in its folder. The app asks first: it cannot be brought back, and backups have no plugins.
 
 When a plugin does not close within 5 seconds, the app asks whether to end it at once. When kaiHEN could not start one, the list says why.
 

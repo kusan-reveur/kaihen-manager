@@ -88,8 +88,11 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   `pluginState` is not -1, that is when HEN answers `GetPluginProcess`: the owner wants them
   only for the newer versions that have them. `HEN_PROTOCOL_VERSION` is 14 with and without.
 - A plugin is only ended by force after it did not close in 5 seconds, and the user said so. The
-  questions about that and about deleting begin on the harmless button. A finger's first touch
-  of a row only selects it, as starting asks no question.
+  questions about that and about deleting begin on the harmless button.
+- The buttons are in each plugin's row, always at the same place (`Controls` in `source/ui.c`,
+  `UiControl`), and work with the arrows and A, and by touch. The owner found the X and Y Buttons
+  for this in 2.1.0 weird, and did not want a page for each plugin either. While HEN starts or
+  stops one, the list stays on the screen (`staying` in `runScreen`).
 - Ben216k's 20261227.chlorine has plugins that are parts of games (`"attach": true`). HEN does not
   start these.
 
@@ -134,7 +137,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 2.1.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 2.2.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -225,7 +228,8 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
   this app, the thread of the update check, or scrolling by touch. `source/main.c` is not in the
   host test, so ask the owner about these before you rely on them.
 - 2.1.0, with the plugins, was released on 2026-12-29 before anybody tried it on a console. The
-  README and its release notes say so: change the README when the owner has tried it. The host
+  README and its release notes say so: change the README when the owner has confirmed that it
+  works. 2.2.0, with the buttons in the rows, is not released. The host
   test covers `source/plugins.c`, but not what `source/main.c` asks HEN. The code of 1.4.0, 1.5.0
   and 2.0.0 updated to the released file on a computer.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published

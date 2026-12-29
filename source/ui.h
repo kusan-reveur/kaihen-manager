@@ -41,12 +41,24 @@
 #define UI_SELECTED_ACCENT UI_RGB(160, 202, 255)
 #define UI_DANGER UI_RGB(196, 48, 52)
 
+/// What a row of UiScreen_List can have at its right, in this order.
+typedef enum {
+    UiControl_Run,     ///< A button that starts or stops.
+    UiControl_Restart,
+    UiControl_Switch,
+    UiControl_Delete,
+    UiControl_Count
+} UiControl;
+
 /// A line of UiScreen_List.
 typedef struct {
     char title[96];
     char mark[32]; ///< Beside the title, or empty.
     char note[64]; ///< On the right.
     char text[256];
+    unsigned controls; ///< The sum of 1 << UiControl. With 0 the whole row is a button.
+    bool runs;         ///< UiControl_Run stops it.
+    bool on;           ///< UiControl_Switch
 } UiRow;
 
 /// Everything that the screen shows.
@@ -65,6 +77,7 @@ typedef struct {
     const UiRow* rows;     ///< UiScreen_List
     unsigned row_count;
     unsigned first_row;    ///< The topmost one on the screen.
+    unsigned control;      ///< The selected UiControl of a row that has some.
     const char* hint;      ///< UiScreen_List: what the buttons do, or null for A and B.
     const char* title;     ///< The other screens' heading and text.
     const char* text;      ///< Lines end with '\n'.
@@ -85,6 +98,11 @@ bool uiInitialize(const void* text_font, const void* symbol_font);
 void uiDraw(uint32_t* pixels, size_t stride, const UiView* view);
 /// The menu's button beside, above or below another one. x and y are -1, 0 or 1.
 unsigned uiMenuMove(unsigned selected, int x, int y);
+/// The next of a row's controls to the left or right, for x of -1 or 1. For 0 the same
+/// one, or one near it when the row does not have it.
+unsigned uiControlMove(const UiRow* row, unsigned control, int x);
+/// The control at a point, in the row that uiButtonAt says. Or -1.
+int uiControlAt(const UiView* view, int x, int y);
 /// Breaks release notes into lines for the screen, and returns their number. The
 /// text must stay as it is until the next call.
 unsigned uiSetNotes(const char* notes);

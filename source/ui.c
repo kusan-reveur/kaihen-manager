@@ -54,6 +54,9 @@ static const Rect NotesArea = {484, 172, 700, UI_NOTE_ROWS * UI_NOTE_STEP};
 #define MAX_NOTE_LINE 240 ///< In bytes, without the last character.
 static const Rect FirstRow = {MARGIN, 160, FULL_WIDTH, 84};
 #define ROW_STEP 94
+/// The controls of a row, below its top. The switch is in the middle of its place.
+static const Rect Controls[UiControl_Count] = {
+    {748, 16, 112, 52}, {872, 16, 112, 52}, {998, 16, 150, 52}, {1162, 16, 52, 52}};
 static const Rect CloseButton = {490, 554, 300, 72};
 
 static stbtt_fontinfo g_text_font, g_symbol_font;
@@ -367,7 +370,7 @@ typedef struct {
 
 typedef enum {
     Icon_Update, Icon_Plugins, Icon_Versions, Icon_Sources, Icon_Zip, Icon_Backups, Icon_Reload, Icon_Logo,
-    Icon_Question, Icon_Good, Icon_Bad
+    Icon_Question, Icon_Good, Icon_Bad, Icon_Delete
 } Icon;
 
 #define LINE(accent, ...) \
@@ -401,7 +404,9 @@ static const Stroke Icons[][6] = {
                        ARC(false, 48, 37, 12, 75, 62), LINE(false, 48, 54, 48, 50)},
     [Icon_Good] = {ARC(true, 48, 48, 40, 0, 100), LINE(false, 31, 50, 43, 62, 66, 36)},
     [Icon_Bad] = {ARC(true, 48, 48, 40, 0, 100), LINE(false, 48, 27, 48, 51),
-                  LINE(false, 48, 69)}};
+                  LINE(false, 48, 69)},
+    [Icon_Delete] = {LINE(false, 14, 26, 82, 26), LINE(false, 36, 26, 36, 11, 60, 11, 60, 26),
+                     LINE(false, 25, 26, 30, 86, 66, 86, 71, 26)}};
 
 static void drawIcon(int x, int y, int size, Icon icon, uint32_t color, uint32_t accent) {
     const float scale = (float)size / ICON_GRID;
@@ -521,28 +526,74 @@ static void drawScrollBar(Rect bar, unsigned first, unsigned shown, unsigned cou
     fillRect(bar, 4, UI_BLUE, 255);
 }
 
+static Rect controlRect(Rect row, unsigned control) {
+    Rect r = Controls[control];
+    r.y += row.y;
+    return r;
+}
+
+/// The buttons and the switch of a row. selected is one of them, or UiControl_Count.
+static void drawControls(Rect r, const UiRow* row, unsigned selected) {
+    for (unsigned i = 0; i < UiControl_Count; i++) {
+        if (!(row->controls & 1u << i)) continue;
+        Rect button = controlRect(r, i);
+        const int middle = button.x + button.width / 2;
+        if (i == UiControl_Switch) button = (Rect){middle - 46, button.y, 92, button.height};
+        if (i == selected)
+            fillRect(button, 14, i == UiControl_Delete ? UI_DANGER : UI_SELECTED, 255);
+        else if (i != UiControl_Switch)
+            fillRect(button, 14, UI_WHITE, 26);
+        if (i == UiControl_Switch) {
+            const Rect track = {middle - 33, button.y + 9, 66, 34};
+            const Rect knob = {track.x + (row->on ? 36 : 4), track.y + 4, 26, 26};
+            fillRect(track, 17, row->on ? UI_GREEN : UI_WHITE, row->on ? 255 : 64);
+            fillRect(knob, 13, UI_WHITE, 255);
+        } else if (i == UiControl_Delete) {
+            drawIcon(button.x + 13, button.y + 13, 26, Icon_Delete,
+                     i == selected ? UI_WHITE : UI_RED, UI_WHITE);
+        } else {
+            const char* text = i == UiControl_Restart ? "Restart" : row->runs ? "Stop" : "Start";
+            const int size = fittingSize(text, 22, 14, button.width - 16);
+            drawCentered(middle, button.y + 34, size, UI_TEXT, text);
+        }
+    }
+}
+
 static void drawList(const UiView* view) {
     drawText(MARGIN, 144, 28, UI_TEXT, view->title);
+    bool heading = false;
     for (unsigned i = 0; i < UI_LIST_ROWS && view->first_row + i < view->row_count; i++) {
         const UiRow* row = &view->rows[view->first_row + i];
         const Rect r = rowRect(i);
-        const bool selected = view->first_row + i == view->selected;
+        // With controls, one of these is selected, and the row only has a frame.
+        const bool current = view->first_row + i == view->selected;
+        const bool selected = current && !row->controls;
         const uint32_t soft = selected ? UI_SELECTED_SOFT : UI_SOFT;
-        const int right = r.x + r.width - 28 - (int)textWidth(row->note, 22);
+        int right = r.x + r.width - 28 - (int)textWidth(row->note, 22);
+        for (unsigned j = UiControl_Count; j-- > 0;)
+            if (row->controls & 1u << j) right = Controls[j].x;
         const int mark = row->mark[0] ? (int)textWidth(row->mark, 19) + 28 : 0;
         const int width = right - r.x - 28 - 20 - (mark ? mark + 18 : 0);
         const int size = fittingSize(row->title, 28, 20, width);
         const int title = (int)textWidth(row->title, size);
         drawCard(r, selected);
+        if (current && !selected) drawFrame(r, RADIUS, 3, UI_BLUE, 255);
+        drawControls(r, row, current ? view->control : UiControl_Count);
+        heading = heading || row->controls & 1u << UiControl_Switch;
         drawShortened((float)r.x + 28, r.y + 38, width, size, UI_TEXT, row->title);
         if (mark) {
             const Rect pill = {r.x + 28 + (title < width ? title : width) + 18, r.y + 15, mark, 30};
             fillRect(pill, 15, selected ? UI_WHITE : UI_GREEN, 44);
             drawText((float)pill.x + 14, r.y + 37, 19, selected ? UI_WHITE : UI_GREEN, row->mark);
         }
-        drawText((float)right, r.y + 37, 22, soft, row->note);
-        drawShortened((float)r.x + 28, r.y + 67, r.width - 56, 20, soft, row->text);
+        if (!row->controls) drawText((float)right, r.y + 37, 22, soft, row->note);
+        const int below = row->controls ? right - r.x - 48 : r.width - 56;
+        drawShortened((float)r.x + 28, r.y + 67, below, row->controls
+                      ? fittingSize(row->text, 20, 16, below) : 20, soft, row->text);
     }
+    if (heading)
+        drawCentered(Controls[UiControl_Switch].x + Controls[UiControl_Switch].width / 2, 146, 19,
+                     UI_SOFT, "Automatic start");
     const int height = (UI_LIST_ROWS - 1) * ROW_STEP + FirstRow.height;
     drawScrollBar((Rect){FirstRow.x + FirstRow.width + 12, FirstRow.y, 8, height}, view->first_row,
                   UI_LIST_ROWS, view->row_count);
@@ -752,6 +803,31 @@ static bool contains(Rect r, int x, int y) {
 
 bool uiIsOnNotes(const UiView* view, int x, int y) {
     return view->screen == UiScreen_Offer && view->note_count && contains(NotesArea, x, y);
+}
+
+unsigned uiControlMove(const UiRow* row, unsigned control, int x) {
+    const int now = (int)control;
+    if (!x && !(row->controls & 1u << now))
+        for (int away = 1; away < UiControl_Count; away++) {
+            if (now >= away && row->controls & 1u << (now - away)) return (unsigned)(now - away);
+            if (now + away < UiControl_Count && row->controls & 1u << (now + away))
+                return (unsigned)(now + away);
+        }
+    for (int i = now + x; x && i >= 0 && i < UiControl_Count; i += x)
+        if (row->controls & 1u << i) return (unsigned)i;
+    return x ? uiControlMove(row, control, 0) : control;
+}
+
+int uiControlAt(const UiView* view, int x, int y) {
+    const int index = view->screen == UiScreen_List ? uiButtonAt(view, x, y) : -1;
+    if (index < 0) return -1;
+    for (unsigned i = 0; i < UiControl_Count; i++) {
+        // As high as the row: easier to touch.
+        const Rect r = Controls[i];
+        if (view->rows[index].controls & 1u << i && x >= r.x - 6 && x < r.x + r.width + 6)
+            return (int)i;
+    }
+    return -1;
 }
 
 int uiButtonAt(const UiView* view, int x, int y) {

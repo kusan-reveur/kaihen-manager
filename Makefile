@@ -8,7 +8,7 @@ PORTLIBS ?= $(DEVKITPRO)/portlibs/switch
 REPOSITORY ?= ouncebrew/kaihen
 # Where this app's own updates come from, and its version: the tag of its release.
 MANAGER ?= kusan-reveur/kaihen-manager
-VERSION ?= 2.1.0
+VERSION ?= 2.2.0
 include $(LIBOUNCE)/switch2_cpu.mk
 PREFIX := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-
 OUT := build

@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 here=$PWD
 work=$(mktemp -d)
 gcc -std=gnu11 -g -O1 -Wall -Wextra -Wno-deprecated-declarations \
-    -Wno-format-truncation -DSD_ROOT='"sd"' -DMANAGER_VERSION='"1.3.0"' \
+    -Wno-format-truncation -Wno-missing-field-initializers -DSD_ROOT='"sd"' -DMANAGER_VERSION='"1.3.0"' \
     -DMANAGER_REPOSITORY='"test/manager"' -Itests -o "$work/test" \
     tests/host_test.c $(ls source/*.c | grep -v main.c) -lminizip -ljson-c -lcrypto -lm
 cd "$work"
@@ -409,6 +409,9 @@ run_line 1 "survives odd lists and records" '20 | SmileBASIC: blocked | Civ 7: a
     blacklist system.json odd.json 10 23.0.1
 
 # The menu: left, right, up and down from each button, then what a finger touches.
+run "moves through a row's buttons" \
+    '15:001 012 123 233 13:002 002 023 233 12:222 222 223 233 8:333 333 333 333 0:000 111 222 333 0123-1-13-1-1' \
+    controls
 run "moves through the menu" '0102 0113 2304 2315 4526 4537 6746 6757 01234567-1-1-1-1' move
 
 # Release notes: GitHub's Markdown becomes plain lines. "#" stands for a heading.

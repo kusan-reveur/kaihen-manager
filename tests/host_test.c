@@ -249,6 +249,24 @@ int main(int argc, char** argv) {
         puts("");
         return 0;
     }
+    // controls: the same for the buttons in a row, for rows with some of them.
+    if (argc == 2 && !strcmp(argv[1], "controls")) {
+        static const unsigned Some[] = {15, 13, 12, 8, 0};
+        for (int i = 0; i < 5; i++) {
+            const UiRow row = {.controls = Some[i]};
+            printf("%u:", Some[i]);
+            for (unsigned j = 0; j < UiControl_Count; j++)
+                printf("%u%u%u ", uiControlMove(&row, j, -1), uiControlMove(&row, j, 0),
+                       uiControlMove(&row, j, 1));
+        }
+        const UiRow rows[7] = {[2] = {.controls = 15}, [3] = {.controls = 8}};
+        const UiView view = {.screen = UiScreen_List, .rows = rows, .row_count = 7, .first_row = 2};
+        static const int Points[][2] = {{800, 200}, {930, 200}, {1073, 200}, {1188, 200}, {400, 200},
+                                        {800, 294}, {1188, 294}, {1188, 249}, {1188, 388}};
+        for (int i = 0; i < 9; i++) printf("%d", uiControlAt(&view, Points[i][0], Points[i][1]));
+        puts("");
+        return 0;
+    }
     // delete FOLDER
     if (argc == 3 && !strcmp(argv[1], "delete")) {
         printf("%s\n", backupDelete(argv[2]) ? "deleted" : "not deleted");
@@ -396,27 +414,35 @@ int main(int argc, char** argv) {
             .text = "kaiHEN 20261227.chlorine, backed up on 2026-12-29 18:20, 27.5 MB.\n"
                     "This is your only backup.\n"
                     "It cannot be brought back. The installed kaiHEN stays as it is."});
-        static const UiRow plugins[6] = {
-            {"edizon-overlay", "", "Automatic start: off", "0.6 MB"},
-            {"fps-counter", "", "In games: on", "0.1 MB, works inside games"},
-            {"nx-ovlloader", "Running", "Automatic start: on", "0.4 MB"},
-            {"remote-ops", "", "Automatic start: on",
-             "Did not start with kaiHEN: remote-ops.nso is incomplete or not an NSO"},
-            {"sys-clk", "Running", "Automatic start: on", "0.9 MB"},
-            {"a-plugin-with-the-longest-name-that-kaihen-can-start-of-63-chars", "Closing",
-             "Automatic start: off", "0.9 MB"}};
+#define PLUGIN(...) (1u << UiControl_Switch | 1u << UiControl_Delete | __VA_ARGS__)
+#define RUN 1u << UiControl_Run
+#define RESTART 1u << UiControl_Restart
+        static const UiRow plugins[7] = {
+            {"edizon-overlay", "", "", "0.6 MB", PLUGIN(RUN), false, false},
+            {"fps-counter", "", "", "0.1 MB, works inside games", PLUGIN(0), false, true},
+            {"nx-ovlloader", "Running", "", "0.4 MB", PLUGIN(RUN | RESTART), true, true},
+            {"remote-ops", "", "",
+             "Did not start: remote-ops.nso is incomplete or not an NSO",
+             PLUGIN(RUN), false, true},
+            {"sys-clk", "Running", "", "0.9 MB", PLUGIN(RUN | RESTART), true, true},
+            {"a-plugin-with-the-longest-name-that-kaihen-can-start-of-63-chars", "Restarting", "",
+             "Did not start: its .nso could not be moved into its folder (stage 3)",
+             PLUGIN(RUN | RESTART), true, false},
+            {"unpacked", "", "", "Not complete: there is no unpacked.nso in its folder",
+             1u << UiControl_Delete, false, false}};
         writeScreen("plugins.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
             .blacklist = &blocked, .row_count = 5, .title = "Plugins", .selected = 2,
-            .hint = UI_Y " Auto start    " UI_X " Delete    " UI_A " Stop/restart    " UI_B
-                " Back",
             .footer = "Put new ones into " PLUGINS_FOLDER " on the SD card."});
         writeScreen("plugins2.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
-            .blacklist = &blocked, .row_count = 6, .title = "Plugins", .selected = 5, .first_row = 1,
-            .hint = UI_Y " Auto start    " UI_X " Delete    " UI_B " Back",
-            .footer = "A change counts from the console's next restart."});
-        writeScreen("plugin.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
-            .title = "nx-ovlloader is running", .button = "Stop", .other = "Restart",
-            .text = "Once stopped, it stays off until you start it or kaiHEN starts again."});
+            .blacklist = &blocked, .row_count = 7, .title = "Plugins", .selected = 5, .first_row = 2,
+            .control = UiControl_Delete, .hint = "Please wait.",
+            .footer = "Put new ones into " PLUGINS_FOLDER " on the SD card."});
+        static UiRow old_plugins[3];
+        memcpy(old_plugins, plugins, sizeof(old_plugins));
+        for (int i = 0; i < 3; i++) old_plugins[i].controls = PLUGIN(0), old_plugins[i].mark[0] = 0;
+        writeScreen("plugins3.ppm", (UiView){.screen = UiScreen_List, .rows = old_plugins,
+            .blacklist = &blocked, .row_count = 3, .title = "Plugins", .selected = 2,
+            .control = UiControl_Switch, .footer = "A change counts from the console's next restart."});
         writeScreen("plugin_delete.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Delete a-plugin-with-the-longest-name-that-kaihen-can-start-of-63-chars?",
             .button = "Delete", .other = "Cancel", .danger = true, .selected = 1,
