@@ -41,6 +41,7 @@ and `coreutils`).
 
 ## State
 
+- The repository is private: the fork is for its owner's own use.
 - The host test passes, on macOS and with a made-up kaiHEN zip.
 - The renamed app has not been built with ounce-devkit or run on a console yet.
 - The screenshots are upstream's and show the old name. The icon is upstream's too.
