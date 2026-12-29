@@ -7,3 +7,9 @@
 /// kaiHEN's own files, below the SD card's root.
 #define SYSTEM_FILE "kaihen/system.json"
 #define HEN_FILE "kaihen/bin/hen/main"
+/// Whatever starts kaiHEN reads the first of these that is there. Releases have
+/// one of them, or both.
+#define BOOTSTRAP_FILE "kaihen/bin/bootstrap.bin"
+#define OTHER_BOOTSTRAP_FILE "kaihen/bootstrap.bin"
+/// This app's own files. No installation touches them.
+#define CONFIG_FOLDER "/config/kaihen-manager"

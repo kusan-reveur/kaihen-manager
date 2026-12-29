@@ -4,10 +4,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "backup.h"
+#include "files.h"
 #include "sources.h"
-
-/// Shows what is being done. fraction is negative when it is not known.
-typedef void (*UpdateProgress)(const char* title, const char* text, float fraction);
 
 typedef enum {
     UpdateResult_Failed,    ///< Nothing on the SD card has changed. error says why.
@@ -20,6 +19,7 @@ typedef struct {
     char version[64]; ///< What was installed.
     bool no_reload;   ///< kaiHEN cannot reload into it: the console must restart.
     bool zip_left;    ///< updateInstallZip could not delete the zip.
+    bool had_backup;  ///< updateBackup: there was one with the same files already.
     char error[512];
 } UpdateInfo;
 
@@ -81,7 +81,8 @@ const UpdateRelease* updateListReleases(const char* server, UpdateProgress progr
 /// kaihen/ folder in place, and its bootstrap.bin in /kaihen/bin, where some
 /// acquisition tools read it, and deletes what is left. No other file on the SD
 /// card changes, except this app's own record of what it installed. It also
-/// installs a release that kaiHEN cannot reload into.
+/// installs a release that kaiHEN cannot reload into. First it makes a backup of
+/// the installed kaiHEN: without one nothing is installed.
 /// before_install is called before the first file is replaced.
 UpdateResult updateInstall(const UpdateRelease* release, UpdateProgress progress,
                            void (*before_install)(void), UpdateInfo* info);
@@ -95,3 +96,11 @@ const UpdateZip* updateFindZips(UpdateProgress progress, unsigned* count);
 /// deletes the zip.
 UpdateResult updateInstallZip(const UpdateZip* zip, bool delete_zip, UpdateProgress progress,
                               void (*before_install)(void), UpdateInfo* info);
+
+/// Makes a backup of the installed kaiHEN.
+bool updateBackup(UpdateProgress progress, UpdateInfo* info);
+
+/// Puts a backup's files back, after a backup of the installed ones. kaiHEN then
+/// has the same files as when the backup was made, and no others.
+UpdateResult updateRestore(const Backup* backup, UpdateProgress progress,
+                           void (*before_install)(void), UpdateInfo* info);

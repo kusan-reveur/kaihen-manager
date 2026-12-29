@@ -6,7 +6,7 @@ DEVKITPRO ?= /opt/devkitpro
 LIBOUNCE ?= $(DEVKITPRO)/libounce
 PORTLIBS ?= $(DEVKITPRO)/portlibs/switch
 REPOSITORY ?= ouncebrew/kaihen
-VERSION ?= 1.0.0
+VERSION ?= 1.1.0
 include $(LIBOUNCE)/switch2_cpu.mk
 PREFIX := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-
 OUT := build

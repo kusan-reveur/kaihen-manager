@@ -2,7 +2,6 @@
 #include "update.h"
 
 #include <dirent.h>
-#include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,15 +23,9 @@
 #define ZIP_FILE WORK_FOLDER "/update.zip"
 #define NEW_FOLDER WORK_FOLDER "/new"
 #define OLD_FOLDER WORK_FOLDER "/old"
-/// Whatever starts kaiHEN reads the first of these that is there. Releases have
-/// one of them, or both.
-#define BOOTSTRAP_FILE "kaihen/bin/bootstrap.bin"
-#define OTHER_BOOTSTRAP_FILE "kaihen/bootstrap.bin"
 /// The version of the handover between two HENs (common/hen_reload.h).
 #define HEN_RELOAD_VERSION 1
 
-#define MAX_FILES 512
-#define MAX_NAME 256
 /// A folder inside a zip, and a file in it.
 #define MAX_ENTRY_NAME (2 * MAX_NAME)
 #define MAX_SYSTEM_FILE 0x10000
@@ -42,70 +35,13 @@
 #define OLDEST_RELEASE 20261128
 /// A zip with more files is something else, such as a copy of an SD card.
 #define MAX_ZIP_ENTRIES 4096
-#define MAX_PATH_LENGTH 600
 #define MAX_JSON (4u << 20)
 #define MAX_ZIP (512ull << 20)
 #define COPY_SIZE 0x40000
 
-typedef struct {
-    char names[MAX_FILES][MAX_NAME]; ///< Below the SD card's root.
-    unsigned count;
-} FileList;
-
 //-----------------------------------------------------------------------------
-// Files
+// The installed kaiHEN
 //-----------------------------------------------------------------------------
-
-static bool fileExists(const char* path) {
-    struct stat info;
-    return !stat(path, &info);
-}
-
-/// Makes the folders that a file needs.
-static bool makeParents(const char* path) {
-    char folder[MAX_PATH_LENGTH];
-    if (strlen(path) >= sizeof(folder)) return false;
-    strcpy(folder, path);
-    for (char* at = strchr(folder + strlen(SD_ROOT) + 1, '/'); at; at = strchr(at + 1, '/')) {
-        *at = '\0';
-        if (mkdir(folder, 0777) && errno != EEXIST && !fileExists(folder)) return false;
-        *at = '/';
-    }
-    return true;
-}
-
-/// Only ever called with folders below WORK_FOLDER.
-static void removeTree(const char* path) {
-    for (;;) {
-        // Deleting while reading a folder can skip entries: start again.
-        char child[MAX_PATH_LENGTH] = "";
-        DIR* folder = opendir(path);
-        if (!folder) break;
-        struct dirent* entry;
-        while ((entry = readdir(folder))) {
-            if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
-            snprintf(child, sizeof(child), "%s/%s", path, entry->d_name);
-            break;
-        }
-        closedir(folder);
-        if (!child[0]) break;
-        struct stat info;
-        if (stat(child, &info)) return;
-        if (S_ISDIR(info.st_mode)) removeTree(child);
-        else unlink(child);
-        if (fileExists(child)) return;
-    }
-    rmdir(path);
-}
-
-static char* readText(const char* path) {
-    FILE* file = fopen(path, "rb");
-    if (!file) return NULL;
-    char* text = calloc(1, MAX_SYSTEM_FILE);
-    if (text) text[fread(text, 1, MAX_SYSTEM_FILE - 1, file)] = '\0';
-    fclose(file);
-    return text;
-}
 
 /// Reads the text of a system.json.
 static bool parseSystem(const char* text, char* version, size_t size, int* hen_reload) {
@@ -121,7 +57,7 @@ static bool parseSystem(const char* text, char* version, size_t size, int* hen_r
 }
 
 static bool readSystemFile(const char* path, char* version, size_t size, int* hen_reload) {
-    char* text = readText(path);
+    char* text = readText(path, MAX_SYSTEM_FILE);
     const bool found = text && parseSystem(text, version, size, hen_reload);
     free(text);
     return found;
@@ -363,18 +299,6 @@ static bool downloadZip(const UpdateRelease* release, UpdateProgress progress, c
 // Unpacking and installing
 //-----------------------------------------------------------------------------
 
-/// A relative path that stays below the folder it is put in.
-static bool safeName(const char* name) {
-    if (!*name || *name == '/' || strpbrk(name, "\\:*?\"<>|")) return false;
-    for (const char* part = name; part; part = strchr(part, '/')) {
-        if (*part == '/') part++;
-        const size_t length = strcspn(part, "/");
-        if (!length || !strncmp(part, "..", length < 2 ? 2 : length) ||
-            (length == 1 && *part == '.')) return false;
-    }
-    return true;
-}
-
 static bool unpackFile(unzFile zip, const char* path, char* buffer) {
     if (!makeParents(path) || unzOpenCurrentFile(zip) != UNZ_OK) return false;
     FILE* file = fopen(path, "wb");
@@ -386,12 +310,6 @@ static bool unpackFile(unzFile zip, const char* path, char* buffer) {
     if (file && fclose(file)) size = -1;
     // Also checks the file's CRC.
     return unzCloseCurrentFile(zip) == UNZ_OK && !size;
-}
-
-static bool hasFile(const FileList* files, const char* name) {
-    for (unsigned i = 0; i < files->count; i++)
-        if (!strcmp(files->names[i], name)) return true;
-    return false;
 }
 
 /// Whether the entry is the bootstrap.bin beside the folder, as in a release,
@@ -448,23 +366,6 @@ static void filePaths(const FileList* files, unsigned index, char* source, char*
     snprintf(backup, MAX_PATH_LENGTH, "%s/%u", OLD_FOLDER, index);
 }
 
-static bool copyFile(const char* from, const char* to) {
-    FILE* source = fopen(from, "rb");
-    FILE* target = source && makeParents(to) ? fopen(to, "wb") : NULL;
-    char* buffer = target ? malloc(COPY_SIZE) : NULL;
-    bool ok = buffer;
-    size_t size;
-    while (ok && (size = fread(buffer, 1, COPY_SIZE, source)))
-        ok = fwrite(buffer, 1, size, target) == size;
-    if (source) {
-        ok = ok && !ferror(source);
-        fclose(source);
-    }
-    if (target && fclose(target)) ok = false;
-    free(buffer);
-    return ok;
-}
-
 /// Another release can have left a bootstrap.bin in the place that this one does
 /// not use. It could start instead of the new one, so that is replaced too.
 static bool replaceOtherBootstrap(FileList* files) {
@@ -475,14 +376,14 @@ static bool replaceOtherBootstrap(FileList* files) {
         if (!hasFile(files, Places[i]) || hasFile(files, Places[!i]) || !fileExists(to)) continue;
         snprintf(from, sizeof(from), "%s/%s", NEW_FOLDER, Places[i]);
         snprintf(to, sizeof(to), "%s/%s", NEW_FOLDER, Places[!i]);
-        if (files->count == MAX_FILES || !copyFile(from, to)) return false;
-        strcpy(files->names[files->count++], Places[!i]);
+        if (!copyFile(from, to) || !addFile(files, Places[!i])) return false;
     }
     return true;
 }
 
-/// Moves the unpacked files into place. A failure puts the old ones back.
-static bool installFiles(const FileList* files, UpdateProgress progress) {
+/// Moves the unpacked files into place. The files after the first new_count only
+/// go away. A failure puts the old ones back.
+static bool installFiles(const FileList* files, unsigned new_count, UpdateProgress progress) {
     char source[MAX_PATH_LENGTH], target[MAX_PATH_LENGTH], backup[MAX_PATH_LENGTH];
     if (!makeParents(OLD_FOLDER "/0")) return false;
     unsigned done = 0;
@@ -491,19 +392,46 @@ static bool installFiles(const FileList* files, UpdateProgress progress) {
         filePaths(files, done, source, target, backup);
         progress("Installing", files->names[done], (float)done / (float)files->count);
         ok = makeParents(target) && (!fileExists(target) || !rename(target, backup)) &&
-            !rename(source, target);
+            (done >= new_count || !rename(source, target));
     }
     while (!ok && done) {
         filePaths(files, --done, source, target, backup);
         if (fileExists(backup)) {
             unlink(target);
             rename(backup, target);
-        } else if (!fileExists(source)) {
+        } else if (done < new_count && !fileExists(source)) {
             // It was new, and is in place.
             unlink(target);
         }
     }
     return ok;
+}
+
+/// Installs what is in NEW_FOLDER, after a backup of what it replaces. The files
+/// after the first new_count only go away.
+static bool replaceInstalled(FileList* files, unsigned new_count, UpdateProgress progress,
+                             void (*before_install)(void), UpdateInfo* info, char* backup) {
+    char installed[64];
+    bool existed;
+    updateInstalledVersion(installed, sizeof(installed));
+    if (!backupMake(installed, files, progress, backup, &existed)) {
+        snprintf(info->error, sizeof(info->error), "The installed kaiHEN could not be backed up, "
+                 "so nothing was changed. The SD card may be full.");
+        return false;
+    }
+    // The version file last: after a power cut the update is offered again.
+    for (unsigned i = 0; i + 1 < new_count; i++) {
+        if (strcmp(files->names[i], SYSTEM_FILE)) continue;
+        strcpy(files->names[i], files->names[new_count - 1]);
+        strcpy(files->names[new_count - 1], SYSTEM_FILE);
+    }
+    before_install();
+    if (!installFiles(files, new_count, progress)) {
+        snprintf(info->error, sizeof(info->error),
+                 "The files could not be replaced. The old ones were put back.");
+        return false;
+    }
+    return true;
 }
 
 static bool unpackAndInstall(const char* zip_path, const char* folder, UpdateProgress progress,
@@ -529,18 +457,10 @@ static bool unpackAndInstall(const char* zip_path, const char* folder, UpdatePro
                  info->version);
         return false;
     }
-    // The version file last: after a power cut the update is offered again.
-    for (unsigned i = 0; i + 1 < files.count; i++) {
-        if (strcmp(files.names[i], SYSTEM_FILE)) continue;
-        strcpy(files.names[i], files.names[files.count - 1]);
-        strcpy(files.names[files.count - 1], SYSTEM_FILE);
-    }
-    before_install();
-    if (!installFiles(&files, progress)) {
-        snprintf(info->error, sizeof(info->error),
-                 "The files could not be replaced. The old ones were put back.");
+    char backup[BACKUP_FOLDER_SIZE];
+    if (!replaceInstalled(&files, files.count, progress, before_install, info, backup))
         return false;
-    }
+    backupsPrune(backup, "");
     return true;
 }
 
@@ -765,5 +685,59 @@ UpdateResult updateInstall(const UpdateRelease* release, UpdateProgress progress
     strcpy(record.zip_sha256, release->sha256);
     // Without the record the installed kaiHEN's source is not known: no harm.
     sourceSetInstalled(&record);
+    return UpdateResult_Installed;
+}
+
+//-----------------------------------------------------------------------------
+// Backups
+//-----------------------------------------------------------------------------
+
+bool updateBackup(UpdateProgress progress, UpdateInfo* info) {
+    char folder[BACKUP_FOLDER_SIZE];
+    memset(info, 0, sizeof(*info));
+    updateInstalledVersion(info->version, sizeof(info->version));
+    if (!backupMake(info->version, NULL, progress, folder, &info->had_backup)) {
+        snprintf(info->error, sizeof(info->error),
+                 "The files could not be copied. The SD card may be full.");
+        return false;
+    }
+    if (!folder[0]) {
+        snprintf(info->error, sizeof(info->error), "The SD card has no kaiHEN.");
+        return false;
+    }
+    backupsPrune(folder, "");
+    return true;
+}
+
+UpdateResult updateRestore(const Backup* chosen, UpdateProgress progress,
+                           void (*before_install)(void), UpdateInfo* info) {
+    static Backup backup;
+    static FileList files, installed;
+    char replaced[BACKUP_FOLDER_SIZE], version[64];
+    // The list that it is from is loaded again below.
+    backup = *chosen;
+    memset(info, 0, sizeof(*info));
+    strcpy(info->version, backup.version);
+    removeTree(WORK_FOLDER);
+    bool ok = backupUnpack(&backup, NEW_FOLDER, &files, progress);
+    if (!ok)
+        snprintf(info->error, sizeof(info->error),
+                 "The backup is damaged, or the SD card is full. Nothing was changed.");
+    const unsigned new_count = files.count;
+    if (ok) {
+        int hen_reload = 0;
+        info->no_reload = !readSystemFile(NEW_FOLDER "/" SYSTEM_FILE, version, sizeof(version),
+                                          &hen_reload) || hen_reload != HEN_RELOAD_VERSION;
+        ok = backupListInstalled(&installed);
+        for (unsigned i = 0; ok && i < installed.count; i++)
+            ok = hasFile(&files, installed.names[i]) || addFile(&files, installed.names[i]);
+        if (!ok) snprintf(info->error, sizeof(info->error), "kaiHEN has too many files.");
+    }
+    ok = ok && replaceInstalled(&files, new_count, progress, before_install, info, replaced);
+    progress("Cleaning up", "", -1);
+    removeTree(WORK_FOLDER);
+    if (!ok) return UpdateResult_Failed;
+    sourceSetInstalled(backup.known ? &backup.record : NULL);
+    backupsPrune(replaced, backup.folder);
     return UpdateResult_Installed;
 }

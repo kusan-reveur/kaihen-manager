@@ -9,7 +9,7 @@
 
 #define UI_WIDTH 1280
 #define UI_HEIGHT 720
-#define UI_MENU_BUTTONS 5
+#define UI_MENU_BUTTONS 6
 #define UI_LIST_ROWS 5
 #define UI_RGB(r, g, b) (0xff000000u | (uint32_t)(b) << 16 | (uint32_t)(g) << 8 | (uint32_t)(r))
 

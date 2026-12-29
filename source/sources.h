@@ -6,11 +6,13 @@
 
 #include <stdbool.h>
 
+#include "paths.h"
+
 /// "OWNER/NAME": GitHub allows 39 and 100 characters.
 #define SOURCE_NAME_SIZE 144
 #define MAX_SOURCES 64
 /// The user's own list, as it is shown.
-#define SOURCES_FILE "/config/kaihen-manager/sources.txt"
+#define SOURCES_FILE CONFIG_FOLDER "/sources.txt"
 
 typedef struct {
     char name[SOURCE_NAME_SIZE];
@@ -43,5 +45,8 @@ bool sourceInstalled(const char* version, SourceRecord* record);
 /// Call it after an installation, with null when the source is not known.
 bool sourceSetInstalled(const SourceRecord* record);
 
+/// Reads "OWNER/NAME", or the address of a page of the repository. name has
+/// SOURCE_NAME_SIZE.
+bool sourceParse(const char* text, char* name);
 /// Whether two names are the same repository.
 bool sourceSame(const char* a, const char* b);

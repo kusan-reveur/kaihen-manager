@@ -101,6 +101,38 @@ int main(int argc, char** argv) {
         puts(sourceSelect(argv[2]) ? "saved" : "not saved");
         return 0;
     }
+    if (argc == 2 && !strcmp(argv[1], "backup")) {
+        UpdateInfo info;
+        const bool made = updateBackup(progress, &info);
+        printf("%s %s%s error \"%s\"\n", made ? "made" : "failed", info.version,
+               info.had_backup ? " again" : "", info.error);
+        return 0;
+    }
+    if (argc == 2 && !strcmp(argv[1], "backups")) {
+        char version[64];
+        unsigned count = 0;
+        updateInstalledVersion(version, sizeof(version));
+        const Backup* backups = backupsLoad(version, &count);
+        for (unsigned i = 0; i < count; i++)
+            printf("[%s] %s %s%s%s\n", backups[i].folder, backups[i].version,
+                   backups[i].known ? backups[i].record.source : "unknown",
+                   backups[i].installed ? " installed" : "",
+                   strlen(backups[i].made) == 16 && backups[i].megabytes > 0 ? "" : " BAD");
+        printf("count %u\n", count);
+        return 0;
+    }
+    // restore FOLDER
+    if (argc == 3 && !strcmp(argv[1], "restore")) {
+        UpdateInfo info;
+        unsigned count = 0;
+        const Backup* backups = backupsLoad("", &count);
+        while (count && strcmp(backups->folder, argv[2])) backups++, count--;
+        if (!count) return 2;
+        const UpdateResult result = updateRestore(backups, progress, beforeInstall, &info);
+        printf("result %d version %s%s locked %u error \"%s\"\n", result, info.version,
+               info.no_reload ? " restart" : "", g_before, info.error);
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "installed")) {
         char version[64], source[SOURCE_NAME_SIZE];
         updateInstalledVersion(version, sizeof(version));
@@ -146,6 +178,7 @@ int main(int argc, char** argv) {
             .button = "Download and install", .other = "Not now",
             .text = "From Ben216k/kaihen, 21.0 MB.\n"
                     "It replaces kaiHEN 20261219.1 from SeanHeuc/kaihen.\n"
+                    "The installed kaiHEN is backed up first.\n"
                     "All plugins will be restarted. If it has no hot reload, the console must "
                     "be too."});
         static const UiRow sources[4] = {
@@ -157,6 +190,16 @@ int main(int argc, char** argv) {
         writeScreen("sources.ppm", (UiView){.screen = UiScreen_List, .rows = sources,
             .row_count = 4, .title = "Choose where kaiHEN comes from", .selected = 1,
             .footer = "More can be added in " SOURCES_FILE " on the SD card."});
+        static const UiRow backups[4] = {
+            {"Back up now", "", "",
+             "Copies the installed kaiHEN, without your settings, plugins and mods"},
+            {"kaiHEN 20261219.1", "Installed", "27.5 MB    2026-12-29 18:20",
+             "SeanHeuc/kaihen, in 0002-kaiHEN-20261219.1"},
+            {"kaiHEN 20261201.1", "", "27.4 MB    2026-12-29 18:05",
+             "Not installed by this app, in 0001-kaiHEN-20261201.1"}};
+        writeScreen("backups.ppm", (UiView){.screen = UiScreen_List, .rows = backups,
+            .row_count = 3, .title = "Choose a backup to restore", .selected = 1,
+            .footer = "If kaiHEN no longer starts: " BACKUPS_FOLDER "/README.txt, on a computer"});
         static const UiRow releases[6] = {
             {"kaiHEN 20261227.chlorine", "Latest, Same version", "21.0 MB    2026-12-28",
              "kaiHEN-20261227.chlorine.zip"},

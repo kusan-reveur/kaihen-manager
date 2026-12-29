@@ -10,7 +10,7 @@ here=$PWD
 work=$(mktemp -d)
 gcc -std=gnu11 -g -O1 -Wall -Wextra -Wno-deprecated-declarations \
     -Wno-format-truncation -DSD_ROOT='"sd"' -Itests -o "$work/test" \
-    tests/host_test.c source/ui.c source/update.c source/sources.c source/http.c -lminizip -ljson-c -lcrypto -lm
+    tests/host_test.c source/ui.c source/update.c source/sources.c source/backup.c source/files.c source/http.c -lminizip -ljson-c -lcrypto -lm
 cd "$work"
 mkdir -p release sd/kaihen/bin/hen sd/kaihen/plugins sd/switch
 python3 "$here/tests/test_server.py" make-release "$official" 1.0.2 release > /dev/null
@@ -60,7 +60,7 @@ mkdir check
 cmp check/bootstrap.bin sd/kaihen/bin/bootstrap.bin
 diff -r check/sdcard/kaihen sd/kaihen | grep -v '^Only in sd' && { echo "FAILED: files differ"; exit 1; }
 [ "$(cat sd/kaihen/plugins/mine.nso)" = keep ]
-[ "$(cd sd && find . -type f -not -path './kaihen/*' | sort | xargs echo)" = "./config/kaihen-manager/state.json ./hbmenu.nro ./switch/ounceshell.nro" ]
+[ "$(cd sd && find . -type f -not -path './kaihen/*' -not -path '*/backups/*' | sort | xargs echo)" = "./config/kaihen-manager/state.json ./hbmenu.nro ./switch/ounceshell.nro" ]
 [ "$(cat sd/hbmenu.nro sd/switch/ounceshell.nro | sort -u)" = mine ]
 echo "ok: changes only kaiHEN's own files and this app's record"
 expect "is up to date afterwards" 'result 1 version 1.0.2'
@@ -148,7 +148,8 @@ echo file > sd/kaihen/lib
 cp -r sd before
 expect "puts the old files back" 'The old ones were put back'
 find sd -type d -empty -delete
-diff -r before sd
+# Only this app's own backup is new.
+diff -r -x config before sd
 echo "ok: nothing changed"
 
 rm -rf sd/*
@@ -305,4 +306,117 @@ run "survives a power cut while saving" 'chosen SeanHeuc/kaihen' sources
 [ "$(cat sd/kaihen/plugins/mine.nso)" = keep ]
 [ "$(cat sd/hbmenu.nro sd/switch/ounceshell.nro | sort -u)" = mine ]
 echo "ok: the user's own files stay"
+
+# Backups. original: the kaiHEN that was there before this app.
+rm -rf sd/* original
+mkdir -p sd/kaihen/bin/hen sd/kaihen/plugins sd/switch
+reset
+echo '{"version": "20261130"}' > sd/kaihen/system.json
+echo "old extra" > sd/kaihen/bin/extra
+echo "old boot" > sd/kaihen/bootstrap.bin
+cp -r sd/kaihen original
+backups=sd/config/kaihen-manager/backups
+first=0001-kaiHEN-20261130
+# back_to FOLDER: the installed files must be those of the folder, and no others.
+# Empty folders do not matter.
+back_to() {
+    find "$1" sd/kaihen -type d -empty -delete
+    diff -r "$1" sd/kaihen || { echo "FAILED: not the same as before"; exit 1; }
+}
+./test choose SeanHeuc/kaihen > /dev/null
+expect "installs over a kaiHEN of unknown origin" 'result 3 version 20261219.1 locked 1 error ""'
+run "had backed it up" 'count 1' backups
+result=$(./test backups | head -1)
+check "describes the backup" "[$first] 20261130 unknown"
+cmp $backups/$first/kaihen/bin/hen/main original/bin/hen/main
+cmp $backups/$first/kaihen/bootstrap.bin original/bootstrap.bin
+[ ! -e $backups/$first/kaihen/plugins ]
+echo "ok: has kaiHEN's files as on the SD card, without the plugins"
+grep -q 'what is INSIDE' $backups/README.txt
+# On a computer, as README.txt says: each thing in the backup's kaihen folder
+# replaces the one on the SD card, as Finder does it.
+cp -r sd/kaihen by-hand
+for item in $backups/$first/kaihen/*; do
+    name=$(basename "$item")
+    [ ! -e "by-hand/$name" ] || mv "by-hand/$name" "replaced-$name"
+    cp -r "$item" by-hand/
+done
+cmp by-hand/bin/hen/main original/bin/hen/main
+cmp by-hand/system.json original/system.json
+[ "$(cat by-hand/plugins/mine.nso)" = keep ]
+echo "ok: a copy by hand works too"
+cp -r sd/kaihen newer
+echo changed > sd/kaihen/plugins/mine.nso
+run "restores it" 'result 3 version 20261130 restart locked 1 error ""' restore $first
+[ "$(cat sd/kaihen/plugins/mine.nso)" = changed ]
+echo keep > sd/kaihen/plugins/mine.nso
+back_to original
+echo "ok: with exactly the same files, and leaves the plugins alone"
+run "does not know its source, as before" '20261130 from unknown' installed
+result=$(./test backups | tr '\n' ' ')
+check "had backed up the newer one first" "[0002-kaiHEN-20261219.1] 20261219.1 SeanHeuc/kaihen [$first] 20261130 unknown installed count 2 "
+run "goes forward again" 'result 3 version 20261219.1 locked 1 error ""' restore 0002-kaiHEN-20261219.1
+back_to newer
+run "knows its source again" '20261219.1 from SeanHeuc/kaihen' installed
+expect "and is up to date" 'result 1 version 20261219.1'
+run "makes no second backup of the same files" 'count 2' backups
+run "says so" 'made 20261219.1 again error ""' backup
+
+printf x >> sd/kaihen/bin/extra2
+run "backs up a changed kaiHEN" 'made 20261219.1 error ""' backup
+run "as another one" 'count 3' backups
+cp -r sd/kaihen newer2
+printf x >> $backups/$first/kaihen/bin/extra
+run "refuses a damaged backup" 'result 0 version 20261130 locked 0 error "The backup is damaged' restore $first
+back_to newer2
+mv $backups/$first/kaihen/bin/hen/main hen-away
+run "refuses an incomplete one" 'result 0 version 20261130 locked 0 error "The backup is damaged' restore $first
+back_to newer2
+cp $backups/$first/backup.json description
+sed 's#kaihen/bin/extra"#kaihen/../../escaped"#' description > $backups/$first/backup.json
+run "refuses a path outside the SD card in a backup" 'result 0' restore $first
+[ ! -e escaped ] && [ ! -e sd/escaped ]
+back_to newer2
+# A power cut before the description was written.
+mv $backups/$first/backup.json description
+mkdir -p $backups/mine $backups/0099-kaiHEN-1/kaihen
+echo mine > $backups/mine/file
+run "does not list half a backup" 'count 2' backups
+echo 1 > sd/kaihen/bin/extra2
+run "makes the next one" 'made 20261219.1 error ""' backup
+[ ! -e $backups/$first ] && [ ! -e $backups/0099-kaiHEN-1 ]
+[ "$(cat $backups/mine/file)" = mine ]
+echo "ok: removes half a backup, but nothing else"
+
+for i in 1 2 3 4 5; do
+    echo $i > sd/kaihen/bin/extra3
+    ./test backup > /dev/null
+done
+run "keeps the newest five" 'count 5' backups
+[ ! -e $backups/0002-kaiHEN-20261219.1 ]
+oldest=$(./test backups | tail -2 | head -1 | sed 's/^\[\(.*\)\].*/\1/')
+echo 6 > sd/kaihen/bin/extra3
+run "restores the oldest" 'result 3 version 20261219.1 locked 1 error ""' restore "$oldest"
+run "and keeps it as well" 'count 6' backups
+[ -e "$backups/$oldest/backup.json" ]
+
+# The backup cannot be written: nothing may change.
+echo 7 > sd/kaihen/bin/extra3
+mv $backups backups-away
+echo "a file" > $backups
+cp -r sd/kaihen before-full
+run "installs nothing without a backup" 'so nothing was changed' install $server_url kaiHEN-20261208.1.zip
+back_to before-full
+mv $backups not-a-folder
+mv backups-away $backups
+
+# A file where a folder is needed stops the restoration halfway.
+newest=$(./test backups | head -1 | sed 's/^\[\(.*\)\].*/\1/')
+mv sd/kaihen/lib lib-away
+echo file > sd/kaihen/lib
+cp -r sd/kaihen before-half
+run "puts everything back after a failure" 'The old ones were put back' restore "$newest"
+back_to before-half
+mv sd/kaihen/bin/hen/main hen-away
+run "needs a kaiHEN to back up" 'failed 20261219.1 error "The SD card has no kaiHEN."' backup
 echo "All tests passed."

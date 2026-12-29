@@ -37,12 +37,13 @@ static Mutex g_lock;
 static WorkerState g_worker;
 /// The console wants to close the program. Under g_lock.
 static bool g_closing;
-/// The first ones are the menu's buttons. Job_ChooseSource needs no thread.
+/// The first ones are the menu's buttons. Job_ChooseSource and Job_ListBackups
+/// need no thread.
 static enum {
-    Job_Check, Job_ListReleases, Job_ChooseSource, Job_FindZip, Job_Reload, Job_Install,
-    Job_InstallZip
+    Job_Check, Job_ListReleases, Job_ChooseSource, Job_FindZip, Job_ListBackups, Job_Reload,
+    Job_Install, Job_InstallZip, Job_Backup, Job_Restore
 } g_job;
-typedef enum { List_None, List_Releases, List_Sources, List_Zips } List;
+typedef enum { List_None, List_Releases, List_Sources, List_Zips, List_Backups } List;
 static UpdateInfo g_info;
 /// The release to install: the latest one, or what the user chose.
 static UpdateRelease g_release;
@@ -54,6 +55,8 @@ static const UpdateZip* g_zips;
 static unsigned g_zip_count;
 static unsigned g_zip;
 static bool g_delete_zip;
+/// The backup to restore.
+static Backup g_backup;
 static Service g_hen;
 static Result g_hen_result;
 
@@ -249,13 +252,14 @@ static void offer(int job, List list, const char* title, const char* text) {
 /// After an installation: reloads into it, or asks for a restart.
 static void finishInstalled(void) {
     char text[256];
+    const char* done = g_job == Job_Restore ? "restored" : "installed";
     if (g_info.no_reload) {
-        snprintf(text, sizeof(text), "kaiHEN %s was installed.\n%sRestart the console to use it.",
-                 g_info.version, g_info.zip_left ? "The zip could not be deleted.\n" : "");
+        snprintf(text, sizeof(text), "kaiHEN %s was %s.\n%sRestart the console to use it.",
+                 g_info.version, done, g_info.zip_left ? "The zip could not be deleted.\n" : "");
         finish(true, false, "Restart needed", text);
         return;
     }
-    snprintf(text, sizeof(text), "kaiHEN %s was installed.\n%s", g_info.version,
+    snprintf(text, sizeof(text), "kaiHEN %s was %s.\n%s", g_info.version, done,
              g_info.zip_left ? "The zip could not be deleted.\n" : "");
     reload(text);
 }
@@ -277,6 +281,24 @@ static void installZip(void) {
         finish(false, false, "The installation failed", g_info.error);
 }
 
+static void makeBackup(void) {
+    char text[256];
+    if (!updateBackup(showProgress, &g_info)) {
+        finish(false, false, "No backup was made", g_info.error);
+        return;
+    }
+    snprintf(text, sizeof(text), "kaiHEN %s is in " BACKUPS_FOLDER ".%s", g_info.version,
+             g_info.had_backup ? "\nIt was there already, with the same files." : "");
+    finish(true, false, "The backup is complete", text);
+}
+
+static void restoreBackup(void) {
+    if (updateRestore(&g_backup, showProgress, lockHome, &g_info) == UpdateResult_Installed)
+        finishInstalled();
+    else
+        finish(false, false, "Nothing was restored", g_info.error);
+}
+
 /// Says what an installation of g_release means, in the lines of a question.
 static void describeRelease(char* text, size_t size) {
     char installed[64], source[SOURCE_NAME_SIZE];
@@ -290,6 +312,7 @@ static void describeRelease(char* text, size_t size) {
     else if (g_release.installed || g_release.same_version)
         snprintf(change, sizeof(change), "This version is installed already.\n");
     snprintf(text, size, "From %s, %.1f MB.\n%s"
+             "The installed kaiHEN is backed up first.\n"
              "All plugins will be restarted. If it has no hot reload, the console must be too.",
              g_release.source, g_release.megabytes, change);
 }
@@ -335,6 +358,14 @@ static void workerMain(void* argument) {
     }
     if (g_job == Job_InstallZip) {
         installZip();
+        return;
+    }
+    if (g_job == Job_Backup) {
+        makeBackup();
+        return;
+    }
+    if (g_job == Job_Restore) {
+        restoreBackup();
         return;
     }
     const Result rc = socketInitializeDefault();
@@ -454,6 +485,34 @@ static unsigned fillZips(UiRow* rows) {
     return count;
 }
 
+/// The backups to choose from. The first row makes one, so they begin at 1.
+static const Backup* loadBackups(unsigned* count) {
+    char installed[64];
+    updateInstalledVersion(installed, sizeof(installed));
+    const Backup* backups = backupsLoad(installed, count);
+    if (*count > MAX_ROWS - 1) *count = MAX_ROWS - 1;
+    return backups;
+}
+
+static unsigned fillBackups(UiRow* rows) {
+    unsigned count = 0;
+    const Backup* backups = loadBackups(&count);
+    memset(rows, 0, sizeof(*rows));
+    snprintf(rows[0].title, sizeof(rows[0].title), "Back up now");
+    snprintf(rows[0].text, sizeof(rows[0].text), "Copies the installed kaiHEN, without your "
+             "settings, plugins and mods");
+    for (unsigned i = 0; i < count; i++) {
+        const Backup* backup = &backups[i];
+        UiRow* row = &rows[i + 1];
+        snprintf(row->title, sizeof(row->title), "kaiHEN %.32s", backup->version);
+        snprintf(row->mark, sizeof(row->mark), "%s", backup->installed ? "Installed" : "");
+        snprintf(row->note, sizeof(row->note), "%.1f MB    %s", backup->megabytes, backup->made);
+        snprintf(row->text, sizeof(row->text), "%s, in %s", backup->known
+                 ? backup->record.source : "Not installed by this app", backup->folder);
+    }
+    return count + 1;
+}
+
 /// Shows a list from its top. For the sources, the chosen one is selected.
 static void showList(UiView* view, List list) {
     static UiRow rows[MAX_ROWS];
@@ -467,6 +526,10 @@ static void showList(UiView* view, List list) {
         view->row_count = fillSources(rows, &view->selected);
         snprintf(title, sizeof(title), "Choose where kaiHEN comes from");
         view->footer = "More can be added in " SOURCES_FILE " on the SD card.";
+    } else if (list == List_Backups) {
+        view->row_count = fillBackups(rows);
+        snprintf(title, sizeof(title), "Choose a backup to restore");
+        view->footer = "If kaiHEN no longer starts: " BACKUPS_FOLDER "/README.txt, on a computer";
     } else {
         view->row_count = fillZips(rows);
         snprintf(title, sizeof(title), "Choose a version to install");
@@ -509,6 +572,27 @@ static void askAboutRelease(UiView* view) {
     view->screen = UiScreen_Offer;
 }
 
+/// Asks before the backup in the selected row is restored. False when it is gone.
+static bool askAboutBackup(UiView* view) {
+    static char title[96], text[512];
+    unsigned count = 0;
+    const Backup* backups = loadBackups(&count);
+    if (view->selected > count) return false;
+    g_backup = backups[view->selected - 1];
+    snprintf(title, sizeof(title), "Restore kaiHEN %s", g_backup.version);
+    snprintf(text, sizeof(text), "%sBacked up on %s.\nThe installed kaiHEN is backed up first.\n"
+             "All plugins will be restarted. If it has no hot reload, the console must be too.",
+             g_backup.installed ? "This version is installed already.\n" : "", g_backup.made);
+    view->title = title;
+    view->text = text;
+    view->button = "Restore";
+    view->other = "Cancel";
+    view->selected = 0;
+    view->footer = NULL;
+    view->screen = UiScreen_Offer;
+    return true;
+}
+
 /// Asks what to do with the zip. Nothing is installed before the answer.
 static void askAboutZip(UiView* view) {
     static char title[96], text[512];
@@ -536,6 +620,8 @@ static void runScreen(Framebuffer* framebuffer) {
     // The list on the screen, or the one that the offer on the screen is from.
     List list = List_None;
     unsigned list_row = 0;
+    // What the offer on the screen starts.
+    int offered = Job_Check;
     PadState pad;
     padConfigureInput(8, HidNpadStyleSet_NpadStandard);
     padInitializeAny(&pad);
@@ -571,6 +657,9 @@ static void runScreen(Framebuffer* framebuffer) {
                 sourcesWriteExample();
                 list = List_Sources;
                 showList(&view, list);
+            } else if (pressed && view.selected == Job_ListBackups) {
+                list = List_Backups;
+                showList(&view, list);
             } else if (pressed && startWorker(&thread, (int)view.selected)) {
                 appletSetAutoSleepDisabled(true);
                 view.screen = UiScreen_Busy;
@@ -585,7 +674,8 @@ static void runScreen(Framebuffer* framebuffer) {
                 view.first_row = view.selected - UI_LIST_ROWS + 1;
             if (down & HidNpadButton_B) {
                 showMenu(&view, list == List_Zips ? Job_FindZip :
-                         list == List_Sources ? Job_ChooseSource : Job_ListReleases);
+                         list == List_Sources ? Job_ChooseSource :
+                         list == List_Backups ? Job_ListBackups : Job_ListReleases);
             } else if (pressed && list == List_Sources) {
                 unsigned count = 0;
                 const Source* sources = sourcesLoad(&count);
@@ -600,8 +690,19 @@ static void runScreen(Framebuffer* framebuffer) {
                 } else {
                     showMenu(&view, Job_Check);
                 }
+            } else if (pressed && list == List_Backups && !view.selected) {
+                if (startWorker(&thread, Job_Backup)) {
+                    appletSetAutoSleepDisabled(true);
+                    view.footer = NULL;
+                    view.screen = UiScreen_Busy;
+                }
+            } else if (pressed && list == List_Backups) {
+                list_row = view.selected;
+                offered = Job_Restore;
+                if (!askAboutBackup(&view)) showList(&view, list);
             } else if (pressed) {
                 list_row = view.selected;
+                offered = worker.offer;
                 if (list == List_Zips) askAboutZip(&view);
                 else askAboutRelease(&view);
             }
@@ -619,7 +720,7 @@ static void runScreen(Framebuffer* framebuffer) {
                 view.selected = list_row;
             } else if (cancel) {
                 showMenu(&view, Job_Check);
-            } else if (pressed && startWorker(&thread, worker.offer)) {
+            } else if (pressed && startWorker(&thread, offered)) {
                 appletSetAutoSleepDisabled(true);
                 view.screen = UiScreen_Busy;
             }
@@ -673,6 +774,7 @@ static void runScreen(Framebuffer* framebuffer) {
                 view.other = "Not now";
                 view.selected = 0;
                 view.screen = worker.offer ? UiScreen_Offer : UiScreen_Result;
+                offered = worker.offer;
                 list = (List)worker.list;
                 if (list != List_None) showList(&view, list);
             }

@@ -10,7 +10,8 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `source/main.c`: the worker thread, the reload of kaiHEN, input and the main loop
 - `source/update.c`: finds, compares, downloads, checks and installs kaiHEN releases
 - `source/sources.c`: the list of sources, the chosen one, and what was installed
-- `source/paths.h`: paths that several files use
+- `source/backup.c`: copies of the installed kaiHEN
+- `source/files.c`, `source/paths.h`: files and paths that several of these use
 - `source/http.c`: a small HTTP client
 - `source/ui.c`: draws the screens
 - `tests/`, `test.sh`: the host test, which needs no console
@@ -42,15 +43,33 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - Some releases also have a zip of another version: `rankZip` leaves it out.
 - Unlike KaiHEN Updater, an online installation accepts a release without hot reload, and
   asks for a restart. The official 20261201.1 is one.
-- Not done: files that only the previous fork had stay on the card, such as Ben216k's
-  `kaihen/bin/creport/rtld`; there is no backup of the previous kaiHEN to go back to.
+- Not done: after an installation, files that only the previous fork had stay on the card,
+  such as Ben216k's `kaihen/bin/creport/rtld`. A restoration does remove them.
 - The idea is from [nx2upload](https://github.com/nx2upload/nx2upload). It is GPL-3.0, so
   none of its code can be copied here.
+
+## Backups
+
+- `replaceInstalled` in `source/update.c` is the only place that changes kaiHEN's files, and
+  it calls `backupMake` first. Keep it so.
+- A backup is a folder `NUMBER-kaiHEN-VERSION` in `/config/kaihen-manager/backups`. The
+  number gives the order, as the console's clock can be wrong. It has a `kaihen` folder as on
+  the SD card, for a person with a computer when kaiHEN does not start, and `backup.json`
+  with each file's SHA-256. That is written last and deleted first: a folder without it is
+  half a backup, and the next backup removes it.
+- It has everything in `kaihen/bin` and `kaihen/lib`, `system.json`, `bootstrap.bin`, and any
+  other file that the installation is about to replace.
+- A restoration leaves exactly the backup's files in those places, also without files that
+  came later. They are in the backup that was made just before.
+- The SD card ignores case in names, so `hasFile` does too.
 
 ## Upstream
 
     git remote add upstream https://github.com/ouncebrew/kaihen-updater.git
     git fetch upstream && git merge upstream/main
+
+Much of `source/update.c` and `source/main.c` differs by now, and its file functions are in
+`source/files.c`: expect conflicts there.
 
 `gh` may pick upstream for pull requests: pass `-R` with this repository's name.
 

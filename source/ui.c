@@ -26,8 +26,8 @@ typedef struct {
 } Glyph;
 
 static const Rect MenuButtons[UI_MENU_BUTTONS] = {
-    {190, 124, 900, 90}, {190, 226, 900, 90}, {190, 328, 900, 90}, {190, 430, 900, 90},
-    {190, 532, 900, 90}};
+    {190, 118, 900, 78}, {190, 205, 900, 78}, {190, 292, 900, 78}, {190, 379, 900, 78},
+    {190, 466, 900, 78}, {190, 553, 900, 78}};
 static const Rect Panel = {190, 170, 900, 340};
 static const Rect OfferButtons[] = {{190, 540, 435, 72}, {655, 540, 435, 72}};
 static const Rect FirstRow = {190, 164, 900, 84};
@@ -234,12 +234,13 @@ static void drawMenu(const UiView* view) {
         {"Choose a version", choose},
         {"Change where kaiHEN comes from", from},
         {"Install from release zip", "A zip on the root of the SD card"},
+        {"Backups", "Go back to the kaiHEN that you had, or back it up now"},
         {"Reload kaiHEN", "After replacing its files yourself. This restarts all plugins."}};
     for (unsigned i = 0; i < UI_MENU_BUTTONS; i++) {
         const Rect r = MenuButtons[i];
         drawCard(r, view->selected == i);
-        drawCentered(r.x + r.width / 2, r.y + 42, 31, UI_TEXT, texts[i][0]);
-        drawCentered(r.x + r.width / 2, r.y + 72, 21, UI_SOFT, texts[i][1]);
+        drawCentered(r.x + r.width / 2, r.y + 37, 29, UI_TEXT, texts[i][0]);
+        drawCentered(r.x + r.width / 2, r.y + 63, 20, UI_SOFT, texts[i][1]);
     }
 }
 

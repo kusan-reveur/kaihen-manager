@@ -6,26 +6,16 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
-#include <sys/stat.h>
-#include <unistd.h>
 #include <json-c/json.h>
-#ifdef __SWITCH__
-#include <switch.h>
-#else
-#include "host.h"
-#endif
-#include "paths.h"
+#include "files.h"
 
 #define OFFICIAL "ouncebrew/kaihen"
 /// The default source.
 #ifndef REPOSITORY
 #define REPOSITORY OFFICIAL
 #endif
-#define CONFIG_FOLDER SD_ROOT "/config/kaihen-manager"
-#define STATE_FILE CONFIG_FOLDER "/state.json"
-#define NEW_STATE_FILE CONFIG_FOLDER "/state.json.new"
+#define STATE_FILE SD_ROOT CONFIG_FOLDER "/state.json"
 #define MAX_TEXT 0x4000
-#define COPY_SIZE 0x40000
 
 /// The forks here publish releases that this app can install.
 static const char* const BuiltIn[] = {REPOSITORY, OFFICIAL, "SeanHeuc/kaihen", "Ben216k/kaihen"};
@@ -43,47 +33,6 @@ static struct {
 } g_state;
 
 //-----------------------------------------------------------------------------
-// Files
-//-----------------------------------------------------------------------------
-
-static char* readText(const char* path) {
-    FILE* file = fopen(path, "rb");
-    if (!file) return NULL;
-    char* text = calloc(1, MAX_TEXT);
-    if (text) text[fread(text, 1, MAX_TEXT - 1, file)] = '\0';
-    fclose(file);
-    return text;
-}
-
-static bool writeText(const char* path, const char* text) {
-    mkdir(SD_ROOT "/config", 0777);
-    mkdir(CONFIG_FOLDER, 0777);
-    FILE* file = fopen(path, "wb");
-    if (!file) return false;
-    const size_t size = strlen(text);
-    const bool written = fwrite(text, 1, size, file) == size;
-    return !fclose(file) && written;
-}
-
-/// The SHA-256 of the HEN on the SD card, or an empty text.
-static void hashHen(char* hex) {
-    hex[0] = '\0';
-    FILE* file = fopen(SD_ROOT "/" HEN_FILE, "rb");
-    unsigned char* buffer = file ? malloc(COPY_SIZE) : NULL;
-    if (buffer) {
-        Sha256Context context;
-        sha256ContextCreate(&context);
-        size_t size;
-        while ((size = fread(buffer, 1, COPY_SIZE, file))) sha256ContextUpdate(&context, buffer, size);
-        unsigned char hash[32];
-        sha256ContextGetHash(&context, hash);
-        for (int i = 0; !ferror(file) && i < 32; i++) sprintf(hex + 2 * i, "%02x", hash[i]);
-    }
-    free(buffer);
-    if (file) fclose(file);
-}
-
-//-----------------------------------------------------------------------------
 // The list
 //-----------------------------------------------------------------------------
 
@@ -91,8 +40,7 @@ bool sourceSame(const char* a, const char* b) {
     return !strcasecmp(a, b);
 }
 
-/// Reads "OWNER/NAME", or the address of a page of the repository.
-static bool parseName(const char* text, char* name) {
+bool sourceParse(const char* text, char* name) {
     static const char* const Prefixes[] = {"https://", "http://", "www.", "github.com/"};
     for (unsigned i = 0; i < sizeof(Prefixes) / sizeof(Prefixes[0]); i++)
         if (!strncasecmp(text, Prefixes[i], strlen(Prefixes[i]))) text += strlen(Prefixes[i]);
@@ -136,7 +84,7 @@ static void addSource(const char* name, bool added) {
 const Source* sourcesLoad(unsigned* count) {
     g_source_count = 0;
     for (unsigned i = 0; i < sizeof(BuiltIn) / sizeof(BuiltIn[0]); i++) addSource(BuiltIn[i], false);
-    char* text = readText(SD_ROOT SOURCES_FILE);
+    char* text = readText(SD_ROOT SOURCES_FILE, MAX_TEXT);
     char* line = text;
     // Notepad puts a mark before the first line.
     if (line && !strncmp(line, "\xef\xbb\xbf", 3)) line += 3;
@@ -147,7 +95,7 @@ const Source* sourcesLoad(unsigned* count) {
         line += strspn(line, " \t");
         line[strcspn(line, " \t#")] = '\0';
         char name[SOURCE_NAME_SIZE];
-        if (parseName(line, name)) addSource(name, true);
+        if (sourceParse(line, name)) addSource(name, true);
         line = next;
     }
     free(text);
@@ -156,9 +104,8 @@ const Source* sourcesLoad(unsigned* count) {
 }
 
 void sourcesWriteExample(void) {
-    struct stat info;
-    if (!stat(SD_ROOT SOURCES_FILE, &info)) return;
-    writeText(SD_ROOT SOURCES_FILE,
+    if (fileExists(SD_ROOT SOURCES_FILE)) return;
+    replaceText(SD_ROOT SOURCES_FILE,
               "# More places to get kaiHEN from: one GitHub repository per line, such as\n"
               "# OWNER/NAME\n"
               "# It needs releases with a zip of kaiHEN's files. A kaiHEN can do anything\n"
@@ -180,14 +127,14 @@ static void loadState(void) {
     if (g_state.loaded) return;
     memset(&g_state, 0, sizeof(g_state));
     g_state.loaded = true;
-    char* text = readText(STATE_FILE);
+    char* text = readText(STATE_FILE, MAX_TEXT);
     // A power cut can leave only the new one.
-    if (!text) text = readText(NEW_STATE_FILE);
+    if (!text) text = readText(STATE_FILE ".new", MAX_TEXT);
     json_object* root = text ? json_tokener_parse(text) : NULL;
     free(text);
     char name[SOURCE_NAME_SIZE];
     getText(root, "source", name, sizeof(name));
-    if (!parseName(name, g_state.selected)) g_state.selected[0] = '\0';
+    if (!sourceParse(name, g_state.selected)) g_state.selected[0] = '\0';
     json_object* installed = NULL;
     if (json_object_object_get_ex(root, "installed", &installed)) {
         SourceRecord* record = &g_state.record;
@@ -196,7 +143,7 @@ static void loadState(void) {
         getText(installed, "published", record->published, sizeof(record->published));
         getText(installed, "zip_sha256", record->zip_sha256, sizeof(record->zip_sha256));
         getText(installed, "hen_sha256", g_state.hen_sha256, sizeof(g_state.hen_sha256));
-        g_state.has_record = parseName(name, record->source) && g_state.hen_sha256[0];
+        g_state.has_record = sourceParse(name, record->source) && g_state.hen_sha256[0];
     }
     json_object_put(root);
 }
@@ -215,13 +162,10 @@ static bool saveState(void) {
         json_object_object_add(installed, "hen_sha256", json_object_new_string(g_state.hen_sha256));
         json_object_object_add(root, "installed", installed);
     }
-    const bool written = writeText(NEW_STATE_FILE, json_object_to_json_string_ext(
+    const bool written = replaceText(STATE_FILE, json_object_to_json_string_ext(
         root, JSON_C_TO_STRING_PRETTY | JSON_C_TO_STRING_NOSLASHESCAPE));
     json_object_put(root);
-    if (!written) return false;
-    // The console does not rename onto a file that exists.
-    unlink(STATE_FILE);
-    return !rename(NEW_STATE_FILE, STATE_FILE);
+    return written;
 }
 
 const char* sourceSelected(void) {
@@ -246,9 +190,8 @@ bool sourceSelect(const char* name) {
 bool sourceInstalled(const char* version, SourceRecord* record) {
     loadState();
     if (!g_state.has_record || strcmp(g_state.record.version, version)) return false;
-    char hen[65];
-    hashHen(hen);
-    if (strcmp(hen, g_state.hen_sha256)) return false;
+    char hen[SHA256_TEXT_SIZE];
+    if (!hashFile(SD_ROOT "/" HEN_FILE, hen) || strcmp(hen, g_state.hen_sha256)) return false;
     *record = g_state.record;
     return true;
 }
@@ -258,9 +201,8 @@ bool sourceSetInstalled(const SourceRecord* record) {
     if (!record && !g_state.has_record) return true;
     g_state.has_record = false;
     if (record) {
-        hashHen(g_state.hen_sha256);
         g_state.record = *record;
-        g_state.has_record = g_state.hen_sha256[0];
+        g_state.has_record = hashFile(SD_ROOT "/" HEN_FILE, g_state.hen_sha256);
     }
     return saveState();
 }
