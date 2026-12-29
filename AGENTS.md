@@ -323,7 +323,8 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 On 2026-12-29, before showing the app to others:
 
 - No problem report and no log for now. Questions about kaiHEN belong to its own developers, and
-  the owner handles what people report about this app. Add logs when such reports need them.
+  the owner handles what people report about this app, in the repository's Issues, which are on
+  since then. The README says where to ask. Add logs when such reports need them.
 - Mods for games (`/kaihen/contents`) do not belong in this app. The owner thinks of another app
   for that.
 - Suggested, and neither wanted nor refused yet: a check and repair of kaiHEN's files, a screen for

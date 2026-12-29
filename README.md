@@ -146,6 +146,14 @@ According to [switchbrew](https://switchbrew.org/wiki/Shared_Database_services#F
 
 Both can be installed: they share no files of their own.
 
+## Questions and problems
+
+- **With this app**, such as an installation that fails, or a screen that is wrong: [open an issue here](https://github.com/kusan-reveur/kaihen-manager/issues). Write the exact message on the screen, the versions of this app, kaiHEN and the console's firmware, and where your kaiHEN comes from.
+- **With kaiHEN itself**, such as a game or homebrew that does not start with it: ask its developers. For the official one, that is [ouncebrew/kaihen](https://github.com/ouncebrew/kaihen/issues). Do not ask them about a fork: ask the people who make it.
+- **With an autoloader or a plugin**: ask the people who make it.
+
+Never post keys, or files with your console's data in them.
+
 ## Build
 
 `make`, with [ounce-devkit](https://github.com/ouncebrew/ounce-devkit), `switch-libjson-c` and `switch-zlib`. The result is `build/kaihen-manager.nro`.
