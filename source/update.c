@@ -18,6 +18,8 @@
 /// The version of the handover between two HENs (common/hen_reload.h).
 #define HEN_RELOAD_VERSION 1
 
+#define UNKNOWN_VERSION "unknown"
+
 /// Every HEN that has the handover writes this file.
 #define RELOAD_REPORT "/kaihen/hen-reload.txt"
 
@@ -25,7 +27,7 @@
 #define MAX_HEN_FILE 0x800000
 #define MAX_ZIPS 64
 #define MAX_RELEASES 64
-/// Earlier releases have no system.json, so they cannot be told apart or checked.
+/// Earlier releases have no system.json, and nobody has tried them with this app.
 #define OLDEST_RELEASE 20261128
 /// A zip with more files is something else, such as a copy of an SD card.
 #define MAX_ZIP_ENTRIES 4096
@@ -35,13 +37,18 @@
 // The installed kaiHEN
 //-----------------------------------------------------------------------------
 
+/// A version without the "v" that some put before it: v1.1.0 is 1.1.0.
+static const char* bareVersion(const char* text) {
+    return text + ((*text == 'v' || *text == 'V') && text[1] >= '0' && text[1] <= '9');
+}
+
 /// Reads the text of a system.json.
 static bool parseSystem(const char* text, char* version, size_t size, int* hen_reload) {
     json_object* root = json_tokener_parse(text);
     json_object* value = NULL;
     const bool found = json_object_object_get_ex(root, "version", &value) &&
         json_object_is_type(value, json_type_string);
-    if (found) snprintf(version, size, "%s", json_object_get_string(value));
+    if (found) snprintf(version, size, "%s", bareVersion(json_object_get_string(value)));
     *hen_reload = json_object_object_get_ex(root, "hen_reload", &value)
         ? json_object_get_int(value) : 0;
     json_object_put(root);
@@ -58,7 +65,7 @@ static bool readSystemFile(const char* path, char* version, size_t size, int* he
 void updateInstalledVersion(char* version, size_t size) {
     int hen_reload = 0;
     if (!readSystemFile(SD_ROOT "/" SYSTEM_FILE, version, size, &hen_reload))
-        snprintf(version, size, "unknown");
+        snprintf(version, size, UNKNOWN_VERSION);
 }
 
 void updateInstalledSource(char* source, size_t size) {
@@ -80,31 +87,28 @@ bool updateCanReload(void) {
 //-----------------------------------------------------------------------------
 
 /// The parts of a version, the most significant first. Releases before 1.0.0
-/// had a date: 20261201.1 is {0, 20261201, 1, 0}, and 1.0.2 is {1, 1, 0, 2}.
-/// So every date is older than every version with three numbers. Forks add a name
+/// had a date: 20261201.1 is {0, 20261201, 1}, and 1.0.2 is {1, 1, 0, 2}. So every
+/// date is older than every other version. 1.1 is the same as 1.1.0. Forks add a name
 /// to it, as in 20261227.chlorine, which does not count.
 typedef struct {
-    unsigned long parts[4];
+    unsigned long parts[5];
 } Version;
 
 static bool parseVersion(const char* text, Version* version) {
-    unsigned long numbers[3] = {0};
+    unsigned long numbers[4] = {0};
     const size_t first = strspn(text, "0123456789");
     unsigned count = 0;
     for (const char* at = text;; at++) {
         const size_t digits = strspn(at, "0123456789");
-        if (!digits || digits > 9 || count == 3) return false;
+        if (!digits || digits > 9 || count == 4) return false;
         numbers[count++] = strtoul(at, NULL, 10);
         at += digits;
         if (*at != '.' || !strspn(at + 1, "0123456789")) break;
     }
-    if (count == 3)
-        *version = (Version){{1, numbers[0], numbers[1], numbers[2]}};
-    else if (first == 8)
-        *version = (Version){{0, numbers[0], numbers[1], 0}};
-    else
-        return false;
-    return true;
+    const bool date = first == 8;
+    *version = (Version){{!date, numbers[0], numbers[1], numbers[2], numbers[3]}};
+    // One number alone can be anything, such as the start of a commit's name.
+    return date || count > 1;
 }
 
 static bool isNewer(const char* latest, const char* installed) {
@@ -112,7 +116,7 @@ static bool isNewer(const char* latest, const char* installed) {
     if (!parseVersion(latest, &new_version)) return false;
     // A build without a release's version.
     if (!parseVersion(installed, &old_version)) return true;
-    for (unsigned i = 0; i < 4; i++)
+    for (unsigned i = 0; i < sizeof(new_version.parts) / sizeof(*new_version.parts); i++)
         if (new_version.parts[i] != old_version.parts[i])
             return new_version.parts[i] > old_version.parts[i];
     return false;
@@ -138,48 +142,52 @@ static bool isTooOld(const char* tag) {
     return parseVersion(tag, &version) && !version.parts[0] && version.parts[1] < OLDEST_RELEASE;
 }
 
-/// How well a release's file fits as its zip of kaiHEN: 0 is kaiHEN-TAG.zip, 1 a
-/// variant of it, and 2 one without a version. -1 is no zip of kaiHEN, or that of
-/// another version, which some releases have too. The zip of 1.0.0 is
-/// kaihen_1_0_0.zip, so an underscore counts as a dot.
-static int rankZip(const char* file_name, const char* tag) {
+/// How well a release's file fits as its zip of kaiHEN: 0 is kaiHEN-VERSION.zip, 1 a
+/// variant of it, and 2 one without a version. 3 is a zip of kaiHEN whose name says
+/// another version, which some releases have too, 4 any other zip, and -1 no zip.
+/// The zip of 1.0.0 is kaihen_1_0_0.zip, so an underscore counts as a dot.
+static int rankZip(const char* file_name, const char* version) {
     static const char Start[] = "kaihen";
     char name[sizeof(((GithubFile*)0)->name)];
     if (strlen(file_name) >= sizeof(name)) return -1;
     strcpy(name, file_name);
     for (char* at = name; *at; at++)
-        if (*at == '_' && !strchr(tag, '_')) *at = '.';
+        if (*at == '_' && !strchr(version, '_')) *at = '.';
     const size_t length = strlen(name), start = strlen(Start);
-    if (length < start + 4 || strncasecmp(name, Start, start) ||
-        strcasecmp(name + length - 4, ".zip")) return -1;
-    const char* found = strstr(name, tag);
-    if (found) return found == name + start + 1 && !strcasecmp(found + strlen(tag), ".zip") ? 0 : 1;
-    const char* version = name + start + strspn(name + start, "-_. v");
-    return *version >= '0' && *version <= '9' ? -1 : 2;
+    if (length < 4 || strcasecmp(name + length - 4, ".zip")) return -1;
+    if (strncasecmp(name, Start, start)) return 4;
+    const char* number = name + start + strspn(name + start, "-_. v");
+    const char* found = strstr(name, version);
+    if (found) return found == number && !strcasecmp(found + strlen(version), ".zip") ? 0 : 1;
+    return *number >= '0' && *number <= '9' ? 3 : 2;
 }
 
 /// Adds the zips of a release, as GitHub describes it, to the array: first
-/// kaiHEN-TAG.zip. Returns the new count.
+/// kaiHEN-VERSION.zip. When no name fits, it adds all its zips, as updateInstall looks
+/// into them. Returns the new count.
 static unsigned readRelease(json_object* object, const char* source, UpdateRelease* releases,
                             unsigned count, unsigned limit) {
-    const char* tag = githubText(object, "tag_name");
+    const char* version = bareVersion(githubText(object, "tag_name"));
+    bool fits = false;
     json_object* assets = githubFiles(object);
     json_object* value = NULL;
-    if (!*tag || strlen(tag) >= sizeof(releases->version) || isTooOld(tag) || !assets) return count;
+    if (!*version || strlen(version) >= sizeof(releases->version) || isTooOld(version) || !assets)
+        return count;
     const bool prerelease = json_object_object_get_ex(object, "prerelease", &value) &&
         json_object_get_boolean(value);
-    for (int rank = 0; rank <= 2; rank++)
+    for (int rank = 0; rank <= (fits ? 2 : 4); rank++)
         for (size_t i = 0; i < json_object_array_length(assets) && count < limit; i++) {
             json_object* asset = json_object_array_get_idx(assets, i);
             static GithubFile file;
-            if (rankZip(githubText(asset, "name"), tag) != rank ||
+            if (rankZip(githubText(asset, "name"), version) != rank ||
                 !githubReadFile(asset, MAX_ZIP, &file)) continue;
             UpdateRelease* release = &releases[count];
             memset(release, 0, sizeof(*release));
             snprintf(release->source, sizeof(release->source), "%s", source);
             snprintf(release->published, sizeof(release->published), "%s",
                      githubText(object, "published_at"));
-            strcpy(release->version, tag);
+            strcpy(release->version, version);
+            fits |= rank <= 2;
             release->file = file;
             release->megabytes = (double)file.size / 1e6;
             release->prerelease = prerelease;
@@ -297,18 +305,23 @@ static bool replaceInstalled(FileList* files, unsigned new_count, UpdateProgress
     return true;
 }
 
-/// Makes the unpacked system.json say what is installed. The one in the zip of 1.0.0 is
-/// that of 20261201.1, without hot reload, so later nothing could tell them apart.
-static bool correctSystemFile(const UpdateInfo* info) {
+/// Makes the unpacked system.json say what is installed, or writes one. The one in the
+/// zip of 1.0.0 is that of 20261201.1, without hot reload, so later nothing could tell
+/// them apart.
+static bool correctSystemFile(const UpdateInfo* info, FileList* files) {
     static const char Path[] = NEW_FOLDER "/" SYSTEM_FILE;
     char version[64];
     int hen_reload = 0;
-    if (!readSystemFile(Path, version, sizeof(version), &hen_reload)) return false;
+    const bool found = readSystemFile(Path, version, sizeof(version), &hen_reload);
     const bool right_reload = info->no_reload || hen_reload == HEN_RELOAD_VERSION;
-    if (!strcmp(version, info->version) && right_reload) return true;
+    if (found && !strcmp(version, info->version) && right_reload) return true;
     char* text = readText(Path, MAX_SYSTEM_FILE);
     json_object* root = text ? json_tokener_parse(text) : NULL;
     free(text);
+    if (!json_object_is_type(root, json_type_object)) {
+        json_object_put(root);
+        root = json_object_new_object();
+    }
     if (!root) return false;
     json_object_object_add(root, "version", json_object_new_string(info->version));
     if (!right_reload)
@@ -316,7 +329,7 @@ static bool correctSystemFile(const UpdateInfo* info) {
     const bool written = replaceText(Path, json_object_to_json_string_ext(root,
         JSON_C_TO_STRING_PRETTY | JSON_C_TO_STRING_SPACED | JSON_C_TO_STRING_NOSLASHESCAPE));
     json_object_put(root);
-    return written;
+    return written && (hasFile(files, SYSTEM_FILE) || addFile(files, SYSTEM_FILE));
 }
 
 /// info has the version, and whether kaiHEN can reload into it.
@@ -327,14 +340,10 @@ static bool unpackAndInstall(const char* zip_path, const char* folder, UpdatePro
     info->other_menu = hasOtherMenu();
     KaihenPlace place = {folder, info->other_menu};
     if (!installUnpack(zip_path, placeKaihen, &place, &files, progress) ||
-        !replaceOtherBootstrap(&files)) {
+        !replaceOtherBootstrap(&files) || !hasFile(&files, HEN_FILE) ||
+        !correctSystemFile(info, &files)) {
         snprintf(info->error, sizeof(info->error), "The release could not be unpacked. "
                  "The zip is damaged, or the SD card is full.");
-        return false;
-    }
-    if (!hasFile(&files, HEN_FILE) || !hasFile(&files, SYSTEM_FILE) ||
-        !correctSystemFile(info)) {
-        snprintf(info->error, sizeof(info->error), "The zip is not a kaiHEN release.");
         return false;
     }
     char backup[BACKUP_FOLDER_SIZE];
@@ -367,65 +376,81 @@ static char* readZipFile(unzFile zip, int limit, int* used) {
     return NULL;
 }
 
-/// Reads the version from the zip's current file, its system.json, and whether kaiHEN
-/// can reload into this one. A release can forget to say so, as 1.0.0 did: then its HEN
-/// tells.
-static bool readZipVersion(unzFile zip, const char* hen_name, UpdateZip* out) {
+/// Reads the version of the kaiHEN in out->folder from its system.json, and whether
+/// kaiHEN can reload into it. A release can forget to say so, as 1.0.0 did: then its
+/// HEN tells. The version is empty when nothing says it.
+static void readZipVersion(unzFile zip, UpdateZip* out) {
+    char name[MAX_ENTRY_NAME];
     int size = 0, hen_reload = 0;
-    char* text = readZipFile(zip, MAX_SYSTEM_FILE, &size);
-    const bool found = text && parseSystem(text, out->version, sizeof(out->version), &hen_reload);
+    snprintf(name, sizeof(name), "%s%s", out->folder, SYSTEM_FILE);
+    char* text = unzLocateFile(zip, name, 1) == UNZ_OK
+        ? readZipFile(zip, MAX_SYSTEM_FILE, &size) : NULL;
+    if (!text || !parseSystem(text, out->version, sizeof(out->version), &hen_reload))
+        out->version[0] = '\0';
     free(text);
-    if (found && !hen_reload && unzLocateFile(zip, hen_name, 1) == UNZ_OK) {
+    snprintf(name, sizeof(name), "%s%s", out->folder, HEN_FILE);
+    if (!hen_reload && unzLocateFile(zip, name, 1) == UNZ_OK) {
         char* hen = readZipFile(zip, MAX_HEN_FILE, &size);
         if (hen && nsoHasText((const uint8_t*)hen, (size_t)size, RELOAD_REPORT))
             hen_reload = HEN_RELOAD_VERSION;
         free(hen);
     }
     out->no_reload = hen_reload != HEN_RELOAD_VERSION;
-    return found;
 }
 
-/// The version in a name such as kaihen_1_0_0.zip, when it is 1.0.0 or newer. For a zip
-/// whose system.json still has the date of an older one.
+/// The version in a name such as kaihen_1_0_0.zip, or an empty one.
 static void readNameVersion(const char* name, char* version, size_t size) {
     static const char Start[] = "kaihen";
-    char found[32];
+    Version parsed;
+    *version = '\0';
     if (strncasecmp(name, Start, strlen(Start))) return;
     name += strlen(Start);
     name += strspn(name, "-_. v");
     size_t length = strspn(name, "0123456789._");
     while (length && strchr("._", name[length - 1])) length--;
-    if (!length || length >= sizeof(found)) return;
-    memcpy(found, name, length);
-    found[length] = '\0';
-    for (char* at = found; *at; at++)
+    if (length >= size) return;
+    memcpy(version, name, length);
+    version[length] = '\0';
+    for (char* at = version; *at; at++)
         if (*at == '_') *at = '.';
-    if (isNumbered(found)) snprintf(version, size, "%s", found);
+    if (!parseVersion(version, &parsed)) *version = '\0';
 }
 
-/// Looks for a folder with kaihen/system.json and HEN, wherever the zip has it.
+/// Takes the version in the zip's name when its system.json has none, or still has the
+/// date of an older one, as in the zip of 1.0.0.
+static void correctZipVersion(UpdateZip* zip) {
+    char named[32];
+    readNameVersion(zip->name, named, sizeof(named));
+    if (*named && (!zip->version[0] || (isNumbered(named) && !isNumbered(zip->version))))
+        strcpy(zip->version, named);
+    if (!zip->version[0]) strcpy(zip->version, UNKNOWN_VERSION);
+}
+
+/// Looks for a folder with HEN in kaihen/, wherever the zip has it. With several, the
+/// first that says its version is taken.
 static bool inspectZip(const char* path, UpdateZip* out) {
     unzFile zip = unzOpen64(path);
     unz_global_info64 global;
     bool found = false;
     bool ok = zip && unzGetGlobalInfo64(zip, &global) == UNZ_OK &&
         global.number_entry <= MAX_ZIP_ENTRIES;
-    for (uint64_t i = 0; ok && !found && i < global.number_entry; i++) {
+    for (uint64_t i = 0; ok && !(found && out->version[0]) && i < global.number_entry; i++) {
         char name[MAX_ENTRY_NAME] = "";
         unz64_file_pos position;
         ok = (i ? unzGoToNextFile(zip) : unzGoToFirstFile(zip)) == UNZ_OK &&
             unzGetCurrentFileInfo64(zip, NULL, name, sizeof(name) - 1, NULL, 0, NULL, 0) == UNZ_OK;
-        const size_t length = strlen(name), end = strlen(SYSTEM_FILE);
-        if (!ok || length < end || strcmp(name + length - end, SYSTEM_FILE)) continue;
+        const size_t length = strlen(name), end = strlen(HEN_FILE);
+        if (!ok || length < end || strcmp(name + length - end, HEN_FILE)) continue;
         const size_t folder = length - end;
         if (folder >= sizeof(out->folder) || (folder && name[folder - 1] != '/')) continue;
-        memcpy(out->folder, name, folder);
-        out->folder[folder] = '\0';
-        strcpy(name + folder, HEN_FILE);
+        UpdateZip here = *out;
+        memcpy(here.folder, name, folder);
+        here.folder[folder] = '\0';
         ok = unzGetFilePos64(zip, &position) == UNZ_OK;
-        const bool hen = ok && unzLocateFile(zip, name, 1) == UNZ_OK;
+        if (ok) readZipVersion(zip, &here);
+        if (!found || here.version[0]) *out = here;
+        found = true;
         ok = ok && unzGoToFilePos64(zip, &position) == UNZ_OK;
-        found = ok && hen && readZipVersion(zip, name, out);
     }
     if (zip) unzClose(zip);
     return found;
@@ -453,9 +478,9 @@ const UpdateZip* updateFindZips(UpdateProgress progress, unsigned* count) {
         progress("Looking for kaiHEN zips", entry->d_name, -1);
         if (!inspectZip(path, &zip)) continue;
         strcpy(zip.name, entry->d_name);
-        if (!isNumbered(zip.version)) readNameVersion(zip.name, zip.version, sizeof(zip.version));
+        correctZipVersion(&zip);
         zip.megabytes = (double)file.st_size / 1e6;
-        zip.installed = !strcmp(zip.version, installed);
+        zip.installed = !strcmp(zip.version, installed) && strcmp(installed, UNKNOWN_VERSION);
         zip.older = parseVersion(zip.version, &version) && isNewer(installed, zip.version);
         unsigned at = *count;
         while (at && isNewer(zip.version, g_zips[at - 1].version)) at--;
@@ -508,11 +533,14 @@ UpdateResult updateCompare(UpdateRelease* release) {
     release->installed = release->same_version = release->older = false;
     compareReleases(release, 1);
     if (release->installed || release->same_version || release->older) return UpdateResult_Current;
-    // Newer, from another source, or in place of one without a release's version.
+    // Newer, from another source, in place of one without a release's version, or with a
+    // version that cannot be compared.
     char installed[64];
     SourceRecord record;
+    Version version;
     updateInstalledVersion(installed, sizeof(installed));
-    return sourceInstalled(installed, &record) || isNewer(release->version, installed)
+    return sourceInstalled(installed, &record) || isNewer(release->version, installed) ||
+        !parseVersion(release->version, &version)
         ? UpdateResult_Available : UpdateResult_Current;
 }
 
@@ -576,10 +604,11 @@ UpdateResult updateInstall(const UpdateRelease* release, UpdateProgress progress
     snprintf(name, sizeof(name), "kaiHEN %s", release->version);
     bool ok = githubDownload(&release->file, ZIP_FILE, name, progress, info->error,
                              sizeof(info->error));
-    // Its system.json can have another version, but GitHub's checksum is right: this is
-    // what was released with that tag.
+    // Its system.json can have another version, or be missing, but GitHub's checksum is
+    // right: this is what was released with that tag.
     if (ok && !inspectZip(ZIP_FILE, &zip)) {
-        snprintf(info->error, sizeof(info->error), "The zip is not a kaiHEN release.");
+        snprintf(info->error, sizeof(info->error),
+                 "%s has no kaiHEN in it. Nothing was changed.", release->file.name);
         ok = false;
     }
     info->no_reload = zip.no_reload;

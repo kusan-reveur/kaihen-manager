@@ -11,6 +11,8 @@
       when its zip was last changed, and VERSION.pre marks a prerelease.
       kaiHEN-VERSION-VARIANT.zip belongs to VERSION too, kaihen_1_0_0.zip is the
       zip of 1.0.0, and VERSION.also names one more file of its release.
+      TAG.release names all files of the release TAG, one on each line, whatever
+      their names are. A repository with such a file has no other releases.
       VERSION.nro is kaihen-manager.nro in the
       release VERSION, with a wrong digest beside VERSION.bad. vVERSION.sdout.zip and
       vVERSION.sdout-ounce.zip are Ultrahand's files of the release vVERSION, and
@@ -76,8 +78,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             folder = folder / owner / name
             if not folder.is_dir():
                 return None
-        tags = {}
-        for path in sorted(folder.glob("*"), reverse=True):
+        tags = {path.stem: [folder / name for name in path.read_text().splitlines()]
+                for path in folder.glob("*.release")}
+        for path in [] if tags else sorted(folder.glob("*"), reverse=True):
             match = ZIP.fullmatch(path.name) or KNOWN.fullmatch(path.name)
             if match:
                 tags.setdefault(match[1], []).append(path)
@@ -127,7 +130,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return None
         path = self.folder / self.path[1:]
         if ".." in path.parts or not path.is_file() or \
-                not any(kind.fullmatch(path.name) for kind in (ZIP, OTHER_ZIP, NRO, KNOWN)):
+                not (path.suffix == ".zip" or NRO.fullmatch(path.name) or
+                     KNOWN.fullmatch(path.name)):
             return self.send_error(404)
         self.send_response(200)
         self.send_header("Content-Type", "application/zip")

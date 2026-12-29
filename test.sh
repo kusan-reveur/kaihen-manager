@@ -166,16 +166,44 @@ grep -q '"components"' sd/kaihen/system.json
 ./test reload | grep -q no
 expect "and knows it afterwards" 'result 1 version 1.0.2'
 reset
-for without in sdcard/kaihen/bin/hen/main sdcard/kaihen/system.json; do
-    python3 - "$official" $without <<'EOF'
+# without FILE [TEXT]: the release's zip, without that file or with another text in it.
+without() {
+    python3 - "$official" "$@" <<'EOF'
 import sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as a, zipfile.ZipFile("release/kaiHEN-1.0.2.zip", "w") as b:
     for e in a.infolist():
         if e.filename != sys.argv[2]: b.writestr(e, a.read(e))
+        elif len(sys.argv) > 3: b.writestr(e, sys.argv[3])
 EOF
-    expect "refuses a zip without $without" 'not a kaiHEN release'
-    unchanged
+}
+without sdcard/kaihen/bin/hen/main
+expect "refuses a zip without HEN" 'kaiHEN-1.0.2.zip has no kaiHEN in it. Nothing was changed.'
+unchanged
+for text in '' '{"hen_reload": 1}' '["odd"]' '{ broken'; do
+    without sdcard/kaihen/system.json ${text:+"$text"}
+    expect "installs a zip whose system.json is '$text'" 'result 3 version 1.0.2 locked 1 error ""'
+    grep -q '"version": "1.0.2"' sd/kaihen/system.json
+    reload=no
+    if [ "$text" = '{"hen_reload": 1}' ]; then reload=yes; fi
+    [ "$(./test reload)" = $reload ]
+    expect "and knows it afterwards" 'result 1 version 1.0.2'
+    reset
 done
+# The same from the SD card, where only the zip's name can say the version.
+without sdcard/kaihen/system.json
+for name in kaiHEN-20261219.1.zip kaihen_1_1.zip kaihen110.zip mine.zip; do
+    cp release/kaiHEN-1.0.2.zip sd/$name
+done
+result=$(./test list | grep '^\[' | sort | tr '\n' ' ')
+check "lists zips without system.json" "[kaiHEN-20261219.1.zip] 20261219.1 older restart [kaihen110.zip] unknown restart [kaihen_1_1.zip] 1.1 latest restart [mine.zip] unknown restart "
+expect_zip "installs one of an unknown version" mine.zip delete 'result 3 version unknown locked 1 error ""'
+grep -q '"version": "unknown"' sd/kaihen/system.json
+[ "$(./test reload)" = no ]
+result=$(./test list | grep '^\[' | sort | tr '\n' ' ')
+check "does not call another unknown one installed" "[kaihen110.zip] unknown restart "
+expect "updates from it" 'result 3 version 1.0.2 locked 1 error ""'
+rm sd/*.zip
+reset
 python3 - "$official" <<'EOF'
 import sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as a, zipfile.ZipFile("release/kaiHEN-1.0.2.zip", "w") as b:
@@ -374,6 +402,74 @@ rm release/ouncebrew/kaihen/kaihen_1_0_0.zip release/ouncebrew/kaihen/kaiHEN-1.0
 rm -rf sd
 mv sd-before sd
 
+# Releases with names that say little: what is in the zip decides.
+# odd TAG FILE...: the only release has these files.
+rm -rf release/One
+mkdir -p release/One/kaihen
+printf 'One/kaihen\n' > sd/config/kaihen-manager/sources.txt
+odd() {
+    rm -f release/One/kaihen/*.release
+    tag=$1
+    shift
+    printf '%s\n' "$@" > "release/One/kaihen/$tag.release"
+}
+cp -r sd sd-before
+reset
+publish One 1.1.0 202612300900
+hen=release/One/kaihen/kaiHEN-1.1.0.zip
+for name in kaihen110 release kaiHEN-1.0.0; do cp $hen release/One/kaihen/$name.zip; done
+(cd sd && python3 -m zipfile -c ../release/One/kaihen/docs.zip hbmenu.nro)
+echo text > release/One/kaihen/kaihen.txt
+./test choose One/kaihen > /dev/null
+odd 1.1.0 docs.zip kaiHEN-1.0.0.zip release.zip kaihen.txt
+rows
+check "lists every zip when no name fits, kaiHEN's first" "[kaiHEN-1.0.0.zip] 1.1.0 latest [docs.zip] 1.1.0 [release.zip] 1.1.0 "
+odd 1.1.0 docs.zip kaiHEN-1.0.0.zip release.zip kaiHEN-1.1.0.zip
+rows
+check "and only the one that fits otherwise" "[kaiHEN-1.1.0.zip] 1.1.0 latest "
+for name in kaihen110 release; do
+    odd 1.1.0 $name.zip
+    run "finds $name.zip" 'result 2 source One/kaihen version 1.1.0 error ""' check $server_url
+    expect "installs it" 'result 3 version 1.1.0 locked 1 error ""'
+    [ "$(cat sd/kaihen/bin/hen/main)" = "One 1.1.0" ]
+    expect "and is up to date" 'result 1 version 1.1.0'
+    reset
+done
+odd 1.1.0 docs.zip
+expect "refuses another zip after a look into it" 'docs.zip has no kaiHEN in it. Nothing was changed.'
+unchanged
+# Tags such as v1.1.0 and 1.1.
+for name in kaiHEN-1.1.0 kaiHEN-v1.1.0; do
+    [ -e release/One/kaihen/$name.zip ] || cp $hen release/One/kaihen/$name.zip
+    odd v1.1.0 $name.zip docs.zip
+    rows
+    check "finds $name.zip for v1.1.0" "[$name.zip] 1.1.0 latest "
+    run "and that it is newer" 'result 2 source One/kaihen version 1.1.0 error ""' check $server_url
+done
+echo '{"version": "v1.1.0"}' > sd/kaihen/system.json
+run "knows v1.1.0 when it is installed" 'result 1 source One/kaihen version 1.1.0 ' check $server_url
+# tag INSTALLED TAG RESULT: whether TAG is offered in place of INSTALLED.
+tag() {
+    odd "$2" kaihen.zip
+    echo "{\"version\": \"$1\"}" > sd/kaihen/system.json
+    run "$2 after $1: $3" "result $3 source One/kaihen version ${2#v} " check $server_url
+}
+cp $hen release/One/kaihen/kaihen.zip
+tag 1.0.0 1.1 2
+tag 1.0.0 v1.1 2
+tag 1.1 1.1.0 1
+tag 1.1.0 1.1 1
+tag 1.2.0 v1.1 1
+tag 20261219.1 1.1 2
+tag 1.0.0 1.0.0.1 2
+tag 1.0.0.1 1.0.0 1
+tag 20261201.1 20261201.1.1 2
+tag 1.0.0 stable 2
+tag stable stable 1
+rm -rf sd release/One
+mv sd-before sd
+
+printf 'empty/kaihen\ngone/kaihen\n' > sd/config/kaihen-manager/sources.txt
 ./test choose empty/kaihen > /dev/null
 run "says that a source has no release" 'empty/kaihen has no kaiHEN release' releases $server_url
 ./test choose gone/kaihen > /dev/null

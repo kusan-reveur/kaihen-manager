@@ -27,7 +27,7 @@ Copy `kaihen-manager.nro` to `/switch/` on the SD card and open it from hbmenu. 
 
 - **Check for update:** gets the latest release from the chosen source, installs its kaiHEN and [hbmenu](#hbmenu), and reloads into it.
 - **Plugins:** starts, stops, restarts and deletes your plugins, and chooses which ones start with kaiHEN. It can install and update Ultrahand and Home Tiles too. It needs a [newer kaiHEN](#plugins).
-- **Choose a version:** lists the source's releases, also older ones and prereleases. Releases before 20261128 are left out: they have no version file.
+- **Choose a version:** lists the source's releases, also older ones and prereleases. Releases before 20261128 are left out.
 - **Change where kaiHEN comes from:** the official [ouncebrew/kaihen](https://github.com/ouncebrew/kaihen), or a fork: [SeanHeuc/kaihen](https://github.com/SeanHeuc/kaihen), [Ben216k/kaihen](https://github.com/Ben216k/kaihen), or one that you add. The app remembers the choice.
 - **Install from release zip:** lists every zip with kaiHEN's files on the root of the SD card, whatever its name, and marks the latest. Choose one to install, and whether to keep or delete the zip.
 - **Backups:** goes back to a kaiHEN that you had, backs up the installed one now, or deletes a backup.
@@ -42,7 +42,7 @@ kaiHEN is gone after every restart of the console. An autoloader, such as the on
 
 [The notes of kaiHEN 1.0.0](https://github.com/ouncebrew/kaihen/releases/tag/1.0.0) say that most autoloaders need an update to start it, and that only SmileBASIC 4 is officially supported. So **look at your autoloader's page before you install 1.0.0**. The app reminds you before it installs it over an older one. If your autoloader cannot start it, go back to your old kaiHEN with a [backup](#backups): in the app while kaiHEN still runs, or else with a computer.
 
-The zip of 1.0.0 still says in its `system.json` that it is 20261201.1, without hot reload. The app writes the right version there when it installs it, so that other apps see it too. It changes nothing else in kaiHEN's files.
+The zip of 1.0.0 still says in its `system.json` that it is 20261201.1, without hot reload. The app writes the right version there when it installs it, so that other apps see it too. It changes nothing else in kaiHEN's files. A zip without a `system.json` gets one, and its version is "unknown" when its name does not say it either.
 
 ### hbmenu
 
@@ -70,7 +70,7 @@ Before every installation from GitHub, also of an older version, the app shows w
 
 In the list of sources, **Choose** picks one. **Info** shows the notes of its latest release, and a QR code that opens its full GitHub page on a phone. The console itself does not open web pages.
 
-To add a fork, write its `OWNER/NAME` on a line of `/config/kaihen-manager/sources.txt` on the SD card. It needs GitHub releases with a zip of kaiHEN's files. **A kaiHEN can do anything on your console, so only add forks of people that you trust.**
+To add a fork, write its `OWNER/NAME` on a line of `/config/kaihen-manager/sources.txt` on the SD card. It needs GitHub releases with a zip of kaiHEN's files, whatever the zip's name. The app looks into it before it installs anything. **A kaiHEN can do anything on your console, so only add forks of people that you trust.**
 
 ### Backups
 

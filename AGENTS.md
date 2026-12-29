@@ -56,6 +56,15 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   is always offered. Only with an unknown source are version numbers compared.
 - Releases have `bootstrap.bin` in `kaihen/bin/`, in `kaihen/`, beside `sdcard/`, or in two
   of these. `replaceOtherBootstrap` keeps an old copy from starting instead of the new one.
+- What is in a zip decides whether it is kaiHEN: `inspectZip` only needs `HEN_FILE` in it. File
+  names, tags and `system.json` were wrong or unusual before, so nothing is refused for them.
+  When no zip of a release has a fitting name (`rankZip`), all its zips are listed, and
+  `updateInstall` looks into the chosen one. `correctSystemFile` writes a missing `system.json`.
+  `bareVersion` drops the "v" of tags such as v1.1.0 before anything compares them. A tag that
+  is no version, such as "stable", is offered unless it is the installed one.
+- The owner asked for a "force install" button. There is none, on purpose, and the owner agreed:
+  what is still refused is a damaged download, a zip without HEN, and an installation that cannot
+  be backed up or finished. Better remove a check that is too strict than add a way around it.
 - The real `kaihen_1_0_0.zip` is the zip of 20261201.1 with new programs in it. Its `system.json`
   still says "20261201.1" and has no `hen_reload`, which 2.7.0 refused on the owner's console. So
   the tag of a release counts, not the version in its zip, and for a zip on the SD card a name
@@ -70,8 +79,9 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   goes to `/hbmenu.nro` (`HBMENU_FILE`), also an older one from a fork. `hasOtherMenu` keeps a
   menu whose name does not end with "hbmenu": ouncebrew's is "nx-hbmenu", and Sphaira is
   "sphaira". By its source, the new menu copes with a kaiHEN that lacks its commands.
-- Some releases also have a zip of another version: `rankZip` leaves it out. The official 1.0.0
-  has `kaihen_1_0_0.zip`, not `kaiHEN-1.0.0.zip`: up to 2.6.0 the app did not see that release.
+- Some releases also have a zip of another version: it is left out when another one fits. The
+  official 1.0.0 has `kaihen_1_0_0.zip`, not `kaiHEN-1.0.0.zip`: up to 2.6.0 the app did not see
+  that release.
 - After a console restart another program, the autoloader, starts kaiHEN: it runs `bootstrap.bin`
   and RO. The notes of 1.0.0 say that most need an update for it, so `updateNeedsNewLoader` adds
   `LOADER_WARNING` to the questions before it is installed over an older one. The reason is not
@@ -257,7 +267,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 2.7.1 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 2.7.2 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -372,6 +382,10 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 - 2.7.1 installs that zip, and was released on 2026-12-29 too. On a computer, the host test
   installed the real one over the real 20261219.1, reloadable and with the right files, and went
   back. Nobody has confirmed yet that it works on a console.
+- 2.7.2 no longer depends on names and `system.json`, as the notes on sources say. It is not
+  released yet. With GitHub's real lists of all three sources it finds the same releases as
+  2.7.1, and it installed the real zips of 20261219.1 and 1.0.0 on a computer, the latter also
+  without its `system.json`. Not tried on a console.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
   were read correctly on 2026-12-29.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep

@@ -29,7 +29,7 @@ typedef struct {
 /// A release on GitHub. One with several zips counts as several.
 typedef struct {
     char source[SOURCE_NAME_SIZE];
-    char version[64];   ///< Its tag.
+    char version[64];   ///< Its tag, without a "v" before it.
     GithubFile file;    ///< The zip.
     char published[32]; ///< 2026-12-19T02:19:29Z
     double megabytes;
@@ -45,8 +45,8 @@ typedef struct {
 typedef struct {
     char name[256];
     char folder[256]; ///< What the zip has before "kaihen/": "sdcard/" in a release.
-    char version[64]; ///< From its system.json. The zip's name only matters when that has
-                      ///< a date, and the name a version from 1.0.0 on.
+    char version[64]; ///< From its system.json, or "unknown". The zip's name only matters
+                      ///< when that has none, or a date and the name none.
     double megabytes;
     bool latest;      ///< No other zip has a newer version.
     bool installed;   ///< The installed version.
