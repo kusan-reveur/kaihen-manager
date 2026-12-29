@@ -338,42 +338,20 @@ On 2026-12-29, before showing the app to others:
 - It builds without warnings with ounce-devkit in Docker (devkitA64 GCC 16.2.0, libounce
   20261127), on 2026-12-29. Upstream's source built the same way has the same section
   sizes as its released NRO.
-- The owner said on 2026-12-29, just after the release of 2.0.0, that it works on their Switch 2.
-  They did not say which functions they tried. Nothing is known about reloading from one fork
-  into another, reading the console's blacklist, the thread of the update check, or scrolling by
-  touch. `source/main.c` is not in the host test, so ask the owner about these before you rely
-  on them.
+- The owner tested the app on their Switch 2. After the release of 2.8.0, on 2026-12-29, they said
+  that they "tested all", when asked about installing 1.0.0, restoring a backup and the buttons of
+  plugins. They gave no details, such as which autoloader starts 1.0.0, or whether they changed from
+  one fork to another. `source/main.c` is not in the host test, so ask the owner about a function
+  before you rely on it, and after each change there.
 - The owner has updated this app many times, as they said on 2026-12-29, and does not need a test
   of updating from older versions before a release. `test.sh` still covers `source/manager.c`.
-- 2.1.0, with the plugins, 2.2.0, with the buttons in their rows, and 2.3.0, with their versions,
-  were released on 2026-12-29 before anybody confirmed that they work on a console. The README and
-  the release notes say so: change the README when the owner has confirmed it. The host test
-  covers `source/plugins.c`, but not what `source/main.c` asks HEN. The code of 1.4.0, 1.5.0,
-  2.0.0, 2.1.0 and 2.2.0 updated to the released 2.3.0 on a computer.
-- 2.4.0, with Ultrahand, was released on 2026-12-29 too. Ultrahand's real list of releases was read
-  correctly, and gave the prerelease 2.7.0. The installation was only tested with made-up zips that
-  have the names of the real one's files, not with the real one or on a console.
-- 2.4.1, with all buttons in Ultrahand's row, was released on 2026-12-29 too. Nobody has confirmed
-  yet that these buttons work on a console.
-- 2.5.0, with the Info page, was released on 2026-12-29 too. Nobody has confirmed yet that the page
-  works on a console, or that a phone reads the code from its screen.
-- 2.6.0, with Home Tiles and the blocked Plugins screen, was released on 2026-12-29 too. The
-  real list of releases was read correctly, and gave 0.2.0. The installation was only tested with
-  made-up files, not with the real ones or on a console.
-- 2.7.0 warns about SeedSwap's plugin, no longer asks for a needless console restart, finds kaiHEN
-  1.0.0 and warns about its autoloader, and installs hbmenu. It was released on 2026-12-29, and
-  2.6.1 never was: the owner had two builds with that number. Nobody has confirmed yet that
-  installing 1.0.0 or hbmenu works on a console; the owner wants to check that. It
-  refused the real `kaihen_1_0_0.zip`, as the owner found.
-- 2.7.1 installs that zip, and was released on 2026-12-29 too. On a computer, the host test
-  installed the real one over the real 20261219.1, reloadable and with the right files, and went
-  back. Nobody has confirmed yet that it works on a console.
-- 2.8.0 no longer depends on names and `system.json`, as the notes on sources say, and no longer
-  installs Home Tiles. It was released on 2026-12-29 too. 2.7.2 never was, but the owner had a
-  build of it.
-  With GitHub's real lists of all three sources it finds the same releases as 2.7.1, and it
-  installed the real zips of 20261219.1 and 1.0.0 on a computer, the latter also without its
-  `system.json`. Not tried on a console.
+- Released, all on 2026-12-29: 1.4.0, 1.5.0, 2.0.0, 2.1.0 (plugins), 2.2.0 (their buttons), 2.3.0
+  (their versions), 2.4.0 (Ultrahand), 2.4.1, 2.5.0 (Info page), 2.6.0 (Home Tiles), 2.7.0 (hbmenu,
+  finds 1.0.0), 2.7.1 (installs 1.0.0) and 2.8.0 (looks into zips, Home Tiles is out). 2.6.1 and
+  2.7.2 never were, but the owner had builds of them. `git log` says what each one changed.
+- On a computer, the real zips of 20261219.1 and 1.0.0 were installed over each other and went back,
+  and GitHub's real lists of all three sources and of Ultrahand were read correctly. The host test
+  itself only has made-up files.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
   were read correctly on 2026-12-29.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep

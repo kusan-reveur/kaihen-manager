@@ -5,7 +5,7 @@
 > [!WARNING]
 > **This is beta software. It can break your console. Use it at your own risk.**
 >
-> It changes the files of a homebrew enabler. Version 2.0.0 works on the author's Switch 2; the Plugins screen came later, and nobody has confirmed yet that it works on a console. Nobody has tried the app on other consoles, and its automatic tests run on a computer. Nobody is liable for a console that no longer starts, a ban, or lost data. There is no warranty: see the [license](LICENSE). Copy the SD card's `kaihen` folder to a computer before you try it.
+> It changes the files of a homebrew enabler. The author tested version 2.8.0 on their own Switch 2, and it works there. We know of nobody who has tried it on another console, and its automatic tests run on a computer. Nobody is liable for a console that no longer starts, a ban, or lost data. There is no warranty: see the [license](LICENSE). Copy the SD card's `kaihen` folder to a computer before you try it.
 
 > [!IMPORTANT]
 > **We do not develop or provide kaiHEN, and are not affiliated with it.** This is an independent app. It downloads kaiHEN from the GitHub releases of its own developers, or of the fork that you choose. We do not check, change or support what they publish. We are not affiliated with those projects, KaiHEN Updater, Nintendo, or the makers of the games named here either.
