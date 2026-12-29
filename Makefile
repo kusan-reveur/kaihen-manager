@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
-# KaiHEN Updater: a homebrew app that updates kaiHEN and reloads it without a
+# KaiHEN Manager: a homebrew app that updates kaiHEN and reloads it without a
 # restart of the console.
 #   make REPOSITORY=NAME/kaihen   updates from a fork's releases
 DEVKITPRO ?= /opt/devkitpro
@@ -19,7 +19,7 @@ CFLAGS := $(ARCH) -std=gnu11 -O2 -Wall -Wextra -Werror -ffunction-sections \
 LDFLAGS := $(ARCH) -specs=$(OUT)/switch.specs -Wl,--gc-sections
 LIBS := -L$(LIBOUNCE)/lib -L$(PORTLIBS)/lib -ljson-c -lminizip -lz -lounce_core -lm
 
-all: $(OUT)/kaihen-updater.nro
+all: $(OUT)/kaihen-manager.nro
 
 $(OUT):
 	mkdir -p $@
@@ -36,14 +36,14 @@ $(OUT)/update.o: $(OUT)/repository
 $(OUT)/%.o: source/%.c | $(OUT)
 	$(PREFIX)gcc $(CFLAGS) -c $< -o $@
 
-$(OUT)/kaihen-updater.elf: $(OBJECTS) $(OUT)/switch.specs
+$(OUT)/kaihen-manager.elf: $(OBJECTS) $(OUT)/switch.specs
 	$(PREFIX)gcc $(LDFLAGS) $(OBJECTS) $(LIBS) -o $@
 
-$(OUT)/kaihen-updater.nacp: Makefile | $(OUT)
-	$(DEVKITPRO)/tools/bin/nacptool --create "KaiHEN Updater" "kaiHEN" "$(VERSION)" $@
+$(OUT)/kaihen-manager.nacp: Makefile | $(OUT)
+	$(DEVKITPRO)/tools/bin/nacptool --create "KaiHEN Manager" "kaiHEN" "$(VERSION)" $@
 
-$(OUT)/kaihen-updater.nro: $(OUT)/kaihen-updater.elf $(OUT)/kaihen-updater.nacp icon.jpg
-	$(DEVKITPRO)/tools/bin/elf2nro $< $@ --nacp=$(OUT)/kaihen-updater.nacp --icon=icon.jpg
+$(OUT)/kaihen-manager.nro: $(OUT)/kaihen-manager.elf $(OUT)/kaihen-manager.nacp icon.jpg
+	$(DEVKITPRO)/tools/bin/elf2nro $< $@ --nacp=$(OUT)/kaihen-manager.nacp --icon=icon.jpg
 
 clean:
 	rm -rf $(OUT)

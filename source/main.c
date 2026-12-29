@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// KaiHEN Updater: updates kaiHEN, and replaces the running HEN without restarting
+// KaiHEN Manager: updates kaiHEN, and replaces the running HEN without restarting
 // the console. It stays open meanwhile, with the HOME Button blocked. When it
 // is closed all the same, it finishes an installation, and withdraws a reload
 // that has changed nothing yet.

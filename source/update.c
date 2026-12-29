@@ -26,7 +26,7 @@
 #ifndef REPOSITORY
 #define REPOSITORY "ouncebrew/kaihen"
 #endif
-#define WORK_FOLDER SD_ROOT "/kaihen/kaihen-updater"
+#define WORK_FOLDER SD_ROOT "/kaihen/kaihen-manager"
 #define ZIP_FILE WORK_FOLDER "/update.zip"
 #define NEW_FOLDER WORK_FOLDER "/new"
 #define OLD_FOLDER WORK_FOLDER "/old"

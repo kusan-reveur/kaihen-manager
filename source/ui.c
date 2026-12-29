@@ -269,7 +269,7 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
         for (size_t x = 0; x < UI_WIDTH; x++) pixels[y * stride + x] = UI_BACKGROUND;
 
     const int center = UI_WIDTH / 2;
-    drawText(60, 74, 40, UI_TEXT, "KaiHEN Updater");
+    drawText(60, 74, 40, UI_TEXT, "KaiHEN Manager");
     char version[96] = "kaiHEN ";
     strncat(version, view->installed, sizeof(version) - strlen(version) - 1);
     drawText(UI_WIDTH - 60 - textWidth(version, 24), 72, 24, UI_SOFT, version);

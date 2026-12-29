@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// Runs the updater against a server and a folder in place of the SD card, or
+// Runs KaiHEN Manager against a server and a folder in place of the SD card, or
 // writes the screens as PPM pictures. See test.sh.
 #define OPENSSL_SUPPRESS_DEPRECATED
 #include <stdio.h>

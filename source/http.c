@@ -248,7 +248,7 @@ static bool request(char* url, HttpSink sink, void* context, bool* redirected, c
 
     static char line[MAX_URL + 512];
     const int length = snprintf(line, sizeof(line),
-        "GET %s HTTP/1.1\r\nHost: %s%s%s\r\nUser-Agent: KaiHEN-Updater\r\nAccept: */*\r\n"
+        "GET %s HTTP/1.1\r\nHost: %s%s%s\r\nUser-Agent: KaiHEN-Manager\r\nAccept: */*\r\n"
         "Connection: close\r\n\r\n", target.path, target.host,
         strcmp(target.port, target.tls ? "443" : "80") ? ":" : "",
         strcmp(target.port, target.tls ? "443" : "80") ? target.port : "");

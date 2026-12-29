@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# Tests the updater on the host. Needs gcc, python3, unzip, json-c, minizip and
+# Tests KaiHEN Manager on the host. Needs gcc, python3, unzip, json-c, minizip and
 # OpenSSL.
 #   sh test.sh KAIHEN_RELEASE_ZIP
 set -eu
@@ -46,7 +46,7 @@ check() {
         *"$2"*) echo "ok: $1" ;;
         *) echo "FAILED: $1: $result"; exit 1 ;;
     esac
-    [ ! -e sd/kaihen/kaihen-updater ] || { echo "FAILED: $1: files left over"; exit 1; }
+    [ ! -e sd/kaihen/kaihen-manager ] || { echo "FAILED: $1: files left over"; exit 1; }
 }
 unchanged() {
     [ "$(cat sd/kaihen/bin/hen/main)" = old ] || { echo "FAILED: HEN changed"; exit 1; }
