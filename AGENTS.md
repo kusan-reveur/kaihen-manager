@@ -318,6 +318,17 @@ empty folder) with a Japanese font, such as macOS's Hiragino Sans W4, whose `.tt
 `/System/Library/Fonts` has a Japanese name. Look at `unread.ppm` too: it has the longest
 blacklist line. `drawFooter` and `drawBlacklist` measure the space that they have.
 
+## Features that the owner decided on
+
+On 2026-12-29, before showing the app to others:
+
+- No problem report and no log for now. Questions about kaiHEN belong to its own developers, and
+  the owner handles what people report about this app. Add logs when such reports need them.
+- Mods for games (`/kaihen/contents`) do not belong in this app. The owner thinks of another app
+  for that.
+- Suggested, and neither wanted nor refused yet: a check and repair of kaiHEN's files, a screen for
+  `kaihen.ini`, and updates of plugins from repositories that the user adds.
+
 ## State
 
 - The repository is public since 2026-12-29. Its owner made it for their own use.
