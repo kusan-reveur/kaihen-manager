@@ -16,6 +16,8 @@
 #define BEGIN_SECONDS 15
 /// After this long without an end, the user gets the HOME Button back.
 #define RELOAD_SECONDS 120
+/// How long the exit to hbmenu waits for the look for updates to end.
+#define CLOSE_SECONDS 3
 
 /// 1 makes the exit close the whole program, not return to hbmenu.
 u32 __nx_applet_exit_mode = 0;
@@ -63,6 +65,20 @@ static Backup g_backup;
 /// This app's file, or empty, and the release that can replace it.
 static char g_app[MAX_PATH_LENGTH];
 static ManagerRelease g_app_release;
+/// The latest releases, for the menu. The thread that looks for them beside the
+/// menu writes this, then the worker thread, and the screen's thread reads it while
+/// neither runs.
+static struct {
+    char source[SOURCE_NAME_SIZE]; ///< Where to look for kaiHEN.
+    UpdateRelease release;
+    ManagerRelease app;
+    bool release_known, app_known, app_newer;
+    bool look_for_app; ///< This look asks about this app too.
+} g_latest;
+/// That thread runs. Under g_lock.
+static bool g_looking;
+/// It shall end soon. Under g_lock.
+static bool g_stop_looking;
 static Service g_hen;
 static Result g_hen_result;
 
@@ -104,6 +120,89 @@ static void finish(bool good, bool exit_home, const char* title, const char* tex
         g_worker.finished = true;
     }
     mutexUnlock(&g_lock);
+}
+
+//-----------------------------------------------------------------------------
+// The look for updates beside the menu
+//-----------------------------------------------------------------------------
+
+static bool isLooking(void) {
+    mutexLock(&g_lock);
+    const bool result = g_looking;
+    mutexUnlock(&g_lock);
+    return result;
+}
+
+static void stopLooking(void) {
+    mutexLock(&g_lock);
+    g_stop_looking = true;
+    mutexUnlock(&g_lock);
+}
+
+static void ignoreProgress(const char* title, const char* text, float fraction) {
+    (void)title;
+    (void)text;
+    (void)fraction;
+}
+
+/// Only asks GitHub. The rest of what an update check needs, such as the chosen
+/// source, belongs to the screen's thread. A failure is no news: the console may
+/// be offline.
+static void lookMain(void* argument) {
+    (void)argument;
+    static char error[512];
+    if (R_SUCCEEDED(socketInitializeDefault())) {
+        g_latest.release_known = updateLatest(GITHUB_SERVER, g_latest.source, &g_latest.release,
+                                              error, sizeof(error));
+        mutexLock(&g_lock);
+        const bool stop = g_stop_looking;
+        mutexUnlock(&g_lock);
+        if (!stop && g_latest.look_for_app) {
+            const UpdateResult result = managerCheck(GITHUB_SERVER, ignoreProgress, &g_latest.app,
+                                                     error, sizeof(error));
+            g_latest.app_known = result != UpdateResult_Failed;
+            g_latest.app_newer = result == UpdateResult_Available;
+        }
+        socketExit();
+    }
+    mutexLock(&g_lock);
+    g_looking = false;
+    mutexUnlock(&g_lock);
+}
+
+static Thread g_look_thread;
+static bool g_look_open;
+
+/// Only while isLooking says no.
+static void closeLook(void) {
+    if (!g_look_open) return;
+    threadWaitForExit(&g_look_thread);
+    threadClose(&g_look_thread);
+    g_look_open = false;
+}
+
+/// Only after closeLook.
+static void startLook(const char* source) {
+    snprintf(g_latest.source, sizeof(g_latest.source), "%s", source);
+    g_latest.release_known = false;
+    g_latest.look_for_app = !g_latest.app_known;
+    g_stop_looking = false;
+    g_looking = true;
+    g_look_open = R_SUCCEEDED(threadCreate(&g_look_thread, lookMain, NULL, NULL, 0x20000, 0x2c,
+                                           -2));
+    if (g_look_open && R_SUCCEEDED(threadStart(&g_look_thread))) return;
+    if (g_look_open) threadClose(&g_look_thread);
+    g_look_open = g_looking = false;
+}
+
+/// Before the program ends. hbmenu takes its memory back, so when the thread takes
+/// too long, the whole program closes instead.
+static void endLook(void) {
+    stopLooking();
+    for (int i = 0; !__nx_applet_exit_mode && isLooking() && i < CLOSE_SECONDS * 100; i++)
+        svcSleepThread(10000000);
+    if (isLooking()) __nx_applet_exit_mode = 1;
+    else closeLook();
 }
 
 /// For the worker thread, about a kaiHEN that needs a restart. Reads the lists
@@ -323,20 +422,25 @@ static void describeRelease(char* text, size_t size) {
     updateInstalledSource(source, sizeof(source));
     char change[256] = "";
     if (source[0] && !sourceSame(source, g_release.source))
-        snprintf(change, sizeof(change), "It replaces kaiHEN %s from %s.\n", installed, source);
+        snprintf(change, sizeof(change), "It replaces kaiHEN %s from %s.", installed, source);
     else if (g_release.older)
-        snprintf(change, sizeof(change), "It is older than the installed version.\n");
+        snprintf(change, sizeof(change), "It is older than the installed version.");
     else if (g_release.installed || g_release.same_version)
-        snprintf(change, sizeof(change), "This version is installed already.\n");
-    snprintf(text, size, "From %s, %.1f MB.\n%s"
-             "The installed kaiHEN is backed up first.\n"
-             "All plugins will be restarted. If it has no hot reload, the console must be too.",
+        snprintf(change, sizeof(change), "This version is installed already.");
+    snprintf(text, size, "From %s, %.1f MB. %s\n"
+             "The installed kaiHEN is backed up first. All plugins will be restarted.\n"
+             "If it has no hot reload, the console must be restarted too.",
              g_release.source, g_release.megabytes, change);
 }
 
 static void checkForUpdate(void) {
     char text[640];
-    switch (updateCheck(GITHUB_SERVER, showProgress, &g_release, &g_info)) {
+    const UpdateResult result = updateCheck(GITHUB_SERVER, showProgress, &g_release, &g_info);
+    if (result != UpdateResult_Failed) {
+        g_latest.release = g_release;
+        g_latest.release_known = true;
+    }
+    switch (result) {
     case UpdateResult_Available:
         describeRelease(text, sizeof(text));
         char title[64];
@@ -362,7 +466,14 @@ static void checkForApp(void) {
                "card. Put it in /switch.");
         return;
     }
-    switch (managerCheck(GITHUB_SERVER, showProgress, &g_app_release, text, sizeof(text))) {
+    const UpdateResult result = managerCheck(GITHUB_SERVER, showProgress, &g_app_release, text,
+                                             sizeof(text));
+    if (result != UpdateResult_Failed) {
+        g_latest.app = g_app_release;
+        g_latest.app_known = true;
+        g_latest.app_newer = result == UpdateResult_Available;
+    }
+    switch (result) {
     case UpdateResult_Available:
         snprintf(title, sizeof(title), "KaiHEN Manager %s is available", g_app_release.version);
         snprintf(text, sizeof(text), "You have %s. The new one has %.1f MB.\n"
@@ -405,6 +516,10 @@ static void listReleases(void) {
 
 static void workerMain(void* argument) {
     (void)argument;
+    // Sockets are for one thread at a time, and none may be open during a reload.
+    stopLooking();
+    if (isLooking()) showProgress("Finishing the check for updates", "", -1);
+    while (isLooking()) svcSleepThread(10000000);
     if (g_job == Job_Reload) {
         reload("");
         return;
@@ -601,6 +716,45 @@ static void showList(UiView* view, List list) {
     view->screen = UiScreen_List;
 }
 
+/// Says in the menu what is known about updates.
+static void showLatest(UiView* view) {
+    static char update[128], app[96];
+    view->update = view->app_update = NULL;
+    view->update_ready = view->app_update_ready = false;
+    if (isLooking()) {
+        view->update = "Checking for an update";
+        if (g_latest.look_for_app) view->app_update = view->update;
+        return;
+    }
+    if (g_latest.release_known && sourceSame(g_latest.release.source, view->source)) {
+        view->update_ready = updateCompare(&g_latest.release) == UpdateResult_Available;
+        if (view->update_ready)
+            snprintf(update, sizeof(update), "kaiHEN %.48s is available", g_latest.release.version);
+        else
+            snprintf(update, sizeof(update), "Up to date with %.48s", view->source);
+        view->update = update;
+    }
+    if (g_latest.app_known) {
+        view->app_update_ready = g_latest.app_newer;
+        snprintf(app, sizeof(app), view->app_update_ready ? "KaiHEN Manager %s is available"
+                 : "KaiHEN Manager %s is up to date",
+                 view->app_update_ready ? g_latest.app.version : managerVersion());
+        view->app_update = app;
+    }
+}
+
+/// Whether the menu says all there is to say. Only while isLooking says no.
+static bool latestKnown(const UiView* view) {
+    return g_latest.app_known && g_latest.release_known &&
+        sourceSame(g_latest.release.source, view->source);
+}
+
+/// For a question, the release's notes, or "".
+static void showNotes(UiView* view, const char* notes) {
+    view->note_count = uiSetNotes(notes);
+    view->first_note = 0;
+}
+
 static void showMenu(UiView* view, unsigned selected) {
     static char source[SOURCE_NAME_SIZE];
     snprintf(source, sizeof(source), "%s", sourceSelected());
@@ -609,6 +763,7 @@ static void showMenu(UiView* view, unsigned selected) {
     view->footer = NULL;
     view->selected = selected;
     view->screen = UiScreen_Menu;
+    showLatest(view);
 }
 
 /// The installed version, and whose it is.
@@ -630,6 +785,7 @@ static void askAboutRelease(UiView* view) {
     view->text = text;
     view->button = "Download and install";
     view->other = "Cancel";
+    showNotes(view, g_release.notes);
     view->selected = 0;
     view->screen = UiScreen_Offer;
 }
@@ -649,6 +805,7 @@ static bool askAboutBackup(UiView* view) {
     view->text = text;
     view->button = "Restore";
     view->other = "Cancel";
+    showNotes(view, "");
     view->selected = 0;
     view->footer = NULL;
     view->screen = UiScreen_Offer;
@@ -669,6 +826,7 @@ static void askAboutZip(UiView* view) {
     view->text = text;
     view->button = "Keep zip and install";
     view->other = "Delete zip and install";
+    showNotes(view, "");
     view->selected = 0;
     view->screen = UiScreen_Offer;
 }
@@ -688,7 +846,14 @@ static void showBlacklist(UiView* view, const Blacklist* blacklist) {
     view->screen = UiScreen_Result;
 }
 
-/// The user came back: the console can have downloaded another list.
+/// Scrolls the notes: to a line, as far as there are any.
+static void scrollNotes(UiView* view, int first) {
+    const int last = (int)view->note_count - UI_NOTE_ROWS;
+    if (first > last) first = last;
+    view->first_note = first > 0 ? (unsigned)first : 0;
+}
+
+/// The user came back: the console can have downloaded another list, or be online now.
 static void onFocus(AppletHookType hook, void* check) {
     if (hook == AppletHookType_OnFocusState && appletGetFocusState() == AppletFocusState_InFocus)
         *(bool*)check = true;
@@ -705,6 +870,13 @@ static void runScreen(Framebuffer* framebuffer) {
     unsigned list_row = 0;
     // What the offer on the screen starts.
     int offered = Job_Check;
+    // Where a finger began to pull the notes, and the topmost line then.
+    bool pulling = false;
+    int pull_y = 0, pull_first = 0;
+    // Look for updates once nothing else does.
+    bool look = true;
+    PadRepeater repeater;
+    padRepeaterInitialize(&repeater, 20, 3);
     PadState pad;
     padConfigureInput(8, HidNpadStyleSet_NpadStandard);
     padInitializeAny(&pad);
@@ -728,16 +900,36 @@ static void runScreen(Framebuffer* framebuffer) {
         }
         padUpdate(&pad);
         const u64 down = padGetButtonsDown(&pad);
+        padRepeaterUpdate(&repeater, padGetButtons(&pad) &
+                          (HidNpadButton_AnyUp | HidNpadButton_AnyDown));
+        const u64 scroll = down | padRepeaterGetButtons(&repeater);
         HidTouchScreenState touch = {0};
         hidGetTouchScreenStates(&touch, 1);
         const int tapped = touch.count && !touched
             ? uiButtonAt(&view, (int)touch.touches[0].x, (int)touch.touches[0].y) : -1;
+        if (!touched) {
+            pulling = touch.count && uiIsOnNotes(&view, (int)touch.touches[0].x,
+                                                 (int)touch.touches[0].y);
+            if (pulling) pull_y = (int)touch.touches[0].y;
+            pull_first = (int)view.first_note;
+        }
         touched = touch.count != 0;
         const bool pressed = (down & HidNpadButton_A) || tapped >= 0;
 
         if (view.screen == UiScreen_Menu) {
             // The worker thread does not run now, so nothing else reads them.
             if (check || (down & HidNpadButton_Y)) blacklistCheck(&blacklist);
+            if (!isLooking()) {
+                if (g_look_open) {
+                    closeLook();
+                    showLatest(&view);
+                }
+                if (look || (check && !latestKnown(&view))) {
+                    startLook(view.source);
+                    showLatest(&view);
+                    look = false;
+                }
+            }
             check = false;
             if (down & HidNpadButton_Plus) break;
             if ((down & HidNpadButton_AnyUp) && view.selected) view.selected--;
@@ -770,6 +962,7 @@ static void runScreen(Framebuffer* framebuffer) {
                 showMenu(&view, list == List_Zips ? Job_FindZip :
                          list == List_Sources ? Job_ChooseSource :
                          list == List_Backups ? Job_ListBackups : Job_ListReleases);
+                check = true;
             } else if (pressed && list == List_Sources) {
                 unsigned count = 0;
                 const Source* sources = sourcesLoad(&count);
@@ -783,6 +976,7 @@ static void runScreen(Framebuffer* framebuffer) {
                     view.screen = UiScreen_Result;
                 } else {
                     showMenu(&view, Job_Check);
+                    look = isLooking() || !latestKnown(&view);
                 }
             } else if (pressed && list == List_Backups && !view.selected) {
                 if (startWorker(&thread, Job_Backup)) {
@@ -802,6 +996,11 @@ static void runScreen(Framebuffer* framebuffer) {
             }
         } else if (view.screen == UiScreen_Offer) {
             const bool zip = list == List_Zips;
+            if (scroll & HidNpadButton_AnyUp) scrollNotes(&view, (int)view.first_note - 1);
+            if (scroll & HidNpadButton_AnyDown) scrollNotes(&view, (int)view.first_note + 1);
+            if (pulling && touched)
+                scrollNotes(&view, pull_first +
+                            (pull_y - (int)touch.touches[0].y) / UI_NOTE_STEP);
             if (down & HidNpadButton_AnyLeft) view.selected = 0;
             if (down & HidNpadButton_AnyRight) view.selected = 1;
             if (tapped >= 0) view.selected = (unsigned)tapped;
@@ -814,6 +1013,7 @@ static void runScreen(Framebuffer* framebuffer) {
                 view.selected = list_row;
             } else if (cancel) {
                 showMenu(&view, offered == Job_InstallApp ? Job_CheckApp : Job_Check);
+                check = true;
             } else if (pressed && startWorker(&thread, offered)) {
                 appletSetAutoSleepDisabled(true);
                 view.screen = UiScreen_Busy;
@@ -878,6 +1078,8 @@ static void runScreen(Framebuffer* framebuffer) {
                 view.selected = 0;
                 view.screen = worker.offer ? UiScreen_Offer : UiScreen_Result;
                 offered = worker.offer;
+                showNotes(&view, offered == Job_InstallApp ? g_app_release.notes :
+                          offered == Job_Install ? g_release.notes : "");
                 list = (List)worker.list;
                 if (list != List_None) showList(&view, list);
             }
@@ -891,6 +1093,7 @@ static void runScreen(Framebuffer* framebuffer) {
     }
     blockHome(false);
     appletUnhook(&focus);
+    endLook();
 }
 
 int main(int argc, char** argv) {

@@ -10,9 +10,10 @@
 
 Chooses, installs, updates and reloads [kaiHEN](https://github.com/ouncebrew/kaihen) and its forks on Switch 2, without a computer and mostly without restarting the console.
 
-A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ouncebrew, renamed and changed since 2026-12-29. It adds the choice between forks and versions, backups, a check of Nintendo's blacklist, and updates of the app itself.
+A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ouncebrew, renamed and changed since 2026-12-29. It adds the choice between forks and versions, backups, a check of Nintendo's blacklist, release notes, and updates of the app itself.
 
-<img src="screenshots/menu.png" width="49%" alt="The menu, with the blacklist's status at the top right"> <img src="screenshots/releases.png" width="49%" alt="The list of a fork's releases">
+<img src="screenshots/menu.png" width="49%" alt="The menu, with an available update, and the blacklist's status at the top right"> <img src="screenshots/update.png" width="49%" alt="An update with its release notes">
+<img src="screenshots/releases.png" width="49%" alt="The list of a fork's releases"> <img src="screenshots/sources.png" width="49%" alt="The list of sources">
 <img src="screenshots/backups.png" width="49%" alt="The list of backups"> <img src="screenshots/blacklist.png" width="49%" alt="What the blacklist says about each game">
 
 (Drawn on a computer by the app's own code, with example data. The console's font and button symbols look a little different.)
@@ -29,9 +30,17 @@ Copy `kaihen-manager.nro` to `/switch/` on the SD card and open it from hbmenu. 
 - **Reload kaiHEN:** use it after replacing kaiHEN's files yourself.
 - **Update this app:** gets the latest release of KaiHEN Manager, checks it, replaces the app's own file and opens it again. kaiHEN stays as it is.
 
-To add a fork, write its `OWNER/NAME` on a line of `/config/kaihen-manager/sources.txt` on the SD card. It needs GitHub releases with a zip of kaiHEN's files. **A kaiHEN can do anything on your console, so only add forks of people that you trust.**
-
 To reload without a restart, both the running kaiHEN and the new one need [hot reload](https://github.com/ouncebrew/kaihen/pull/65). A release without it is installed too, and the app then asks for a restart of the console.
+
+### Update check and release notes
+
+When the app opens, it asks GitHub for the latest release of kaiHEN from the chosen source, and of the app itself. The menu says under **Check for update** and **Update this app** whether there is something new. You can use the menu meanwhile, and nothing is downloaded or installed without a question. Without a connection the menu just does not say anything about updates; the app asks again when you come back to it from the HOME Menu.
+
+Before every installation from GitHub, also of an older version, the app shows what the release's authors wrote about it. Scroll with Up and Down, or with a finger. Very long notes are cut off: the rest is on GitHub.
+
+### Sources
+
+To add a fork, write its `OWNER/NAME` on a line of `/config/kaihen-manager/sources.txt` on the SD card. It needs GitHub releases with a zip of kaiHEN's files. **A kaiHEN can do anything on your console, so only add forks of people that you trust.**
 
 ### Backups
 

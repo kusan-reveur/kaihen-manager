@@ -163,6 +163,7 @@ static unsigned readRelease(json_object* object, const char* source, UpdateRelea
             release->file = file;
             release->megabytes = (double)file.size / 1e6;
             release->prerelease = prerelease;
+            notesRead(githubText(object, "body"), release->notes, sizeof(release->notes));
             count++;
         }
     return count;
@@ -471,22 +472,21 @@ UpdateResult updateInstallZip(const UpdateZip* zip, bool delete_zip, UpdateProgr
 // Installing from GitHub
 //-----------------------------------------------------------------------------
 
-UpdateResult updateCheck(const char* server, UpdateProgress progress, UpdateRelease* release,
-                         UpdateInfo* info) {
-    memset(info, 0, sizeof(*info));
-    const char* source = sourceSelected();
-    progress("Checking for an update", source, -1);
-    json_object* root = githubAsk(server, source, "releases/latest", info->error,
-                                  sizeof(info->error));
-    if (!root) return UpdateResult_Failed;
+bool updateLatest(const char* server, const char* source, UpdateRelease* release, char* error,
+                  size_t error_size) {
+    json_object* root = githubAsk(server, source, "releases/latest", error, error_size);
+    if (!root) return false;
     const unsigned found = readRelease(root, source, release, 0, 1);
     json_object_put(root);
-    if (!found) {
-        snprintf(info->error, sizeof(info->error),
+    if (!found)
+        snprintf(error, error_size,
                  "The latest release of %s has no kaiHEN zip that can be installed.", source);
-        return UpdateResult_Failed;
-    }
-    release->latest = true;
+    release->latest = found;
+    return found;
+}
+
+UpdateResult updateCompare(UpdateRelease* release) {
+    release->installed = release->same_version = release->older = false;
     compareReleases(release, 1);
     if (release->installed || release->same_version || release->older) return UpdateResult_Current;
     // Newer, from another source, or in place of one without a release's version.
@@ -495,6 +495,15 @@ UpdateResult updateCheck(const char* server, UpdateProgress progress, UpdateRele
     updateInstalledVersion(installed, sizeof(installed));
     return sourceInstalled(installed, &record) || isNewer(release->version, installed)
         ? UpdateResult_Available : UpdateResult_Current;
+}
+
+UpdateResult updateCheck(const char* server, UpdateProgress progress, UpdateRelease* release,
+                         UpdateInfo* info) {
+    memset(info, 0, sizeof(*info));
+    const char* source = sourceSelected();
+    progress("Checking for an update", source, -1);
+    return updateLatest(server, source, release, info->error, sizeof(info->error))
+        ? updateCompare(release) : UpdateResult_Failed;
 }
 
 /// The newest first. In the same release, the order stays.

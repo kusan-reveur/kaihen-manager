@@ -12,6 +12,8 @@
 #define UI_HEIGHT 720
 #define UI_MENU_BUTTONS 7
 #define UI_LIST_ROWS 5
+#define UI_NOTE_ROWS 10
+#define UI_NOTE_STEP 26 ///< The height of one of these rows.
 #define UI_RGB(r, g, b) (0xff000000u | (uint32_t)(b) << 16 | (uint32_t)(g) << 8 | (uint32_t)(r))
 
 #define UI_BACKGROUND UI_RGB(245, 245, 246)
@@ -37,6 +39,10 @@ typedef struct {
     const char* installed; ///< Installed version, top right.
     const char* source;    ///< UiScreen_Menu: where kaiHEN comes from.
     const char* app;       ///< UiScreen_Menu: this app's version.
+    const char* update;    ///< UiScreen_Menu: what is known about a new kaiHEN,
+    const char* app_update; ///< and about a new version of this app, or null.
+    bool update_ready;     ///< There is one: makes the text green.
+    bool app_update_ready;
     const char* footer;    ///< Bottom left, or null.
     const Blacklist* blacklist; ///< Shown below the installed version, or null.
     enum { UiScreen_Menu, UiScreen_Busy, UiScreen_List, UiScreen_Offer, UiScreen_Result } screen;
@@ -51,6 +57,8 @@ typedef struct {
     bool good;             ///< UiScreen_Result
     const char* button;    ///< UiScreen_Result, and UiScreen_Offer's first one.
     const char* other;     ///< UiScreen_Offer's second one.
+    unsigned note_count;   ///< UiScreen_Offer: what uiSetNotes returned, or 0.
+    unsigned first_note;   ///< The topmost line of the notes on the screen.
     double seconds;        ///< For the animations.
 } UiView;
 
@@ -58,5 +66,10 @@ typedef struct {
 bool uiInitialize(const void* text_font, const void* symbol_font);
 /// stride is in pixels.
 void uiDraw(uint32_t* pixels, size_t stride, const UiView* view);
+/// Breaks release notes into lines for the screen, and returns their number. The
+/// text must stay as it is until the next call.
+unsigned uiSetNotes(const char* notes);
+/// Whether the point is on the notes.
+bool uiIsOnNotes(const UiView* view, int x, int y);
 /// The button or row of the view at a point, or -1.
 int uiButtonAt(const UiView* view, int x, int y);

@@ -8,6 +8,7 @@
 #include "../source/blacklist.h"
 #include "../source/files.h"
 #include "../source/manager.h"
+#include "../source/notes.h"
 #include "../source/ui.h"
 #include "../source/update.h"
 
@@ -36,7 +37,7 @@ static void* readFont(const char* path) {
 
 static void writeScreen(const char* path, UiView view) {
     static uint32_t pixels[UI_WIDTH * UI_HEIGHT];
-    view.installed = "20261219.1 by SeanHeuc";
+    view.installed = "20261208.1 by SeanHeuc";
     view.source = "SeanHeuc/kaihen";
     view.app = managerVersion();
     view.seconds = 1.3;
@@ -77,6 +78,37 @@ int main(int argc, char** argv) {
                    releases[i].installed ? " installed" : "",
                    releases[i].same_version ? " same" : "", releases[i].older ? " older" : "");
         printf("count %u error \"%s\"\n", count, info.error);
+        return 0;
+    }
+    // latest SERVER SOURCE: as the look beside the menu, then compares.
+    if (argc == 4 && !strcmp(argv[1], "latest")) {
+        static UpdateRelease release;
+        char error[512] = "";
+        const bool found = updateLatest(argv[2], argv[3], &release, error, sizeof(error));
+        printf("%s %s %d %s error \"%s\"\n", found ? "found" : "nothing", release.version,
+               found ? (int)updateCompare(&release) : -1, release.source, error);
+        return 0;
+    }
+    // notes FILE: what is shown of GitHub's text. "#" begins a heading.
+    // notes SERVER kaihen|app: of the latest release.
+    if ((argc == 3 || argc == 4) && !strcmp(argv[1], "notes")) {
+        static UpdateRelease release;
+        static ManagerRelease app;
+        char error[512] = "";
+        char* notes = release.notes;
+        if (argc == 3) {
+            char* markdown = readText(argv[2], 0x100000);
+            if (!markdown) return 2;
+            notesRead(markdown, notes, NOTES_SIZE);
+            free(markdown);
+        } else if (!strcmp(argv[3], "app")) {
+            managerCheck(argv[2], progress, &app, error, sizeof(error));
+            notes = app.notes;
+        } else {
+            updateLatest(argv[2], sourceSelected(), &release, error, sizeof(error));
+        }
+        for (char* c = notes; *c; c++) if (*c == NOTES_HEADING) *c = '#';
+        printf("%s\nbytes %zu%s\n", notes, strlen(notes), error);
         return 0;
     }
     // install SERVER FILE
@@ -235,9 +267,38 @@ int main(int argc, char** argv) {
         blacklistDescribe(&blocked, details, sizeof(details));
         blacklistAdvice(&blocked, advice + strlen(advice), sizeof(advice) - strlen(advice));
         writeScreen("menu.ppm", (UiView){.screen = UiScreen_Menu,
-            .blacklist = &blocked});
-        writeScreen("unblocked.ppm", (UiView){.screen = UiScreen_Menu, .blacklist = &fine});
+            .blacklist = &blocked, .update = "kaiHEN 20261219.1 is available",
+            .update_ready = true, .app_update = "KaiHEN Manager " MANAGER_VERSION " is up to date"});
+        writeScreen("unblocked.ppm", (UiView){.screen = UiScreen_Menu, .blacklist = &fine,
+            .update = "Checking for an update", .app_update = "Checking for an update"});
         writeScreen("unread.ppm", (UiView){.screen = UiScreen_Menu, .blacklist = &unread});
+        static char notes[NOTES_SIZE];
+        notesRead("## What changed from 20261208.1\n\n"
+            "- **Plugin folders:** each plugin has its own folder, `/kaihen/plugins/<name>/`, with an "
+            "optional `toolbox.json`. Loose files are moved into folders by themselves.\n"
+            "- **R as a game starts:** kaiHEN no longer freezes when R is held then.\n"
+            "- **bootstrap.bin** is in `/kaihen/bin` now. The old place still works.\n\n"
+            "### Still in this fork\n\n"
+            "- hbmenu from Switch 1 games\n- Shared libraries for homebrew\n\n"
+            "### Known problems\n\n- Files with names that are not in English do not show in "
+            "folders. They can still be opened.\n- Restart the console if another kaiHEN build "
+            "has run since the last restart.\n", notes, sizeof(notes));
+        writeScreen("update.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
+            .title = "kaiHEN 20261219.1 is available", .button = "Download and install",
+            .other = "Not now", .note_count = uiSetNotes(notes),
+            .text = "From SeanHeuc/kaihen, 21.0 MB. \n"
+                    "The installed kaiHEN is backed up first. All plugins will be restarted.\n"
+                    "If it has no hot reload, the console must be restarted too."});
+        // The text at its longest, and the notes' end.
+        const unsigned lines = uiSetNotes(notes);
+        writeScreen("update2.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
+            .title = "Install kaiHEN 20261201.1.sysprog", .button = "Download and install",
+            .other = "Cancel", .note_count = lines, .selected = 1,
+            .first_note = lines > UI_NOTE_ROWS ? lines - UI_NOTE_ROWS : 0,
+            .text = "From someone-with-a-long-name/kaihen-fork, 21.0 MB. It replaces kaiHEN "
+                    "20261227.chlorine from another-one-with-a-long-name/kaihen.\n"
+                    "The installed kaiHEN is backed up first. All plugins will be restarted.\n"
+                    "If it has no hot reload, the console must be restarted too."});
         writeScreen("blacklist.ppm", (UiView){.screen = UiScreen_Result, .blacklist = &blocked,
             .title = "Nintendo's blacklist 13", .text = details, .button = "OK"});
         writeScreen("app.ppm", (UiView){.screen = UiScreen_Offer,
@@ -254,11 +315,10 @@ int main(int argc, char** argv) {
             .blacklist = &blocked,
             .title = "kaiHEN 20261227.chlorine is available",
             .button = "Download and install", .other = "Not now",
-            .text = "From Ben216k/kaihen, 21.0 MB.\n"
-                    "It replaces kaiHEN 20261219.1 from SeanHeuc/kaihen.\n"
-                    "The installed kaiHEN is backed up first.\n"
-                    "All plugins will be restarted. If it has no hot reload, the console must "
-                    "be too."});
+            .text = "From Ben216k/kaihen, 21.0 MB. It replaces kaiHEN 20261208.1 from "
+                    "SeanHeuc/kaihen.\n"
+                    "The installed kaiHEN is backed up first. All plugins will be restarted.\n"
+                    "If it has no hot reload, the console must be restarted too."});
         static const UiRow sources[4] = {
             {"ouncebrew/kaihen", "", "", "The official kaiHEN"},
             {"SeanHeuc/kaihen", "Chosen", "Installed",
@@ -266,22 +326,24 @@ int main(int argc, char** argv) {
             {"Ben216k/kaihen", "", "", "A fork, by other people than the official kaiHEN"},
             {"someone-with-a-very-long-name/kaihen-fork", "", "", "A fork that you added"}};
         writeScreen("sources.ppm", (UiView){.screen = UiScreen_List, .rows = sources,
-            .row_count = 4, .title = "Choose where kaiHEN comes from", .selected = 1,
+            .blacklist = &blocked, .row_count = 4, .selected = 1,
+            .title = "Choose where kaiHEN comes from",
             .footer = "More can be added in " SOURCES_FILE " on the SD card."});
         static const UiRow backups[3] = {
             {"Back up now", "", "",
              "Copies the installed kaiHEN, without your settings, plugins and mods"},
-            {"kaiHEN 20261219.1", "Installed", "27.5 MB    2026-12-29 18:20",
-             "SeanHeuc/kaihen, in 0002-kaiHEN-20261219.1"},
+            {"kaiHEN 20261208.1", "Installed", "27.5 MB    2026-12-29 18:20",
+             "SeanHeuc/kaihen, in 0002-kaiHEN-20261208.1"},
             {"kaiHEN 20261201.1", "", "27.4 MB    2026-12-29 18:05",
              "Not installed by this app, in 0001-kaiHEN-20261201.1"}};
         writeScreen("backups.ppm", (UiView){.screen = UiScreen_List, .rows = backups,
             .blacklist = &blocked, .row_count = 3, .title = "Choose a backup to restore",
             .footer = "If kaiHEN no longer starts: " BACKUPS_FOLDER "/README.txt, on a computer"});
         static const UiRow releases[5] = {
-            {"kaiHEN 20261219.1", "Latest, Installed", "21.0 MB    2026-12-19",
+            {"kaiHEN 20261219.1", "Latest", "21.0 MB    2026-12-19",
              "kaiHEN-20261219.1.zip"},
-            {"kaiHEN 20261208.1", "", "21.0 MB    2026-12-08", "kaiHEN-20261208.1.zip"},
+            {"kaiHEN 20261208.1", "Installed", "21.0 MB    2026-12-08",
+             "kaiHEN-20261208.1.zip"},
             {"kaiHEN 20261202.1", "", "21.0 MB    2026-12-02", "kaiHEN-20261202.1.zip"},
             {"kaiHEN 20261201.2", "", "21.0 MB    2026-12-01", "kaiHEN-20261201.2.zip"},
             {"kaiHEN 20261201.1", "", "21.0 MB    2026-12-01",

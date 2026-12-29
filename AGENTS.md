@@ -15,6 +15,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `source/manager.c`: the updates of this app itself
 - `source/github.c`: asks GitHub's API, and downloads with a check of the SHA-256
 - `source/http.c`: a small HTTP client
+- `source/notes.c`: release notes, from GitHub's Markdown to plain lines
 - `source/blacklist.c`: whether Nintendo's blacklist blocks the games that start kaiHEN
 - `source/ui.c`: draws the screens
 - `tests/`, `test.sh`: the host test, which needs no console
@@ -67,17 +68,36 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   came later. They are in the backup that was made just before.
 - The SD card ignores case in names, so `hasFile` does too.
 
+## The update check beside the menu, and release notes
+
+- `lookMain` in `source/main.c` runs in a thread of its own when the app opens, when another
+  source is chosen, and when the menu comes back while something is not known yet. It only
+  asks GitHub, with `updateLatest` and `managerCheck`.
+- `source/sources.c` keeps its state in static variables and belongs to the screen's thread
+  while the menu is there. So `lookMain` gets the source's name, and `showLatest` compares the
+  release with the installed kaiHEN afterwards, with `updateCompare`.
+- `source/http.c` has static buffers, and sockets are for one thread at a time: the worker
+  thread waits until `lookMain` has ended. Nothing else may open sockets.
+- hbmenu takes the program's memory back at the exit. `endLook` waits up to 3 seconds, then
+  closes the whole program instead, as a slow server can make it.
+- A failure of this check is never shown: the console may be offline on purpose.
+- Each start costs two of the 60 questions per hour that GitHub allows an address.
+- `notesRead` turns the Markdown into plain lines, with a mark before headings. `uiSetNotes`
+  breaks them to the screen's width, and keeps pointers into the text. The notes are other
+  people's text: nothing in them may reach the screen as a control character.
+
 ## Updates of this app, and releases
 
 - The app asks `MANAGER` in the Makefile, `kusan-reveur/kaihen-manager`, for its latest
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 1.4.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 1.5.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
   drafts and prereleases.
+- Write what changed in its description, for users: the app shows it before the update.
 - Ask the owner before you publish one: every copy of the app then offers it.
 - `managerInstall` renames the old file to `kaihen-manager-old.nro`, then the new one into
   its place, and deletes the old one. After a power cut in between, hbmenu can open that.
@@ -156,5 +176,6 @@ the button symbols. The texts of `source/main.c` are copied into the example dat
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep
   it there. Only "has not been tested on a real console yet" can go once that is no longer true.
 - The icon is upstream's.
-- Opening the new version after an update of this app is untested as well.
+- Opening the new version after an update of this app is untested as well, and so are the
+  thread of the update check and scrolling by touch: `source/main.c` is not in the host test.
 - There is no CI. The first release is 1.4.0, of 2026-12-29.

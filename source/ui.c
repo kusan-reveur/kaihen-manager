@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "ui.h"
+#include "notes.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -30,13 +31,28 @@ static const Rect MenuButtons[UI_MENU_BUTTONS] = {
     {190, 415, 900, 67}, {190, 490, 900, 67}, {190, 565, 900, 67}};
 static const Rect Panel = {190, 170, 900, 340};
 static const Rect OfferButtons[] = {{190, 540, 435, 72}, {655, 540, 435, 72}};
+/// The same with release notes.
+static const Rect NotesPanel = {90, 116, 1100, 440};
+static const Rect NotesButtons[] = {{190, 568, 435, 66}, {655, 568, 435, 66}};
+static const Rect NotesArea = {120, 284, 1020, UI_NOTE_ROWS * UI_NOTE_STEP};
+#define NOTE_SIZE 20
+#define MAX_NOTE_LINE 240 ///< In bytes, without the last character.
 static const Rect FirstRow = {190, 164, 900, 84};
 #define ROW_STEP 94
 static const Rect CloseButton = {490, 540, 300, 72};
 
 static stbtt_fontinfo g_text_font, g_symbol_font;
-static Glyph g_glyphs[512];
+static Glyph g_glyphs[1024];
 static unsigned g_glyph_count;
+/// A line of the release notes, as wide as fits.
+typedef struct {
+    const char* text;
+    unsigned length;
+    int indent;
+    bool heading;
+} NoteLine;
+static NoteLine g_notes[1024];
+static unsigned g_note_count;
 static uint32_t* g_pixels;
 static size_t g_stride;
 
@@ -70,10 +86,12 @@ static uint32_t nextCodepoint(const char** text) {
     return value;
 }
 
+/// The glyph stays until the next call.
 static const Glyph* findGlyph(uint32_t codepoint, int size) {
     for (unsigned i = 0; i < g_glyph_count; i++)
         if (g_glyphs[i].codepoint == codepoint && g_glyphs[i].size == size) return &g_glyphs[i];
-    if (g_glyph_count == sizeof(g_glyphs) / sizeof(g_glyphs[0])) return NULL;
+    if (g_glyph_count == sizeof(g_glyphs) / sizeof(g_glyphs[0]))
+        while (g_glyph_count) stbtt_FreeBitmap(g_glyphs[--g_glyph_count].pixels, NULL);
 
     const stbtt_fontinfo* font = &g_text_font;
     if (!stbtt_FindGlyphIndex(font, (int)codepoint) &&
@@ -118,7 +136,8 @@ static void drawCentered(int x, int y, int size, uint32_t color, const char* tex
 }
 
 /// Draws centered lines, broken at spaces to fit the width.
-static void drawLines(int x, int y, int width, int size, uint32_t color, const char* text) {
+static void drawLines(int x, int y, int step, int width, int size, uint32_t color,
+                      const char* text) {
     char line[256] = "";
     while (*text) {
         const size_t word = strcspn(text, " \n");
@@ -132,14 +151,14 @@ static void drawLines(int x, int y, int width, int size, uint32_t color, const c
         longer[length + word] = '\0';
         if (used && textWidth(longer, size) > (float)width) {
             drawCentered(x, y, size, color, line);
-            y += size * 3 / 2;
+            y += step;
             memmove(longer, longer + length, word + 1);
         }
         strcpy(line, longer);
         text += word;
         if (*text == '\n' || !*text) {
             drawCentered(x, y, size, color, line);
-            y += size * 3 / 2;
+            y += step;
             line[0] = '\0';
         }
         if (*text) text++;
@@ -231,18 +250,20 @@ static void drawMenu(const UiView* view) {
     snprintf(from, sizeof(from), "Now: %.48s", view->source);
     snprintf(app, sizeof(app), "Now: KaiHEN Manager %.32s", view->app);
     const char* const texts[UI_MENU_BUTTONS][2] = {
-        {"Check for update", check},
+        {"Check for update", view->update ? view->update : check},
         {"Choose a version", choose},
         {"Change where kaiHEN comes from", from},
         {"Install from release zip", "A zip on the root of the SD card"},
         {"Backups", "Go back to the kaiHEN that you had, or back it up now"},
         {"Reload kaiHEN", "After replacing its files yourself. This restarts all plugins."},
-        {"Update this app", app}};
+        {"Update this app", view->app_update ? view->app_update : app}};
+    const bool ready[UI_MENU_BUTTONS] = {[0] = view->update_ready,
+                                         [UI_MENU_BUTTONS - 1] = view->app_update_ready};
     for (unsigned i = 0; i < UI_MENU_BUTTONS; i++) {
         const Rect r = MenuButtons[i];
         drawCard(r, view->selected == i);
         drawCentered(r.x + r.width / 2, r.y + 31, 27, UI_TEXT, texts[i][0]);
-        drawCentered(r.x + r.width / 2, r.y + 55, 19, UI_SOFT, texts[i][1]);
+        drawCentered(r.x + r.width / 2, r.y + 55, 19, ready[i] ? UI_GREEN : UI_SOFT, texts[i][1]);
     }
 }
 
@@ -250,6 +271,17 @@ static Rect rowRect(unsigned place) {
     Rect r = FirstRow;
     r.y += (int)place * ROW_STEP;
     return r;
+}
+
+/// Shows which of the rows are on the screen, when these are not all.
+static void drawScrollBar(Rect bar, unsigned first, unsigned shown, unsigned count) {
+    if (count <= shown) return;
+    const int height = bar.height;
+    fillRect(bar, 4, UI_LINE, 255);
+    bar.y += height * (int)first / (int)count;
+    bar.height = height * (int)shown / (int)count;
+    if (bar.height < 16) bar.height = 16;
+    fillRect(bar, 4, UI_SOFT, 255);
 }
 
 static void drawList(const UiView* view) {
@@ -264,13 +296,79 @@ static void drawList(const UiView* view) {
                  row->note);
         drawShortened((float)r.x + 28, r.y + 68, r.width - 56, 21, UI_SOFT, row->text);
     }
-    if (view->row_count <= UI_LIST_ROWS) return;
     const int height = (UI_LIST_ROWS - 1) * ROW_STEP + FirstRow.height;
-    Rect bar = {FirstRow.x + FirstRow.width + 20, FirstRow.y, 8, height};
-    fillRect(bar, 4, UI_LINE, 255);
-    bar.y += height * (int)view->first_row / (int)view->row_count;
-    bar.height = height * UI_LIST_ROWS / (int)view->row_count;
-    fillRect(bar, 4, UI_SOFT, 255);
+    drawScrollBar((Rect){FirstRow.x + FirstRow.width + 20, FirstRow.y, 8, height}, view->first_row,
+                  UI_LIST_ROWS, view->row_count);
+}
+
+static void addNote(const char* text, const char* end, int indent, bool heading) {
+    static const char Rest[] = "The rest is on GitHub.";
+    const unsigned limit = sizeof(g_notes) / sizeof(g_notes[0]);
+    if (g_note_count == limit) return;
+    g_notes[g_note_count] = g_note_count == limit - 1
+        ? (NoteLine){Rest, sizeof(Rest) - 1, 0, true}
+        : (NoteLine){text, (unsigned)(end - text), indent, heading};
+    g_note_count++;
+}
+
+unsigned uiSetNotes(const char* notes) {
+    g_note_count = 0;
+    while (*notes) {
+        const bool heading = *notes == NOTES_HEADING;
+        const char* at = notes + heading;
+        const char* end = at + strcspn(at, "\n");
+        int indent = 0;
+        for (; *at == ' '; at++) if (indent < 160) indent += NOTE_SIZE / 2;
+        // What follows an item's first line begins below its text.
+        const bool bullet = !strncmp(at, NOTES_BULLET, strlen(NOTES_BULLET));
+        const int hang = indent + (bullet ? (int)textWidth(NOTES_BULLET, NOTE_SIZE) : 0);
+        const char* word = at + (bullet ? strlen(NOTES_BULLET) : 0);
+        do {
+            // As much as fits, up to a space when there is one.
+            const char *next = at, *space = NULL;
+            float used = (float)indent;
+            while (next < end && next - at < MAX_NOTE_LINE) {
+                const char* here = next;
+                const Glyph* glyph = findGlyph(nextCodepoint(&next), NOTE_SIZE);
+                if (*here == ' ' && here > word) space = here;
+                if (glyph) used += glyph->advance;
+                if (used > (float)NotesArea.width && here > at) {
+                    next = here;
+                    break;
+                }
+            }
+            if (next < end && *next != ' ' && space) next = space;
+            addNote(at, next, indent, heading);
+            for (at = next; at < end && *at == ' '; at++) {}
+            word = at;
+            indent = hang;
+        } while (at < end);
+        notes = end + (*end != '\0');
+    }
+    return g_note_count;
+}
+
+/// The question with what the release's authors say about it.
+static void drawNotes(const UiView* view) {
+    const int center = UI_WIDTH / 2;
+    drawCard(NotesPanel, false);
+    drawCentered(center, NotesPanel.y + 42, 32, UI_TEXT, view->title);
+    drawLines(center, NotesPanel.y + 73, UI_NOTE_STEP, NotesArea.width, NOTE_SIZE, UI_SOFT,
+              view->text);
+    drawText((float)NotesArea.x, NotesArea.y - 14, NOTE_SIZE, UI_TEXT, "Release notes");
+    fillRect((Rect){NotesArea.x, NotesArea.y - 4, NotesArea.width, 2}, 0, UI_LINE, 255);
+    for (unsigned i = 0; i < UI_NOTE_ROWS && view->first_note + i < g_note_count; i++) {
+        const NoteLine* note = &g_notes[view->first_note + i];
+        char line[MAX_NOTE_LINE + 8];
+        memcpy(line, note->text, note->length);
+        line[note->length] = '\0';
+        drawText((float)(NotesArea.x + note->indent), NotesArea.y + 20 + (int)i * UI_NOTE_STEP,
+                 NOTE_SIZE, note->heading ? UI_BLUE : UI_TEXT, line);
+    }
+    drawScrollBar((Rect){NotesArea.x + NotesArea.width + 20, NotesArea.y, 8, NotesArea.height},
+                  view->first_note, UI_NOTE_ROWS, view->note_count);
+    drawButton(NotesButtons[0], view->selected == 0, 28, view->button);
+    drawButton(NotesButtons[1], view->selected == 1, 28, view->other);
 }
 
 static void drawProgress(const UiView* view) {
@@ -326,7 +424,7 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
     case UiScreen_Busy:
         drawCard(Panel, false);
         drawCentered(center, Panel.y + 80, 38, UI_TEXT, view->title);
-        drawLines(center, Panel.y + 150, Panel.width - 100, 25, UI_SOFT, view->text);
+        drawLines(center, Panel.y + 150, 37, Panel.width - 100, 25, UI_SOFT, view->text);
         drawProgress(view);
         hint = view->locked ? "Please wait. Do not turn off the console." : "Please wait.";
         break;
@@ -335,9 +433,16 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
         hint = "\xee\x83\xa0 Select    \xee\x83\xa1 Back";
         break;
     case UiScreen_Offer:
+        if (view->note_count) {
+            drawNotes(view);
+            hint = view->note_count > UI_NOTE_ROWS
+                ? "Up/Down Scroll    \xee\x83\xa0 Select    \xee\x83\xa1 Back"
+                : "\xee\x83\xa0 Select    \xee\x83\xa1 Back";
+            break;
+        }
         drawCard(Panel, false);
         drawCentered(center, Panel.y + 80, 38, UI_TEXT, view->title);
-        drawLines(center, Panel.y + 150, Panel.width - 100, 25, UI_SOFT, view->text);
+        drawLines(center, Panel.y + 150, 37, Panel.width - 100, 25, UI_SOFT, view->text);
         drawButton(OfferButtons[0], view->selected == 0, 30, view->button);
         drawButton(OfferButtons[1], view->selected == 1, 30, view->other);
         hint = "\xee\x83\xa0 Select    \xee\x83\xa1 Back";
@@ -345,7 +450,7 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
     case UiScreen_Result:
         drawCard(Panel, false);
         drawCentered(center, Panel.y + 80, 38, view->good ? UI_GREEN : UI_RED, view->title);
-        drawLines(center, Panel.y + 140, Panel.width - 100, 25, UI_SOFT, view->text);
+        drawLines(center, Panel.y + 140, 37, Panel.width - 100, 25, UI_SOFT, view->text);
         fillRect(CloseButton, 12, UI_BLUE, 255);
         drawCentered(center, CloseButton.y + 47, 32, UI_WHITE, view->button);
         hint = "\xee\x83\xa0 Select";
@@ -359,10 +464,14 @@ static bool contains(Rect r, int x, int y) {
     return x >= r.x && y >= r.y && x < r.x + r.width && y < r.y + r.height;
 }
 
+bool uiIsOnNotes(const UiView* view, int x, int y) {
+    return view->screen == UiScreen_Offer && view->note_count && contains(NotesArea, x, y);
+}
+
 int uiButtonAt(const UiView* view, int x, int y) {
     if (view->screen == UiScreen_Menu || view->screen == UiScreen_Offer) {
         const bool menu = view->screen == UiScreen_Menu;
-        const Rect* buttons = menu ? MenuButtons : OfferButtons;
+        const Rect* buttons = menu ? MenuButtons : view->note_count ? NotesButtons : OfferButtons;
         for (int i = 0; i < (menu ? UI_MENU_BUTTONS : 2); i++)
             if (contains(buttons[i], x, y)) return i;
     }

@@ -3,11 +3,13 @@
 #pragma once
 
 #include "github.h"
+#include "notes.h"
 #include "update.h"
 
 typedef struct {
     char version[32]; ///< Without a "v" before it.
     GithubFile file;
+    char notes[NOTES_SIZE];
 } ManagerRelease;
 
 /// This app's version.

@@ -56,6 +56,7 @@ UpdateResult managerCheck(const char* server, UpdateProgress progress, ManagerRe
     bool found = false;
     if (strlen(tag) < sizeof(release->version) && parseNumbers(tag, numbers)) {
         strcpy(release->version, tag);
+        notesRead(githubText(root, "body"), release->notes, sizeof(release->notes));
         json_object* files = githubFiles(root);
         for (size_t i = 0; files && !found && i < json_object_array_length(files); i++) {
             json_object* asset = json_object_array_get_idx(files, i);

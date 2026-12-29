@@ -7,6 +7,7 @@
 #include "backup.h"
 #include "files.h"
 #include "github.h"
+#include "notes.h"
 #include "sources.h"
 
 typedef enum {
@@ -36,6 +37,7 @@ typedef struct {
     bool installed;    ///< This app installed it, and it still is.
     bool same_version; ///< The installed one's origin is not known, but it has this version.
     bool older;        ///< Older than the installed one, as far as that is known.
+    char notes[NOTES_SIZE];
 } UpdateRelease;
 
 /// A zip with kaiHEN's files on the SD card's root.
@@ -61,7 +63,15 @@ void updateInstalledSource(char* source, size_t size);
 bool updateCanReload(void);
 
 /// Asks the server, which is GITHUB_SERVER except in the host test, for the
-/// chosen source's latest release. It changes nothing. Versions of different
+/// source's latest release. It reads nothing on the SD card, so it can run beside
+/// the menu.
+bool updateLatest(const char* server, const char* source, UpdateRelease* release, char* error,
+                  size_t error_size);
+/// Compares the latest release with the installed kaiHEN: UpdateResult_Available
+/// or UpdateResult_Current.
+UpdateResult updateCompare(UpdateRelease* release);
+
+/// Both, for the chosen source. It changes nothing. Versions of different
 /// sources say nothing about each other: when the installed kaiHEN is known to
 /// be from another source, the release is always available.
 UpdateResult updateCheck(const char* server, UpdateProgress progress, UpdateRelease* release,

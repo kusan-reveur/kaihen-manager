@@ -85,6 +85,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                      "browser_download_url": f"http://{self.headers['Host']}/none"}
             result.append({
                 "tag_name": tag, "prerelease": (folder / f"{tag}.pre").exists(),
+                "body": notes.read_text() if (notes := folder / f"{tag}.notes").exists() else None,
                 "published_at": published.strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "assets": [other] + [self.asset(path) for path in paths]})
         return sorted(result, key=lambda release: release["published_at"])

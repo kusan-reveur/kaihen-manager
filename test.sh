@@ -260,6 +260,17 @@ run "installs an older one" 'result 3 version 20261208.1 locked 1 error ""' \
 rows
 check "marks only the installed zip" "[kaiHEN-20261220.zip] 20261220 pre [kaiHEN-20261219.1.zip] 20261219.1 latest [kaiHEN-20261208.1.zip] 20261208.1 installed [kaiHEN-20261208.1-variant.zip] 20261208.1 "
 run "offers the newer one again" 'result 2 source SeanHeuc/kaihen version 20261219.1 error' check $server_url
+# What the menu says after the look for updates.
+run "finds it beside the menu too" 'found 20261219.1 2 SeanHeuc/kaihen error ""' latest $server_url SeanHeuc/kaihen
+run "and another source's release" 'found 20261227.chlorine 2 Ben216k/kaihen error ""' latest $server_url Ben216k/kaihen
+run "and says why it finds none" 'nothing  -1  error "empty/kaihen has no releases' latest $server_url empty/kaihen
+run "also when the console is offline" 'nothing  -1  error "Could not connect' latest http://127.0.0.1:18098 SeanHeuc/kaihen
+run "and leaves the choice as it is" 'chosen SeanHeuc/kaihen' sources
+# Release notes.
+run "has no notes when there are none" 'bytes 0' notes $server_url kaihen
+printf '## What changed\r\n\r\n- **Faster** start\r\n' > release/SeanHeuc/kaihen/20261219.1.notes
+result=$(./test notes $server_url kaihen | tail -4 | tr '\n' '|')
+check "reads a release's notes" '#What changed|• Faster start|bytes 30|'
 run "installs a prerelease" 'result 3 version 20261220 ' install $server_url kaiHEN-20261220.zip
 run "does not go back from it" 'result 1 source SeanHeuc/kaihen version 20261219.1 older' check $server_url
 
@@ -385,6 +396,69 @@ echo '{"compatibility_version": 1, "version": 20, "records": [null, 5, "x", [], 
     {"application_id": "0x'$minecraft'", "function_id": "Launch", "type": "SystemUpdateRequired"}]}' > odd.json
 run_line 1 "survives odd lists and records" '20 | SmileBASIC: blocked | Civ 7: allowed | Seedsow: allowed | Minecraft: blocked | warns' \
     blacklist system.json odd.json 10 23.0.1
+
+# Release notes: GitHub's Markdown becomes plain lines. "#" stands for a heading.
+notes_are() { # notes_are NAME TEXT, with | between the lines; the Markdown is on stdin
+    cat > notes.md
+    result=$(./test notes notes.md | sed '$d' | tr '\n' '|')
+    [ "$result" = "$2|" ] || { echo "FAILED: $1: $result"; exit 1; }
+    echo "ok: $1"
+}
+notes_are "shows headings, lists and paragraphs" \
+    '#kaiHEN 1.0.2 — faster|First line|second line||• one|  • two|    • three|• four||1. five' <<'EOF'
+
+
+## kaiHEN 1.0.2 — faster
+
+
+First line
+second line
+
+
+
+- one
+  - two
+    + three
+* four
+
+---
+
+1. five
+
+EOF
+notes_are "leaves out the marks in a line" \
+    'Bold text, code <name> **kept**, a link and #73, (see this), *not a list*, https://a.b/c, 2*3 hen_ro.h' <<'EOF'
+**Bold** text, `code <name> **kept**`, a [link](https://a.b/c?d=1) and [#73](https://a.b), ([see `this`](x)), \*not a list\*, <https://a.b/c>, 2*3 hen_ro.h
+EOF
+notes_are "keeps what is no mark" '#hashtag|a [b] (c) [d](e|`open |\path #1 ![x|5 > 4 - 3' <<'EOF'
+#hashtag
+a [b] (c) [d](e
+`open ****
+\path #1 ![x
+5 > 4 - 3
+EOF
+notes_are "shows boxes, quotes, code and pictures" \
+    '#WARNING|It can break.||# not a heading|  - no **list**||A picture' <<'EOF'
+<!-- For the authors:
+- nothing -->
+> [!WARNING]
+> It can break.
+
+```sh
+# not a heading
+  - no **list**
+```
+
+![A picture](https://a.b/c.png)
+EOF
+printf 'a\001b\tc\033[31m\177d\r\n\r\n\r\n  \n' | notes_are "leaves out control characters" 'abc[31md'
+printf '' | notes_are "has nothing to show without notes" ''
+printf '\n---\n\n' | notes_are "nor when they say nothing" ''
+python3 -c 'print("é" * 40000)' > notes.md
+result=$(./test notes notes.md | tail -2 | tr '\n' '|')
+check "cuts very long notes off, and says so" '#The rest is on GitHub.|bytes 12'
+./test notes notes.md | python3 -c 'import sys; sys.stdin.buffer.read().decode()'
+echo "ok: not inside a character"
 
 # Backups. original: the kaiHEN that was there before this app.
 rm -rf sd/* original
@@ -539,6 +613,9 @@ same_app
 publish_app 1.10.0
 manager "updates this app" 'result 3 version 1.3.0 to 1.10.0 at sd/switch/kaihen-manager.nro locked 1 error ""'
 cmp release/test/manager/1.10.0.nro $app
+echo 'New: `notes`' > release/test/manager/1.10.0.notes
+result=$(./test notes $server_url app | tail -2 | tr '\n' '|')
+check "reads the notes of this app's release" 'New: notes|bytes 10|'
 echo mine > $app
 publish_app v1.3.1 1.3.1
 manager "also with a v before the version" 'result 3 version 1.3.0 to 1.3.1'
