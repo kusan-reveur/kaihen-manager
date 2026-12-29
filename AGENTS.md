@@ -227,11 +227,11 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
   into another, reading the console's blacklist, opening the new version after an update of
   this app, the thread of the update check, or scrolling by touch. `source/main.c` is not in the
   host test, so ask the owner about these before you rely on them.
-- 2.1.0, with the plugins, was released on 2026-12-29 before anybody tried it on a console. The
-  README and its release notes say so: change the README when the owner has confirmed that it
-  works. 2.2.0, with the buttons in the rows, is not released. The host
-  test covers `source/plugins.c`, but not what `source/main.c` asks HEN. The code of 1.4.0, 1.5.0
-  and 2.0.0 updated to the released file on a computer.
+- 2.1.0, with the plugins, and 2.2.0, with the buttons in their rows, were released on 2026-12-29
+  before anybody confirmed that they work on a console. The README and the release notes say so:
+  change the README when the owner has confirmed it. The host test covers `source/plugins.c`, but
+  not what `source/main.c` asks HEN. The code of 1.4.0, 1.5.0, 2.0.0 and 2.1.0 updated to the
+  released 2.2.0 on a computer.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
   were read correctly on 2026-12-29.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep
