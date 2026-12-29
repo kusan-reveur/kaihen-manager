@@ -17,7 +17,7 @@ A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ounce
 <img src="screenshots/menu.png" width="49%" alt="The menu, with an available update, and the blacklist's status at the top right"> <img src="screenshots/update.png" width="49%" alt="An update with its release notes">
 <img src="screenshots/releases.png" width="49%" alt="The list of a fork's releases"> <img src="screenshots/sources.png" width="49%" alt="The list of sources">
 <img src="screenshots/backups.png" width="49%" alt="The list of backups"> <img src="screenshots/blacklist.png" width="49%" alt="What the blacklist says about each game">
-<img src="screenshots/plugins.png" width="49%" alt="Ultrahand and the list of plugins, with buttons to start, stop, restart and delete them and a switch for the automatic start"> <img src="screenshots/info.png" width="49%" alt="The Info page: a project's latest release notes, and a QR code for its GitHub page">
+<img src="screenshots/plugins.png" width="49%" alt="Ultrahand, Home Tiles and the list of plugins, with buttons to start, stop, restart and delete them and a switch for the automatic start"> <img src="screenshots/info.png" width="49%" alt="The Info page: a project's latest release notes, and a QR code for its GitHub page">
 
 (Drawn on a computer by the app's own code, with example data. The console's font and button symbols look a little different.)
 
@@ -26,7 +26,7 @@ A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ounce
 Copy `kaihen-manager.nro` to `/switch/` on the SD card and open it from hbmenu. It is in the [latest release](https://github.com/kusan-reveur/kaihen-manager/releases/latest), or [build](#build) it.
 
 - **Check for update:** gets the latest release from the chosen source and reloads into it.
-- **Plugins:** lists your plugins, chooses which ones start with kaiHEN, and deletes some. With a newer kaiHEN it also starts, stops and restarts them. It can install and update Ultrahand too.
+- **Plugins:** starts, stops, restarts and deletes your plugins, and chooses which ones start with kaiHEN. It can install and update Ultrahand and Home Tiles too. It needs a [newer kaiHEN](#plugins).
 - **Choose a version:** lists the source's releases, also older ones and prereleases. Releases before 20261128 are left out: they have no version file.
 - **Change where kaiHEN comes from:** the official [ouncebrew/kaihen](https://github.com/ouncebrew/kaihen), or a fork: [SeanHeuc/kaihen](https://github.com/SeanHeuc/kaihen), [Ben216k/kaihen](https://github.com/Ben216k/kaihen), or one that you add. The app remembers the choice.
 - **Install from release zip:** lists every zip with kaiHEN's files on the root of the SD card, whatever its name, and marks the latest. Choose one to install, and whether to keep or delete the zip.
@@ -72,13 +72,15 @@ Do not replace the SD card's whole `kaihen` folder: your plugins, settings and m
 
 ### Plugins
 
+This screen only opens when the running kaiHEN can start and stop plugins. SeanHeuc's from 20261208.1 and Ben216k's from 20261207.chlorine can. The official releases up to 20261201.1 cannot.
+
 The list has every plugin in `/kaihen/plugins` on the SD card. To add one, copy it there with a computer, as `NAME.nso` or as a folder `NAME` with `NAME.nso` in it.
 
 Beside a plugin's name is its version, if its file has one. Many plugins have none: kaiHEN has no rule for it. The app does not look for updates of plugins, as nothing in them says where they came from.
 
 Each plugin has its buttons in its row. Touch one, or choose it with the arrows and press A:
 
-- **Start**, **Stop** and **Restart** do that at once. They are only there when the running kaiHEN can do it: official releases up to 20261201.1 cannot, SeanHeuc's from 20261208.1 and Ben216k's from 20261207.chlorine can.
+- **Start**, **Stop** and **Restart** do that at once.
 - **Automatic start** is a switch: whether kaiHEN starts the plugin by itself. This changes nothing that runs now. It counts when kaiHEN starts next, and still does after an update of kaiHEN.
 - **The trash can** deletes the plugin and everything in its folder. The app asks first: it cannot be brought back, and backups have no plugins.
 
@@ -91,8 +93,21 @@ Each plugin has its buttons in its row. Touch one, or choose it with the arrows 
 - **Info** shows the notes of that release, and a QR code for its full GitHub page. This works before you install it, too.
 - An update keeps your settings, packages, other overlays and chosen sounds.
 - Its row has the same buttons as the other plugins. kaiHEN runs it as the plugin `nx-ovlloader`, which is not in the list a second time.
-- When the running kaiHEN can start plugins, Ultrahand runs at once. Otherwise choose **Reload kaiHEN** in the menu.
+- After the installation it runs at once.
 - **The trash can** deletes its menu and its plugin. Your settings, packages and other overlays stay.
+
+#### Home Tiles
+
+[Home Tiles](https://github.com/ItsNerisma/sw2-home-tiles) (`sw2-home-tiles`) is a plugin by ItsNerisma that gives each homebrew app its own tile on the HOME Menu. The second row of the Plugins screen installs it, and updates it later.
+
+> [!WARNING]
+> Its author calls it experimental. It only works with firmware 23.0.1, patches the system in memory, and writes to the console's title database. The app warns you before the installation when the console has another firmware, and does not start it then.
+
+- It makes a tile for **every** homebrew in `/switch` and in the folders there, also for this app. To hide some, open its own app Home Tiles in hbmenu, or delete the tile on the HOME Menu.
+- The app installs both files of the newest release, the plugin and that app, and checks the downloads.
+- An update keeps your tiles and what you have hidden. The app copies the list of tiles to `/config/kaihen-manager/home-tiles-ids.txt` before. When the old version still runs, choose **Restart** in its row. If you opened KaiHEN Manager from a tile, restart the console instead, as its author says to close such apps first.
+- **The trash can** stops it, which takes the tiles away, except that of an app that is open, and deletes the plugin and its app. The settings in `/switch/sw2-home-tiles/config` stay. Some data can stay on the console: after version 0.1.0's folder was deleted by hand, broken tiles [stayed on the HOME Menu](https://github.com/ItsNerisma/sw2-home-tiles/issues/1) until they were deleted with Sphaira.
+- **Do not share** the files in `/switch/sw2-home-tiles/config`: its author says that they can contain private keys and license data.
 
 #### When something does not work
 

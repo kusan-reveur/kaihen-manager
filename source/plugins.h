@@ -20,7 +20,6 @@ typedef struct {
     bool automatic;    ///< The installed kaiHEN starts it by itself.
     bool for_games;    ///< No program of its own: kaiHEN adds it to games.
     bool startable;    ///< The installed kaiHEN finds it when it is told to start it.
-    bool was_started;  ///< When kaiHEN started its plugins last.
     char problem[128]; ///< Why it was not started then, or empty.
 } Plugin;
 

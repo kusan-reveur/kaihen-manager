@@ -471,7 +471,8 @@ static void drawMenu(const UiView* view) {
     snprintf(app, sizeof(app), "Now: KaiHEN Manager %.32s", view->app);
     const char* const texts[UI_MENU_BUTTONS][2] = {
         {"Check for update", view->update ? view->update : check},
-        {"Plugins", "Choose which start with kaiHEN, or delete some"},
+        {"Plugins", view->plugins ? "Install, start, stop or delete them"
+         : "They need a newer kaiHEN"},
         {"Choose a version", choose},
         {"Change where kaiHEN comes from", from},
         {"Install from release zip", "A zip on the root of the SD card"},
@@ -500,7 +501,8 @@ static void drawMenu(const UiView* view) {
         const int y = r.y + (large ? 58 : r.height / 2 - (two ? 16 : 6));
         drawText((float)x, y, fittingSize(texts[i][0], title, 18, width), UI_TEXT, texts[i][0]);
         drawTextBlock(x, y + (large ? 36 : two ? 27 : 30), r.y + r.height - 14, step, width, size,
-                      selected ? UI_SELECTED_SOFT : ready[i] ? UI_GREEN : UI_SOFT, false,
+                      selected ? UI_SELECTED_SOFT : ready[i] ? UI_GREEN : i == 1 && !view->plugins
+                      ? UI_YELLOW : UI_SOFT, false,
                       texts[i][1]);
     }
 }

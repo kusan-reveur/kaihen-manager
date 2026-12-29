@@ -316,17 +316,17 @@ static void readStatus(Plugin* plugin, const char* status) {
         if (*line == '\n') line++;
         if (strncasecmp(line, plugin->name, length) || strncmp(line + length, ": ", 2)) continue;
         line += length + 2;
-        plugin->was_started = !strncmp(line, "running", 7);
+        if (!strncmp(line, "running", 7)) return;
         // That it does not start by itself is no problem.
         const size_t end = strcspn(line, "\r\n");
         const bool chosen = contains(line, end, "manual.flag") || contains(line, end, "auto_start");
         const char* const stop = line + end;
-        if (plugin->was_started || chosen || !strncmp(line, "added to games", 14)) return;
+        if (chosen || !strncmp(line, "added to games", 14)) return;
         if (!strncmp(line, "not started: ", 13)) line += 13;
         // kaiHEN writes "<name>.nso", not the name.
         const char* const place = strstr(line, "<name>");
         if (place && place < stop)
-            snprintf(plugin->problem, sizeof(plugin->problem), "%.*s%s%.*s", (int)(place - line),
+            snprintf(plugin->problem, sizeof(plugin->problem), "%.*s%.64s%.*s", (int)(place - line),
                      line, plugin->name, (int)(stop - place - 6), place + 6);
         else
             snprintf(plugin->problem, sizeof(plugin->problem), "%.*s", (int)(stop - line), line);

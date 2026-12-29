@@ -8,9 +8,6 @@
 #include "install.h"
 #include "plugins.h"
 
-/// With everything in it as on the SD card. "Ounce" is Switch 2.
-#define ZIP_NAME "sdout-ounce.zip"
-#define MAX_ZIP (64ull << 20)
 #define MENU_FILE "switch/.overlays/ovlmenu.ovl"
 #define RELOAD_FOLDER "switch/Ultrahand-Reload"
 #define PLUGIN_FOLDER "kaihen/plugins/" ULTRAHAND_PLUGIN "/"
@@ -42,69 +39,6 @@ bool ultrahandDelete(void) {
     rmdir(SD_ROOT "/" RELOAD_FOLDER);
     unlink(SD_ROOT "/" MENU_FILE);
     return !fileExists(SD_ROOT "/" MENU_FILE);
-}
-
-/// Compares versions such as 2.7.0 and 2.10, number by number.
-static bool isNewer(const char* latest, const char* installed) {
-    for (int i = 0; i < 4; i++) {
-        char *latest_end, *installed_end;
-        const unsigned long a = strtoul(latest, &latest_end, 10);
-        const unsigned long b = strtoul(installed, &installed_end, 10);
-        if (a != b) return a > b;
-        latest = latest_end + (*latest_end == '.');
-        installed = installed_end + (*installed_end == '.');
-    }
-    return false;
-}
-
-static bool readRelease(json_object* object, UltrahandRelease* release) {
-    json_object* files = githubFiles(object);
-    const char* tag = githubText(object, "tag_name");
-    if (*tag == 'v') tag++;
-    if (!files || !*tag || strlen(tag) >= sizeof(release->version)) return false;
-    for (size_t i = 0; i < json_object_array_length(files); i++) {
-        json_object* asset = json_object_array_get_idx(files, i);
-        if (strcmp(githubText(asset, "name"), ZIP_NAME) ||
-            !githubReadFile(asset, MAX_ZIP, &release->file)) continue;
-        strcpy(release->version, tag);
-        notesRead(githubText(object, "body"), release->notes, sizeof(release->notes));
-        return true;
-    }
-    return false;
-}
-
-UpdateResult ultrahandCheck(const char* server, UpdateProgress progress,
-                            UltrahandRelease* release, char* error, size_t error_size) {
-    static UltrahandRelease found;
-    char installed[APP_VERSION_SIZE], published[32] = "";
-    memset(release, 0, sizeof(*release));
-    progress("Looking for Ultrahand", ULTRAHAND_REPOSITORY, -1);
-    // Not only the latest one: that can be for Switch 1 alone.
-    json_object* root = githubAsk(server, ULTRAHAND_REPOSITORY, "releases?per_page=20", error,
-                                  error_size);
-    if (!root) return UpdateResult_Failed;
-    const size_t count = json_object_is_type(root, json_type_array)
-        ? json_object_array_length(root) : 0;
-    for (size_t i = 0; i < count; i++) {
-        json_object *object = json_object_array_get_idx(root, i), *value = NULL;
-        const char* date = githubText(object, "published_at");
-        memset(&found, 0, sizeof(found));
-        found.prerelease = json_object_object_get_ex(object, "prerelease", &value) &&
-            json_object_get_boolean(value);
-        const bool better = !release->version[0] || (found.prerelease == release->prerelease
-            ? strcmp(date, published) > 0 : release->prerelease);
-        if (!better || !readRelease(object, &found)) continue;
-        *release = found;
-        snprintf(published, sizeof(published), "%s", date);
-    }
-    json_object_put(root);
-    if (!release->version[0]) {
-        snprintf(error, error_size, "No release of " ULTRAHAND_REPOSITORY " has files for "
-                 "Switch 2 that can be installed.");
-        return UpdateResult_Failed;
-    }
-    return !ultrahandInstalled(installed) || !installed[0] ||
-        isNewer(release->version, installed) ? UpdateResult_Available : UpdateResult_Current;
 }
 
 typedef struct {
@@ -165,7 +99,7 @@ static bool hasOwnSounds(void) {
     return own;
 }
 
-bool ultrahandInstall(const UltrahandRelease* release, UpdateProgress progress,
+bool ultrahandInstall(const KnownRelease* release, UpdateProgress progress,
                       void (*before_install)(void), char* error, size_t error_size) {
     static Unpacking unpacking;
     static FileList files;
@@ -174,7 +108,8 @@ bool ultrahandInstall(const UltrahandRelease* release, UpdateProgress progress,
     files.count = 0;
     snprintf(name, sizeof(name), "Ultrahand %s", release->version);
     removeTree(WORK_FOLDER);
-    bool ok = githubDownload(&release->file, ZIP_FILE, name, progress, error, error_size);
+    // With everything in it as on the SD card.
+    bool ok = githubDownload(&release->files[0], ZIP_FILE, name, progress, error, error_size);
     if (ok) {
         pluginPlace(ULTRAHAND_PLUGIN, unpacking.plugin, sizeof(unpacking.plugin));
         unpacking.keep_sounds = hasOwnSounds();

@@ -9,10 +9,10 @@
 #include <kaihen.h>
 #include "blacklist.h"
 #include "http.h"
+#include "known.h"
 #include "manager.h"
 #include "plugins.h"
 #include "ui.h"
-#include "ultrahand.h"
 #include "update.h"
 
 /// How long HEN may take to begin a reload.
@@ -54,8 +54,8 @@ static bool g_closing;
 static enum {
     Job_Check, Job_ListPlugins, Job_ListReleases, Job_ChooseSource, Job_FindZip, Job_ListBackups,
     Job_Reload, Job_CheckApp, Job_Install, Job_InstallZip, Job_Backup, Job_Restore,
-    Job_DeleteBackup, Job_InstallApp, Job_RunPlugin, Job_DeletePlugin, Job_CheckUltrahand,
-    Job_InstallUltrahand, Job_LoadInfo
+    Job_DeleteBackup, Job_InstallApp, Job_RunPlugin, Job_DeletePlugin, Job_CheckKnown,
+    Job_InstallKnown, Job_LoadInfo
 } g_job;
 typedef enum {
     List_None, List_Releases, List_Sources, List_Zips, List_Backups, List_Plugins
@@ -75,23 +75,24 @@ static bool g_delete_zip;
 static Backup g_backup;
 /// The plugin to start, stop or delete, and which of HEN's actions does it.
 static Plugin g_plugin;
-/// It is Ultrahand's, which the user knows by that name.
-static bool g_plugin_ultrahand;
+/// Which Known it belongs to, whose name the user knows it by. Or -1.
+static int g_plugin_known = -1;
 static HenPluginAction g_plugin_action;
 /// This app's file, or empty, and the release that can replace it.
 static char g_app[MAX_PATH_LENGTH];
 static ManagerRelease g_app_release;
-/// The project that UiScreen_Info is about: Ultrahand, or a source of kaiHEN.
+/// The project that UiScreen_Info is about: a Known, or -1 for a source of kaiHEN.
 static struct {
-    bool ultrahand;
+    int known;
     char repository[SOURCE_NAME_SIZE];
     char address[SOURCE_NAME_SIZE + 32]; ///< Of its page on GitHub.
     QrCode code;
     char error[640];
     const char* notes;
 } g_info_page;
-/// The Ultrahand to install.
-static UltrahandRelease g_ultrahand;
+/// The plugin that the app looks for or installs, and its release.
+static Known g_known;
+static KnownRelease g_known_release;
 /// The latest releases, for the menu. The thread that looks for them beside the
 /// menu writes this, then the worker thread, and the screen's thread reads it while
 /// neither runs.
@@ -413,8 +414,18 @@ static int pluginState(const char* name) {
     return (int)process.state;
 }
 
+static bool pluginRuns(int state) {
+    return state == HenPluginState_Running || state == HenPluginState_Closing;
+}
+
+/// Whether the running kaiHEN can start and stop plugins. The owner wants no plugin
+/// management for older ones.
+static bool pluginsWork(void) {
+    return pluginState("a") >= 0;
+}
+
 static const char* pluginTitle(void) {
-    return g_plugin_ultrahand ? "Ultrahand" : g_plugin.name;
+    return g_plugin_known >= 0 ? KnownPlugins[g_plugin_known].title : g_plugin.name;
 }
 
 /// Lets HEN start or stop g_plugin, and waits for the end.
@@ -508,7 +519,7 @@ static void deletePlugin(void) {
             return;
         }
     }
-    if (g_plugin_ultrahand ? ultrahandDelete() : pluginDelete(g_plugin.name))
+    if (g_plugin_known >= 0 ? knownDelete((Known)g_plugin_known) : pluginDelete(g_plugin.name))
         offer(Job_DeletePlugin, List_Plugins, "", "");
     else
         finish(false, false, "The plugin was not deleted",
@@ -656,34 +667,60 @@ static void installApp(void) {
     finish(true, false, "The update is complete", text);
 }
 
-static void checkForUltrahand(void) {
-    char installed[APP_VERSION_SIZE], kaihen[64], title[64], text[640], before[128] = "";
-    switch (ultrahandCheck(GITHUB_SERVER, showProgress, &g_ultrahand, text, sizeof(text))) {
-    case UpdateResult_Available: {
-        const bool update = ultrahandInstalled(installed);
+/// Whether it was made for this console, as far as its README says. The text says why not.
+static bool knownFits(Known known, char* text, size_t size) {
+    text[0] = '\0';
+    if (known == Known_Ultrahand) {
+        // No kaiHEN of today has such a version yet.
+        char kaihen[64];
+        if (updateIsNumbered()) return true;
         updateInstalledVersion(kaihen, sizeof(kaihen));
-        // As its README says. No kaiHEN of today has such a version yet.
-        const bool fits = updateIsNumbered();
-        if (!fits)
-            snprintf(before, sizeof(before), "It is made for kaiHEN 1.0.0 or newer. You have "
-                     "%.32s: it may not work.\n", kaihen);
-        snprintf(title, sizeof(title), update ? "Ultrahand %s is available"
-                 : "Install Ultrahand %s?", g_ultrahand.version);
-        snprintf(text, sizeof(text), "%s %.1f MB%s.\n%sTo open it: " ULTRAHAND_OPEN ".",
-                 update ? "Your settings and packages stay." : "A menu that opens over any game, "
-                 "by ppkantorski.", (double)g_ultrahand.file.size / 1e6,
-                 g_ultrahand.prerelease ? ", a prerelease" : "", before);
+        snprintf(text, size, "It is made for kaiHEN 1.0.0 or newer. You have %.32s: it may not "
+                 "work.", kaihen);
+        return false;
+    }
+    SetSysFirmwareVersion version = {0};
+    if (R_SUCCEEDED(setsysInitialize())) {
+        if (R_FAILED(setsysGetFirmwareVersion(&version))) version.major = 0;
+        setsysExit();
+    }
+    if (version.major == 23 && version.minor == 0 && version.micro == 1) return true;
+    if (version.major)
+        snprintf(text, size, "It only works with firmware 23.0.1. You have %u.%u.%u.",
+                 version.major, version.minor, version.micro);
+    else
+        snprintf(text, size, "It only works with firmware 23.0.1.");
+    return false;
+}
+
+static void checkForKnown(void) {
+    const KnownPlugin* plugin = &KnownPlugins[g_known];
+    char installed[APP_VERSION_SIZE], title[64], text[640], warning[128];
+    switch (knownCheck(GITHUB_SERVER, g_known, showProgress, &g_known_release, text,
+                       sizeof(text))) {
+    case UpdateResult_Available: {
+        const bool update = knownInstalled(g_known, installed);
+        const bool fits = knownFits(g_known, warning, sizeof(warning));
+        const double size = (double)(g_known_release.files[0].size + g_known_release.files[1].size);
+        snprintf(title, sizeof(title), update ? "%s %s is available" : "Install %s %s?",
+                 plugin->title, g_known_release.version);
+        snprintf(text, sizeof(text), "%s %.1f MB%s.%s%s%s%s%s", update ? plugin->stays
+                 : plugin->offer, size / 1e6, g_known_release.prerelease ? ", a prerelease" : "",
+                 fits ? "" : "\n", warning, g_known == Known_Ultrahand ? "\n" : "",
+                 g_known == Known_Ultrahand ? plugin->hint : "",
+                 g_known == Known_Ultrahand ? "." : "");
         mutexLock(&g_lock);
         g_worker.careful = !fits;
         mutexUnlock(&g_lock);
-        offer(Job_InstallUltrahand, List_None, title, text);
+        offer(Job_InstallKnown, List_None, title, text);
         break;
     }
     case UpdateResult_Current:
-        ultrahandInstalled(installed);
-        snprintf(text, sizeof(text), "You have %s. The newest for Switch 2 is %s.\nTo open it: "
-                 ULTRAHAND_OPEN ".", installed, g_ultrahand.version);
-        finish(true, false, "Ultrahand is up to date", text);
+        snprintf(title, sizeof(title), "%s is up to date", plugin->title);
+        knownInstalled(g_known, installed);
+        snprintf(text, sizeof(text), "You have %s. The newest for Switch 2 is %s.\n%s", installed,
+                 g_known_release.version, plugin->use);
+        finish(true, false, title, text);
         break;
     default:
         finish(false, false, "The check failed", text);
@@ -694,14 +731,15 @@ static void checkForUltrahand(void) {
 /// The latest release's notes. Without them, the page still has the code.
 static void loadInfo(void) {
     const char* name = g_info_page.repository;
+    const int known = g_info_page.known;
     const char *version = g_release.version, *notes = g_release.notes;
     char text[256], error[512] = "";
     bool found;
-    if (g_info_page.ultrahand) {
-        found = ultrahandCheck(GITHUB_SERVER, showProgress, &g_ultrahand, error, sizeof(error)) !=
-            UpdateResult_Failed;
-        version = g_ultrahand.version;
-        notes = g_ultrahand.notes;
+    if (known >= 0) {
+        found = knownCheck(GITHUB_SERVER, (Known)known, showProgress, &g_known_release, error,
+                           sizeof(error)) != UpdateResult_Failed;
+        version = g_known_release.version;
+        notes = g_known_release.notes;
     } else {
         showProgress("Looking for the latest release", name, -1);
         found = updateLatest(GITHUB_SERVER, name, &g_release, error, sizeof(error));
@@ -710,8 +748,8 @@ static void loadInfo(void) {
     qrMake(g_info_page.address, &g_info_page.code);
     if (found) {
         snprintf(text, sizeof(text), "The latest release%s is %s%s.\nScan the code for the full "
-                 "page.", g_info_page.ultrahand ? " for Switch 2" : "", version,
-                 g_info_page.ultrahand && g_ultrahand.prerelease ? ", a prerelease" : "");
+                 "page.", known == Known_Ultrahand ? " for Switch 2" : "", version,
+                 known >= 0 && g_known_release.prerelease ? ", a prerelease" : "");
         g_info_page.notes = *notes ? notes : "There are no notes for this release.";
     } else {
         snprintf(text, sizeof(text), "Scan the code for the full page.");
@@ -719,43 +757,56 @@ static void loadInfo(void) {
                  "loaded.\n%s", error);
         g_info_page.notes = g_info_page.error;
     }
-    offer(Job_LoadInfo, List_None, g_info_page.ultrahand ? "Ultrahand" : name, text);
+    offer(Job_LoadInfo, List_None, known >= 0 ? KnownPlugins[known].title : name, text);
 }
 
-/// Then starts its plugin, if the running HEN can, but not one that the user has stopped.
-static void installUltrahand(void) {
+/// Then starts it, but not one that the user has stopped, or that does not fit.
+static void installKnown(void) {
+    const KnownPlugin* plugin = &KnownPlugins[g_known];
     char installed[APP_VERSION_SIZE], title[64], text[640], reason[256];
-    const bool update = ultrahandInstalled(installed);
-    if (!ultrahandInstall(&g_ultrahand, showProgress, lockHome, text, sizeof(text))) {
+    const bool update = knownInstalled(g_known, installed);
+    if (!knownInstall(g_known, &g_known_release, showProgress, lockHome, text, sizeof(text))) {
         finish(false, false, "The installation failed", text);
         return;
     }
-    snprintf(title, sizeof(title), "Ultrahand %s was installed", g_ultrahand.version);
-    const int state = pluginState(ULTRAHAND_PLUGIN);
-    const bool runs = state == HenPluginState_Running || state == HenPluginState_Closing;
-    if (state == HenPluginState_Stopped && update) {
-        finish(true, false, title, "It does not run now. Choose Start in its row to use it.");
-    } else if (runs || state == HenPluginState_Stopped) {
-        HenPluginActionStatus status;
-        snprintf(g_plugin.name, sizeof(g_plugin.name), "%s", ULTRAHAND_PLUGIN);
-        g_plugin_ultrahand = true;
-        showProgress(runs ? "Restarting the plugin" : "Starting the plugin", pluginTitle(), -1);
-        const Result rc = runPluginAction(runs ? HenPluginAction_Restart : HenPluginAction_Start,
-                                          &status);
-        if (R_SUCCEEDED(rc) || rc == MAKERESULT(Module_Libnx, LibnxError_AlreadyInitialized)) {
-            finish(true, false, title, "It runs now.\nTo open it: " ULTRAHAND_OPEN " for "
-                   "half a second.");
-            return;
-        }
-        describePluginError(rc, status.stage, reason, sizeof(reason));
-        snprintf(text, sizeof(text), "But it did not start.\n%s", reason);
-        finish(false, false, title, text);
-    } else {
-        snprintf(text, sizeof(text), "%s\nThen open it: " ULTRAHAND_OPEN " for half a second.",
-                 updateCanReload() ? "To start it, choose Reload kaiHEN in the menu."
-                 : "It starts when the console has restarted and kaiHEN runs again.");
-        finish(true, false, title, text);
+    snprintf(title, sizeof(title), "%s %s was installed", plugin->title, g_known_release.version);
+    const int state = pluginState(plugin->plugin);
+    const bool runs = pluginRuns(state);
+    if (state == HenPluginState_Unknown) {
+        finish(true, false, title, updateCanReload()
+               ? "To use it, choose Reload kaiHEN in the menu."
+               : "It starts when the console has restarted and kaiHEN runs again.");
+        return;
     }
+    if (runs && g_known == Known_HomeTiles) {
+        // Its tiles go for a moment, and this app can have been opened from one.
+        finish(true, false, title, "The old version still runs. Choose Restart in its row, but not "
+               "if you opened this app from a tile: then the new one starts with kaiHEN.");
+        return;
+    }
+    if (!runs && update) {
+        finish(true, false, title, "It does not run now. Choose Start in its row to use it.");
+        return;
+    }
+    if (g_known == Known_HomeTiles && !knownFits(g_known, reason, sizeof(reason))) {
+        snprintf(text, sizeof(text), "It was not started.\n%s", reason);
+        finish(true, false, title, text);
+        return;
+    }
+    HenPluginActionStatus status;
+    snprintf(g_plugin.name, sizeof(g_plugin.name), "%s", plugin->plugin);
+    g_plugin_known = (int)g_known;
+    showProgress(runs ? "Restarting the plugin" : "Starting the plugin", pluginTitle(), -1);
+    const Result rc = runPluginAction(runs ? HenPluginAction_Restart : HenPluginAction_Start,
+                                      &status);
+    if (R_SUCCEEDED(rc) || rc == MAKERESULT(Module_Libnx, LibnxError_AlreadyInitialized)) {
+        snprintf(text, sizeof(text), "It runs now.\n%s", plugin->use);
+        finish(true, false, title, text);
+        return;
+    }
+    describePluginError(rc, status.stage, reason, sizeof(reason));
+    snprintf(text, sizeof(text), "But it did not start.\n%s", reason);
+    finish(false, false, title, text);
 }
 
 static void listReleases(void) {
@@ -826,10 +877,10 @@ static void workerMain(void* argument) {
         checkForApp();
     else if (g_job == Job_InstallApp)
         installApp();
-    else if (g_job == Job_CheckUltrahand)
-        checkForUltrahand();
-    else if (g_job == Job_InstallUltrahand)
-        installUltrahand();
+    else if (g_job == Job_CheckKnown)
+        checkForKnown();
+    else if (g_job == Job_InstallKnown)
+        installKnown();
     else if (g_job == Job_LoadInfo)
         loadInfo();
     else
@@ -963,14 +1014,10 @@ static unsigned fillBackups(UiRow* rows) {
 /// The rows of the list on the screen, or behind the screen.
 static UiRow g_rows[MAX_ROWS];
 
-/// What is in the rows of the Plugins screen. The first is Ultrahand, with its plugin when it
-/// is installed, else null. The states are HenPluginState, or -1.
+/// What is in the rows of the Plugins screen. The first are those of Known, with the plugin
+/// when it is installed, else null. The states are HenPluginState, or -1.
 static const Plugin* g_row_plugins[MAX_ROWS];
 static int g_row_states[MAX_ROWS];
-
-static bool pluginRuns(int state) {
-    return state == HenPluginState_Running || state == HenPluginState_Closing;
-}
 
 static void fillPlugin(UiRow* row, const Plugin* plugin, int state) {
     if (!row->title[0]) {
@@ -1002,32 +1049,36 @@ static void fillPlugin(UiRow* row, const Plugin* plugin, int state) {
                  plugin->megabytes);
     } else if (!text[0]) {
         snprintf(text, size, "%.1f MB%s", plugin->megabytes, plugin->for_games
-                 ? ", works inside games" : state < 0 && plugin->was_started
-                 ? ", was started with kaiHEN" : "");
+                 ? ", works inside games" : "");
     }
 }
 
-/// With Ultrahand's own version, and how to open it. Its plugin has no other row then.
-static unsigned fillPlugins(UiRow* rows, bool* can_run) {
-    unsigned plugin_count = 0, count = 1;
+/// First those that the app can install. Their plugins have no other row then.
+static unsigned fillPlugins(UiRow* rows) {
+    unsigned plugin_count = 0, count = Known_Count;
     const Plugin* plugins = pluginsLoad(&plugin_count);
-    char version[APP_VERSION_SIZE];
-    const bool installed = ultrahandInstalled(version);
-    snprintf(rows[0].title, sizeof(rows[0].title), "Ultrahand");
-    snprintf(rows[0].note, sizeof(rows[0].note), "%s", version);
-    snprintf(rows[0].text, sizeof(rows[0].text), "%s", installed ? "To open it: " ULTRAHAND_OPEN
-             : "A popular menu that opens over any game");
-    snprintf(rows[0].button, sizeof(rows[0].button), installed ? "Update" : "Install");
-    rows[0].controls = 1u << UiControl_Info | 1u << UiControl_Update;
-    g_row_plugins[0] = NULL;
-    *can_run = false;
+    bool installed[Known_Count];
+    for (unsigned i = 0; i < Known_Count; i++) {
+        char version[APP_VERSION_SIZE];
+        installed[i] = knownInstalled((Known)i, version);
+        snprintf(rows[i].title, sizeof(rows[i].title), "%s", KnownPlugins[i].title);
+        snprintf(rows[i].note, sizeof(rows[i].note), "%s", version);
+        snprintf(rows[i].text, sizeof(rows[i].text), "%s", installed[i] ? KnownPlugins[i].hint
+                 : KnownPlugins[i].about);
+        snprintf(rows[i].button, sizeof(rows[i].button), installed[i] ? "Update" : "Install");
+        rows[i].controls = 1u << UiControl_Info | 1u << UiControl_Update;
+        g_row_plugins[i] = NULL;
+    }
     for (unsigned i = 0; i < plugin_count; i++) {
-        const bool first = installed && !strcmp(plugins[i].name, ULTRAHAND_PLUGIN);
-        if (!first && count == MAX_ROWS) continue;
-        const unsigned row = first ? 0 : count++;
+        unsigned row = 0;
+        while (row < Known_Count &&
+               !(installed[row] && !strcmp(plugins[i].name, KnownPlugins[row].plugin))) row++;
+        if (row == Known_Count) {
+            if (count == MAX_ROWS) continue;
+            row = count++;
+        }
         g_row_plugins[row] = &plugins[i];
         g_row_states[row] = pluginState(plugins[i].name);
-        *can_run = *can_run || g_row_states[row] >= 0;
         fillPlugin(&rows[row], &plugins[i], g_row_states[row]);
     }
     return count;
@@ -1036,12 +1087,12 @@ static unsigned fillPlugins(UiRow* rows, bool* can_run) {
 /// The plugin that the next question and job are about.
 static void choosePlugin(unsigned row) {
     g_plugin = *g_row_plugins[row];
-    g_plugin_ultrahand = !row;
+    g_plugin_known = row < Known_Count ? (int)row : -1;
 }
 
-/// The project that the page is about.
-static void chooseInfo(bool ultrahand, const char* repository) {
-    g_info_page.ultrahand = ultrahand;
+/// The project that the page is about. known is -1 for a source of kaiHEN.
+static void chooseInfo(int known, const char* repository) {
+    g_info_page.known = known;
     snprintf(g_info_page.repository, sizeof(g_info_page.repository), "%s", repository);
 }
 
@@ -1072,12 +1123,9 @@ static void showList(UiView* view, List list) {
         view->footer = "If kaiHEN no longer starts, use a computer: see README.txt in "
             BACKUPS_FOLDER;
     } else if (list == List_Plugins) {
-        bool can_run = false;
-        view->row_count = fillPlugins(rows, &can_run);
+        view->row_count = fillPlugins(rows);
         snprintf(title, sizeof(title), "Plugins");
-        view->footer = can_run || (view->row_count == 1 && !g_row_plugins[0])
-            ? "Put new ones into " PLUGINS_FOLDER " on the SD card."
-            : "A change counts from the console's next restart.";
+        view->footer = "Put new ones into " PLUGINS_FOLDER " on the SD card.";
     } else {
         view->row_count = fillZips(rows);
         snprintf(title, sizeof(title), "Choose a version to install");
@@ -1160,6 +1208,7 @@ static void showMenu(UiView* view, unsigned selected) {
     snprintf(source, sizeof(source), "%s", sourceSelected());
     view->source = source;
     view->app = managerVersion();
+    view->plugins = pluginsWork();
     view->footer = NULL;
     view->selected = selected;
     view->screen = UiScreen_Menu;
@@ -1225,9 +1274,8 @@ static bool askAboutBackup(UiView* view, bool delete) {
 static void askAboutPlugin(UiView* view) {
     static char title[96], text[512], what[256];
     const int state = g_row_states[view->selected];
-    if (g_plugin_ultrahand)
-        snprintf(what, sizeof(what), "Its menu and its plugin " ULTRAHAND_PLUGIN ". Your settings, "
-                 "packages and other overlays stay.\n");
+    if (g_plugin_known >= 0)
+        snprintf(what, sizeof(what), "%s\n", KnownPlugins[g_plugin_known].remove);
     else
         snprintf(what, sizeof(what), "The plugin and everything in its folder, %.1f MB.\n",
                  g_plugin.megabytes);
@@ -1236,7 +1284,7 @@ static void askAboutPlugin(UiView* view) {
              pluginRuns(state) ? "It is stopped first.\n" : state == HenPluginState_Stopped ||
              g_plugin.for_games || !g_plugin.complete
              ? "" : "If it runs now, it does so until the console restarts.\n",
-             g_plugin_ultrahand ? "You can install it again here."
+             g_plugin_known >= 0 ? "You can install it again here."
              : "It cannot be brought back, and is in no backup.");
     view->title = title;
     view->text = text;
@@ -1390,6 +1438,14 @@ static void runScreen(Framebuffer* framebuffer) {
             if (down & HidNpadButton_Y) {
                 showBlacklist(&view, &blacklist);
                 worker.exit_home = worker.new_app = false;
+            } else if (pressed && view.selected == Job_ListPlugins && !view.plugins) {
+                view.title = "Plugins need a newer kaiHEN";
+                view.text = "The kaiHEN that runs now cannot start and stop them. These can: "
+                            "SeanHeuc's from 20261208.1, and Ben216k's from 20261207.chlorine.\n"
+                            "If you have installed one of them, it runs after a restart.";
+                view.button = "OK";
+                view.good = worker.exit_home = worker.new_app = false;
+                view.screen = UiScreen_Result;
             } else if (pressed && view.selected == Job_ListPlugins) {
                 plugins = true;
                 list = List_Plugins;
@@ -1429,8 +1485,9 @@ static void runScreen(Framebuffer* framebuffer) {
                     // Nothing to do.
                 } else if (view.control == UiControl_Info || view.control == UiControl_Update) {
                     const bool info = view.control == UiControl_Info;
-                    if (info) chooseInfo(true, ULTRAHAND_REPOSITORY);
-                    if (startWorker(&thread, info ? Job_LoadInfo : Job_CheckUltrahand)) {
+                    g_known = (Known)row;
+                    if (info) chooseInfo((int)row, KnownPlugins[row].repository);
+                    if (startWorker(&thread, info ? Job_LoadInfo : Job_CheckKnown)) {
                         appletSetAutoSleepDisabled(true);
                         view.footer = NULL;
                         view.screen = UiScreen_Busy;
@@ -1477,7 +1534,7 @@ static void runScreen(Framebuffer* framebuffer) {
                 if (!chosen) {
                     // Nothing to do.
                 } else if (view.selected < count && view.control == UiControl_Info) {
-                    chooseInfo(false, sources[view.selected].name);
+                    chooseInfo(-1, sources[view.selected].name);
                     if (startWorker(&thread, Job_LoadInfo)) {
                         appletSetAutoSleepDisabled(true);
                         view.footer = NULL;
@@ -1608,7 +1665,7 @@ static void runScreen(Framebuffer* framebuffer) {
                 view.code = &g_info_page.code;
                 offered = worker.offer;
                 showNotes(&view, offered == Job_InstallApp ? g_app_release.notes :
-                          offered == Job_InstallUltrahand ? g_ultrahand.notes :
+                          offered == Job_InstallKnown ? g_known_release.notes :
                           offered == Job_LoadInfo ? g_info_page.notes :
                           offered == Job_Install ? g_release.notes : "");
                 list = (List)worker.list;

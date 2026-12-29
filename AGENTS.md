@@ -13,9 +13,11 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `source/backup.c`: copies of the installed kaiHEN
 - `source/plugins.c`: the plugins on the SD card, their versions and automatic start, and
   deleting them
-- `source/ultrahand.c`: installs and updates Ultrahand
+- `source/known.c`: the plugins that the app installs and updates, with their texts, and the
+  check of their releases
+- `source/ultrahand.c`, `source/hometiles.c`: what is special about Ultrahand and Home Tiles
 - `source/qr.c`: makes QR codes for web addresses
-- `source/install.c`: unpacks a zip and puts its files in place, for kaiHEN and Ultrahand
+- `source/install.c`: unpacks a zip and puts files in place, for kaiHEN and these plugins
 - `source/files.c`, `source/paths.h`: files and paths that several of these use
 - `source/manager.c`: the updates of this app itself
 - `source/github.c`: asks GitHub's API, and downloads with a check of the SHA-256
@@ -97,9 +99,11 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   data is packed with LZ4; `unpack` is this project's own. On 2026-12-29 it gave the data that
   the checksums in two files made with the console's `elf2nso` ask for, and found both kinds of
   version in one of them. No released plugin was tried.
-- Start, stop and restart are HEN's `RunPluginAction`, in `source/main.c`. Only offer them when
-  `pluginState` is not -1, that is when HEN answers `GetPluginProcess`: the owner wants them
-  only for the newer versions that have them. `HEN_PROTOCOL_VERSION` is 14 with and without.
+- Start, stop and restart are HEN's `RunPluginAction`, in `source/main.c`. The owner wants the
+  whole Plugins screen blocked for kaiHENs without it. `pluginsWork` asks the running HEN with
+  `GetPluginProcess`, which came in the same releases; the name need not exist.
+  `HEN_PROTOCOL_VERSION` is 14 with and without. The menu then says "They need a newer kaiHEN",
+  and names the first releases that can: add the official one there when it is out.
 - A plugin is only ended by force after it did not close in 5 seconds, and the user said so. The
   questions about that and about deleting begin on the harmless button.
 - The buttons are in each plugin's row, always at the same place (`Controls` in `source/ui.c`,
@@ -109,11 +113,21 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - Ben216k's 20261227.chlorine has plugins that are parts of games (`"attach": true`). HEN does not
   start these.
 
+## Plugins that the app installs
+
+- They have fixed rows at the top of the list, in the order of `Known` in `source/known.h`. For
+  another one, add it there and to `KnownPlugins`, with its own installation. `source/main.c`
+  only differs where it says `Known_…`.
+- Their row has the plugin's buttons too, as the owner missed them there in 2.4.0. `fillPlugins`
+  then leaves out the plugin's own row, and `g_row_plugins` says which plugin a row has. The user
+  only sees the name in `KnownPlugins` (`pluginTitle`).
+- `knownCheck` looks through the releases for the newest one with the files.
+
 ## Ultrahand
 
 - It is `ppkantorski/Ultrahand-Overlay`, which has files for Switch 2 (`sdout-ounce.zip`) since
   2.7.0 of 2026-12-29, a prerelease. `releases/latest` was still one for Switch 1 alone, so
-  `ultrahandCheck` looks through the releases.
+  `knownCheck` looks through the releases.
 - It has two parts: the plugin `nx-ovlloader`, and the menu `/switch/.overlays/ovlmenu.ovl`. The
   menu is an NRO: its description has the version, and it ends with `ULTR2` when it is for
   Switch 2. So the version is right also after Ultrahand has updated itself.
@@ -125,19 +139,33 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   `update.ini` of Ultrahand's own update.
 - `pluginPlace` puts the plugin where the installed kaiHEN looks for it: kaiHENs without plugin
   folders do not start one that is only unpacked, as its README says to do.
-- Its row has the plugin's buttons too, as the owner missed them there in 2.4.0. `fillPlugins` then
-  leaves out the row of `nx-ovlloader`, and `g_row_plugins` says which plugin a row has. The user
-  only sees the name Ultrahand (`pluginTitle`). `ultrahandDelete` leaves what is the user's.
+- `ultrahandDelete` leaves what is the user's.
 - The way to open it is `ULTRAHAND_OPEN`: from its README, and the user can change it.
+
+## Home Tiles
+
+- It is `ItsNerisma/sw2-home-tiles`, GPL-2.0-only as its README says. Its releases have loose
+  files: the plugin, and since 0.2.0 `sw2-tile-manager.nro`, which hides tiles. Only read it, and
+  copy no code from it.
+- It needs firmware 23.0.1 (`knownFits`): with another one the app warns, selects "Not now" and
+  does not start it. It also needs a kaiHEN with `henGetFilesystemProcess` and cooperative stops.
+  By their source, all that open the Plugins screen have both.
+- Nothing in its files says a version. `config/kaihen-manager/home-tiles.txt` has the version and
+  the plugin's SHA-256. It counts while the hash is right, and `homeTilesRecognize` writes it when
+  the user had copied the release's file.
+- `/switch/sw2-home-tiles/config` is the user's, and can have private keys in it: never delete,
+  show or send it. `ids.txt` links apps to tiles, so an update copies it, as its README asks.
+- After an update the app does not restart it by itself: its README asks to close apps that were
+  opened from a tile, and this app can be one. When it stops, it keeps the tile of a running app.
 
 ## The Info page
 
 - `loadInfo` in `source/main.c`, `drawInfo` in `source/ui.c`. The owner wanted it for Ultrahand and
-  the sources of kaiHEN, with only the latest release notes, and a QR code for everything else.
+  the sources of kaiHEN (Home Tiles has it too), with only the latest release notes, and a QR code for everything else.
 - libounce has functions for the console's own browser (`webPageCreate`). They are not used: nobody
   has tried them on Switch 2, and it is unknown what else that browser contacts.
 - The rows of the sources have two buttons since then, Choose and Info. Info is at the row's end
-  there, and at the left of the buttons for Ultrahand (`controlRect` in `source/ui.c`).
+  there, and at the left of the buttons for `Known` plugins (`controlRect` in `source/ui.c`).
 - macOS's own scanner read the codes on the drawn screens, on 2026-12-29.
 
 ## The update check beside the menu, and release notes
@@ -181,7 +209,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 2.5.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 2.6.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -285,6 +313,9 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
   yet that these buttons work on a console.
 - 2.5.0, with the Info page, was released on 2026-12-29 too. Nobody has confirmed yet that the page
   works on a console, or that a phone reads the code from its screen.
+- 2.6.0, with Home Tiles and the blocked Plugins screen, was built on 2026-12-29 and is not
+  released yet. The real list of releases was read correctly, and gave 0.2.0. The installation was
+  only tested with made-up files, not with the real ones or on a console.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
   were read correctly on 2026-12-29.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep

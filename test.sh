@@ -794,7 +794,7 @@ late: failed to start; the plugins after it were not started
 zeb: running
 EOF
 plugins_are "reads what kaiHEN wrote about them" \
-    '[broken] on problem: broken.nso is incomplete or not an NSO|[late] on problem: failed to start; the plugins after it were not started|[loose] on problem: its .nso could not be moved into its folder (stage 3, result 0x202)|[off] on|[zebra] on started|count 5'
+    '[broken] on problem: broken.nso is incomplete or not an NSO|[late] on problem: failed to start; the plugins after it were not started|[loose] on problem: its .nso could not be moved into its folder (stage 3, result 0x202)|[off] on|[zebra] on|count 5'
 rm sd/kaihen/plugin-status.txt
 
 # A kaiHEN that looks for flags/manual.flag.
@@ -1054,7 +1054,7 @@ echo "ok: replaces the usual sounds"
 # Deleting it leaves what is the user's.
 cp -r sd sd-with-ultrahand
 echo mine > sd/switch/Ultrahand-Reload/mine
-run "deletes Ultrahand" deleted ultrahand_delete
+run "deletes Ultrahand" deleted ultrahand delete
 [ ! -e $menu ] && [ ! -e "$plugins/nx-ovlloader" ] && [ ! -e sd/switch/Ultrahand-Reload/Ultrahand-Reload.nro ]
 for file in switch/Ultrahand-Reload/mine switch/.packages/package.ini switch/.overlays/other.ovl config/ultrahand/theme.ini config/nx-ovlloader/heap_size.bin; do
     [ "$(cat sd/$file)" = mine ] || { echo "FAILED: $file is gone"; exit 1; }
@@ -1062,7 +1062,7 @@ done
 plugins_are "and no other plugin" '[loose] on|[zebra] on|count 2'
 rm -rf sd
 cp -r sd-with-ultrahand sd
-run "deletes it with its folder" deleted ultrahand_delete
+run "deletes it with its folder" deleted ultrahand delete
 [ ! -e sd/switch/Ultrahand-Reload ]
 rm -rf sd
 mv sd-with-ultrahand sd
@@ -1093,4 +1093,69 @@ ultrahand "updates it there" 'now has 2.7.3' install
 [ -f "$plugins/nx-ovlloader.nso" ] && [ ! -e "$plugins/nx-ovlloader" ]
 plugin "deletes its plugin there" done nx-ovlloader delete
 ultrahand "misses its plugin" 'none  result 2 version 2.7.3'
+
+# Home Tiles.
+two_plugins
+flag_kaihen
+rm -rf sd/switch/sw2-home-tiles sd/config/kaihen-manager
+tiles=release/ItsNerisma/sw2-home-tiles
+tile_plugin=$plugins/sw2-home-tiles/sw2-home-tiles.nso
+tile_app=sd/switch/sw2-home-tiles/sw2-tile-manager.nro
+mkdir -p $tiles
+# publish_tiles TAG: a release, whose plugin has the tag in it.
+publish_tiles() {
+    printf 'NSO0 %s' "$1" > "$tiles/$1.sw2-home-tiles.nso"
+    make_app "${1#v}" "$tiles/$1.sw2-tile-manager.nro"
+}
+hometiles() {
+    name=$1 text=$2
+    shift 2
+    run "$name" "$text" hometiles $server_url "$@"
+}
+hometiles "says that Home Tiles has no release" 'none  result 0 version  numbered'
+publish_tiles v0.1.0
+touch -t 202601010000 $tiles/v0.1.0.*
+hometiles "finds Home Tiles" 'none  result 2 version 0.1.0 numbered'
+touch $tiles/v0.1.0.sw2-tile-manager.bad
+hometiles "refuses a damaged download of its app" 'now none  locked 0 error "The downloaded file is damaged' install
+rm $tiles/v0.1.0.sw2-tile-manager.bad
+echo "no plugin" > $tiles/v0.1.0.sw2-home-tiles.nso
+hometiles "refuses what is no plugin" "now none  locked 0 error \"The release's files are not a plugin" install
+[ ! -e "$plugins/sw2-home-tiles" ] && [ ! -e sd/switch/sw2-home-tiles ] && [ ! -e sd/config/kaihen-manager/home-tiles.txt ]
+publish_tiles v0.1.0
+touch -t 202601010000 $tiles/v0.1.0.*
+hometiles "installs Home Tiles" 'none  result 3 version 0.1.0 numbered 1 now has 0.1.0 locked 1 error ""' install
+cmp "$tile_plugin" $tiles/v0.1.0.sw2-home-tiles.nso
+cmp $tile_app $tiles/v0.1.0.sw2-tile-manager.nro
+plugins_are "which starts with kaiHEN" '[loose] on|[sw2-home-tiles] on|[zebra] on|count 3'
+hometiles "is up to date then" 'has 0.1.0 result 1 version 0.1.0'
+rm sd/config/kaihen-manager/home-tiles.txt
+hometiles "does not know the version of one that the user copied" 'has  result 1 version 0.1.0 numbered 1 now has 0.1.0'
+echo "ok: until it has seen the same one in a release"
+printf x >> "$tile_plugin"
+hometiles "offers the release for another one" 'has  result 2 version 0.1.0'
+cp $tiles/v0.1.0.sw2-home-tiles.nso "$tile_plugin"
+
+mkdir -p sd/switch/sw2-home-tiles/config/hidden
+echo "my tiles" > sd/switch/sw2-home-tiles/config/ids.txt
+echo hidden > sd/switch/sw2-home-tiles/config/hidden/app
+plugin "turns off its plugin" done sw2-home-tiles off
+publish_tiles v0.2.0
+hometiles "updates Home Tiles" 'has 0.1.0 result 3 version 0.2.0 numbered 1 now has 0.2.0 locked 1 error ""' install
+cmp "$tile_plugin" $tiles/v0.2.0.sw2-home-tiles.nso
+[ "$(cat sd/switch/sw2-home-tiles/config/ids.txt sd/switch/sw2-home-tiles/config/hidden/app | xargs)" = "my tiles hidden" ]
+[ "$(cat sd/config/kaihen-manager/home-tiles-ids.txt)" = "my tiles" ]
+echo "ok: keeps the tiles, and a copy of their list"
+plugins_are "leaves its plugin off" '[loose] on|[sw2-home-tiles] off|[zebra] on|count 3'
+rm $tiles/v0.2.0.*
+hometiles "does not offer an older version" 'has 0.2.0 result 1 version 0.1.0'
+publish_tiles v0.3.0
+rm $tiles/v0.3.0.sw2-tile-manager.nro
+hometiles "takes a release without the app" 'now has 0.3.0' install
+[ -f $tile_app ]
+run "deletes Home Tiles" deleted hometiles delete
+[ ! -e $tile_app ] && [ ! -e "$plugins/sw2-home-tiles" ] && [ ! -e sd/config/kaihen-manager/home-tiles.txt ]
+[ -f sd/switch/sw2-home-tiles/config/ids.txt ]
+plugins_are "and no other plugin" '[loose] on|[zebra] on|count 2'
+
 echo "All tests passed."

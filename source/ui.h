@@ -71,6 +71,7 @@ typedef struct {
     const char* installed; ///< Installed version, below the app's name.
     const char* source;    ///< UiScreen_Menu: where kaiHEN comes from.
     const char* app;       ///< UiScreen_Menu: this app's version.
+    bool plugins;          ///< UiScreen_Menu: the running kaiHEN can start and stop them.
     const char* update;    ///< UiScreen_Menu: what is known about a new kaiHEN,
     const char* app_update; ///< and about a new version of this app, or null.
     bool update_ready;     ///< There is one: makes the text green.
