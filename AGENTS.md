@@ -92,7 +92,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 1.5.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 1.5.1 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -175,7 +175,9 @@ the button symbols. The texts of `source/main.c` are copied into the example dat
   ones that a user of blacklist-tool published were read correctly on 2026-12-29.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep
   it there. Only "has not been tested on a real console yet" can go once that is no longer true.
-- The icon is upstream's.
+- The logo is this project's own, chosen by the owner: a K with an arrow. `icon.svg` is the
+  original, for the README too, and `icon.jpg` is what the NRO carries. After a change, draw
+  the SVG at 256x256 and save it as a baseline JPEG without metadata.
 - Opening the new version after an update of this app is untested as well, and so are the
   thread of the update check and scrolling by touch: `source/main.c` is not in the host test.
 - There is no CI. The first release is 1.4.0, of 2026-12-29.

@@ -1,3 +1,5 @@
+<img src="icon.svg" width="128" alt="KaiHEN Manager's logo: a K whose upper arm is an arrow">
+
 # KaiHEN Manager
 
 > [!WARNING]
