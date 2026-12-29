@@ -6,7 +6,9 @@ DEVKITPRO ?= /opt/devkitpro
 LIBOUNCE ?= $(DEVKITPRO)/libounce
 PORTLIBS ?= $(DEVKITPRO)/portlibs/switch
 REPOSITORY ?= ouncebrew/kaihen
-VERSION ?= 1.2.1
+# Where this app's own updates come from, and its version: the tag of its release.
+MANAGER ?= kusan-reveur/kaihen-manager
+VERSION ?= 1.3.0
 include $(LIBOUNCE)/switch2_cpu.mk
 PREFIX := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-
 OUT := build
@@ -14,7 +16,8 @@ OBJECTS := $(patsubst source/%.c,$(OUT)/%.o,$(wildcard source/*.c))
 ARCH := $(SWITCH2_CPU) -mtp=soft -fPIE
 CFLAGS := $(ARCH) -std=gnu11 -O2 -Wall -Wextra -Werror -ffunction-sections \
     -fdata-sections -MMD -MP -D__SWITCH__ -D__SWITCH2__ \
-    -DREPOSITORY='"$(REPOSITORY)"' \
+    -DREPOSITORY='"$(REPOSITORY)"' -DMANAGER_REPOSITORY='"$(MANAGER)"' \
+    -DMANAGER_VERSION='"$(VERSION)"' \
     -Ithird_party/libkaihen -I$(LIBOUNCE)/include -isystem $(PORTLIBS)/include
 LDFLAGS := $(ARCH) -specs=$(OUT)/switch.specs -Wl,--gc-sections
 LIBS := -L$(LIBOUNCE)/lib -L$(PORTLIBS)/lib -ljson-c -lminizip -lz -lounce_core -lm
@@ -27,11 +30,12 @@ $(OUT):
 $(OUT)/switch.specs: $(LIBOUNCE)/switch.specs | $(OUT)
 	sed 's|%:getenv(DEVKITPRO /libnx/switch.ld)|$(abspath $(LIBOUNCE))/switch.ld|' $< > $@
 
-# Changes only when REPOSITORY does.
-$(OUT)/repository: FORCE | $(OUT)
-	echo '$(REPOSITORY)' | cmp -s - $@ || echo '$(REPOSITORY)' > $@
+# Changes only when one of these does.
+SETTINGS := $(REPOSITORY) $(MANAGER) $(VERSION)
+$(OUT)/settings: FORCE | $(OUT)
+	echo '$(SETTINGS)' | cmp -s - $@ || echo '$(SETTINGS)' > $@
 
-$(OUT)/sources.o: $(OUT)/repository
+$(OUT)/sources.o $(OUT)/manager.o $(OUT)/kaihen-manager.nacp: $(OUT)/settings
 
 $(OUT)/%.o: source/%.c | $(OUT)
 	$(PREFIX)gcc $(CFLAGS) -c $< -o $@

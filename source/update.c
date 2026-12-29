@@ -11,12 +11,6 @@
 #include <unistd.h>
 #include <json-c/json.h>
 #include <minizip/unzip.h>
-#ifdef __SWITCH__
-#include <switch.h>
-#else
-#include "host.h"
-#endif
-#include "http.h"
 #include "paths.h"
 
 #define WORK_FOLDER SD_ROOT "/kaihen/kaihen-manager"
@@ -35,7 +29,6 @@
 #define OLDEST_RELEASE 20261128
 /// A zip with more files is something else, such as a copy of an SD card.
 #define MAX_ZIP_ENTRIES 4096
-#define MAX_JSON (4u << 20)
 #define MAX_ZIP (512ull << 20)
 #define COPY_SIZE 0x40000
 
@@ -126,30 +119,6 @@ static bool isNewer(const char* latest, const char* installed) {
     return false;
 }
 
-typedef struct {
-    char* text;
-    size_t size;
-} TextBuffer;
-
-static bool appendText(void* context, const void* bytes, size_t size) {
-    TextBuffer* buffer = context;
-    if (size > MAX_JSON - buffer->size) return false;
-    char* text = realloc(buffer->text, buffer->size + size + 1);
-    if (!text) return false;
-    memcpy(text + buffer->size, bytes, size);
-    buffer->text = text;
-    buffer->size += size;
-    text[buffer->size] = '\0';
-    return true;
-}
-
-static const char* getString(json_object* object, const char* key) {
-    json_object* value = NULL;
-    const char* text = json_object_object_get_ex(object, key, &value)
-        ? json_object_get_string(value) : NULL;
-    return text ? text : "";
-}
-
 static bool isTooOld(const char* tag) {
     Version version;
     return parseVersion(tag, &version) && !version.parts[0] && version.parts[1] < OLDEST_RELEASE;
@@ -173,38 +142,26 @@ static int rankZip(const char* name, const char* tag) {
 /// kaiHEN-TAG.zip. Returns the new count.
 static unsigned readRelease(json_object* object, const char* source, UpdateRelease* releases,
                             unsigned count, unsigned limit) {
-    const char* tag = getString(object, "tag_name");
-    json_object* assets = NULL;
+    const char* tag = githubText(object, "tag_name");
+    json_object* assets = githubFiles(object);
     json_object* value = NULL;
-    if (!*tag || strlen(tag) >= sizeof(releases->version) || isTooOld(tag) ||
-        !json_object_object_get_ex(object, "assets", &assets) ||
-        !json_object_is_type(assets, json_type_array)) return count;
+    if (!*tag || strlen(tag) >= sizeof(releases->version) || isTooOld(tag) || !assets) return count;
     const bool prerelease = json_object_object_get_ex(object, "prerelease", &value) &&
         json_object_get_boolean(value);
     for (int rank = 0; rank <= 2; rank++)
         for (size_t i = 0; i < json_object_array_length(assets) && count < limit; i++) {
             json_object* asset = json_object_array_get_idx(assets, i);
-            const char* name = getString(asset, "name");
-            const char* digest = getString(asset, "digest");
-            const char* url = getString(asset, "browser_download_url");
-            json_object* size = NULL;
+            static GithubFile file;
+            if (rankZip(githubText(asset, "name"), tag) != rank ||
+                !githubReadFile(asset, MAX_ZIP, &file)) continue;
             UpdateRelease* release = &releases[count];
-            if (rankZip(name, tag) != rank ||
-                strlen(name) >= sizeof(release->file) || strncmp(digest, "sha256:", 7) ||
-                strlen(digest) != 7 + 64 || strlen(url) >= sizeof(release->url) ||
-                !json_object_object_get_ex(asset, "size", &size)) continue;
-            const int64_t bytes = json_object_get_int64(size);
-            if (bytes <= 0 || (uint64_t)bytes > MAX_ZIP) continue;
             memset(release, 0, sizeof(*release));
             snprintf(release->source, sizeof(release->source), "%s", source);
             snprintf(release->published, sizeof(release->published), "%s",
-                     getString(object, "published_at"));
+                     githubText(object, "published_at"));
             strcpy(release->version, tag);
-            strcpy(release->file, name);
-            strcpy(release->url, url);
-            strcpy(release->sha256, digest + 7);
-            release->size = (uint64_t)bytes;
-            release->megabytes = (double)bytes / 1e6;
+            release->file = file;
+            release->megabytes = (double)file.size / 1e6;
             release->prerelease = prerelease;
             count++;
         }
@@ -222,7 +179,7 @@ static void compareReleases(UpdateRelease* releases, unsigned count) {
     for (unsigned i = 0; i < count; i++) {
         UpdateRelease* release = &releases[i];
         if (known) {
-            release->installed = !strcmp(release->sha256, record.zip_sha256);
+            release->installed = !strcmp(release->file.sha256, record.zip_sha256);
             release->older = !release->installed && sourceSame(release->source, record.source) &&
                 strcmp(release->published, record.published) < 0;
         } else {
@@ -231,68 +188,6 @@ static void compareReleases(UpdateRelease* releases, unsigned count) {
                 isNewer(installed, release->version);
         }
     }
-}
-
-//-----------------------------------------------------------------------------
-// Download
-//-----------------------------------------------------------------------------
-
-typedef struct {
-    FILE* file;
-    const UpdateRelease* release;
-    uint64_t size;
-    Sha256Context hash;
-    UpdateProgress progress;
-    bool write_failed;
-} Download;
-
-static bool writeDownload(void* context, const void* bytes, size_t size) {
-    Download* download = context;
-    if (size > download->release->size - download->size) return false;
-    if (fwrite(bytes, 1, size, download->file) != size) {
-        download->write_failed = true;
-        return false;
-    }
-    sha256ContextUpdate(&download->hash, bytes, size);
-    download->size += size;
-    char text[96];
-    snprintf(text, sizeof(text), "kaiHEN %s: %.1f of %.1f MB", download->release->version,
-             (double)download->size / 1e6, (double)download->release->size / 1e6);
-    download->progress("Downloading", text,
-                       (float)download->size / (float)download->release->size);
-    return true;
-}
-
-static bool downloadZip(const UpdateRelease* release, UpdateProgress progress, char* error,
-                        size_t error_size) {
-    static Download download;
-    memset(&download, 0, sizeof(download));
-    download.release = release;
-    download.progress = progress;
-    download.file = makeParents(ZIP_FILE) ? fopen(ZIP_FILE, "wb") : NULL;
-    if (!download.file) {
-        snprintf(error, error_size, "Could not write to the SD card.");
-        return false;
-    }
-    setvbuf(download.file, NULL, _IOFBF, COPY_SIZE);
-    sha256ContextCreate(&download.hash);
-    bool ok = httpGet(release->url, writeDownload, &download, error, error_size);
-    if (fclose(download.file) && ok) {
-        download.write_failed = true;
-        ok = false;
-    }
-    if (download.write_failed) snprintf(error, error_size, "The SD card is full or write-protected.");
-    if (!ok) return false;
-
-    unsigned char hash[32];
-    char hex[65];
-    sha256ContextGetHash(&download.hash, hash);
-    for (int i = 0; i < 32; i++) sprintf(hex + 2 * i, "%02x", hash[i]);
-    if (download.size != release->size || strcmp(hex, release->sha256)) {
-        snprintf(error, error_size, "The downloaded file is damaged. Try again.");
-        return false;
-    }
-    return true;
 }
 
 //-----------------------------------------------------------------------------
@@ -576,33 +471,13 @@ UpdateResult updateInstallZip(const UpdateZip* zip, bool delete_zip, UpdateProgr
 // Installing from GitHub
 //-----------------------------------------------------------------------------
 
-/// Gets what GitHub's API says about the source's releases. Null after a failure.
-static json_object* askServer(const char* server, const char* source, const char* what,
-                              UpdateInfo* info) {
-    char url[512];
-    snprintf(url, sizeof(url), "%s/repos/%s/%s", server, source, what);
-    TextBuffer answer = {0};
-    json_object* root = NULL;
-    if (httpGet(url, appendText, &answer, info->error, sizeof(info->error))) {
-        root = answer.text ? json_tokener_parse(answer.text) : NULL;
-        if (!root) snprintf(info->error, sizeof(info->error), "The server's answer is damaged.");
-    } else if (strstr(info->error, "error 404")) {
-        snprintf(info->error, sizeof(info->error),
-                 "%s has no releases, or is not on GitHub (error 404).", source);
-    } else if (strstr(info->error, "error 403") || strstr(info->error, "error 429")) {
-        snprintf(info->error, sizeof(info->error),
-                 "GitHub allows only some questions per hour. Try again later.");
-    }
-    free(answer.text);
-    return root;
-}
-
 UpdateResult updateCheck(const char* server, UpdateProgress progress, UpdateRelease* release,
                          UpdateInfo* info) {
     memset(info, 0, sizeof(*info));
     const char* source = sourceSelected();
     progress("Checking for an update", source, -1);
-    json_object* root = askServer(server, source, "releases/latest", info);
+    json_object* root = githubAsk(server, source, "releases/latest", info->error,
+                                  sizeof(info->error));
     if (!root) return UpdateResult_Failed;
     const unsigned found = readRelease(root, source, release, 0, 1);
     json_object_put(root);
@@ -642,7 +517,8 @@ const UpdateRelease* updateListReleases(const char* server, UpdateProgress progr
     *count = 0;
     const char* source = sourceSelected();
     progress("Looking for releases", source, -1);
-    json_object* root = askServer(server, source, "releases?per_page=50", info);
+    json_object* root = githubAsk(server, source, "releases?per_page=50", info->error,
+                                  sizeof(info->error));
     if (!root) return NULL;
     if (json_object_is_type(root, json_type_array))
         for (size_t i = 0; i < json_object_array_length(root); i++)
@@ -668,7 +544,10 @@ UpdateResult updateInstall(const UpdateRelease* release, UpdateProgress progress
     memset(&zip, 0, sizeof(zip));
     strcpy(info->version, release->version);
     removeTree(WORK_FOLDER);
-    bool ok = downloadZip(release, progress, info->error, sizeof(info->error));
+    char name[80];
+    snprintf(name, sizeof(name), "kaiHEN %s", release->version);
+    bool ok = githubDownload(&release->file, ZIP_FILE, name, progress, info->error,
+                             sizeof(info->error));
     if (ok && (!inspectZip(ZIP_FILE, &zip) || strcmp(zip.version, release->version))) {
         snprintf(info->error, sizeof(info->error), "The zip is not a kaiHEN release.");
         ok = false;
@@ -682,7 +561,7 @@ UpdateResult updateInstall(const UpdateRelease* release, UpdateProgress progress
     strcpy(record.source, release->source);
     strcpy(record.version, release->version);
     strcpy(record.published, release->published);
-    strcpy(record.zip_sha256, release->sha256);
+    strcpy(record.zip_sha256, release->file.sha256);
     // Without the record the installed kaiHEN's source is not known: no harm.
     sourceSetInstalled(&record);
     return UpdateResult_Installed;

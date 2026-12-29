@@ -7,6 +7,7 @@
 #include <string.h>
 #include <switch.h>
 #include <kaihen.h>
+#include "manager.h"
 #include "network.h"
 #include "ui.h"
 #include "update.h"
@@ -36,6 +37,7 @@ typedef struct {
     int list;         ///< The list to choose from before that. Or zero.
     bool good;
     bool exit_home;   ///< hbmenu's sessions are gone: close the whole program.
+    bool new_app;     ///< This app was replaced: open the new one.
 } WorkerState;
 
 static Mutex g_lock;
@@ -46,7 +48,7 @@ static bool g_closing;
 /// need no thread.
 static enum {
     Job_Check, Job_ListReleases, Job_ChooseSource, Job_FindZip, Job_ListBackups, Job_Reload,
-    Job_Install, Job_InstallZip, Job_Backup, Job_Restore
+    Job_CheckApp, Job_Install, Job_InstallZip, Job_Backup, Job_Restore, Job_InstallApp
 } g_job;
 typedef enum { List_None, List_Releases, List_Sources, List_Zips, List_Backups } List;
 static UpdateInfo g_info;
@@ -62,6 +64,9 @@ static unsigned g_zip;
 static bool g_delete_zip;
 /// The backup to restore.
 static Backup g_backup;
+/// This app's file, or empty, and the release that can replace it.
+static char g_app[MAX_PATH_LENGTH];
+static ManagerRelease g_app_release;
 static Service g_hen;
 static Result g_hen_result;
 /// The sites that can be reached. Under g_lock.
@@ -423,7 +428,7 @@ static void describeRelease(char* text, size_t size) {
 
 static void checkForUpdate(void) {
     char text[640];
-    switch (updateCheck(UPDATE_SERVER, showProgress, &g_release, &g_info)) {
+    switch (updateCheck(GITHUB_SERVER, showProgress, &g_release, &g_info)) {
     case UpdateResult_Available:
         describeRelease(text, sizeof(text));
         char title[64];
@@ -442,8 +447,48 @@ static void checkForUpdate(void) {
     }
 }
 
+static void checkForApp(void) {
+    char title[64], text[640];
+    if (!g_app[0]) {
+        finish(false, false, "The check failed", "This app's own file was not found on the SD "
+               "card. Put it in /switch.");
+        return;
+    }
+    switch (managerCheck(GITHUB_SERVER, showProgress, &g_app_release, text, sizeof(text))) {
+    case UpdateResult_Available:
+        snprintf(title, sizeof(title), "KaiHEN Manager %s is available", g_app_release.version);
+        snprintf(text, sizeof(text), "You have %s. The new one has %.1f MB.\n"
+                 "It replaces only this app. kaiHEN stays as it is.", managerVersion(),
+                 (double)g_app_release.file.size / 1e6);
+        offer(Job_InstallApp, List_None, title, text);
+        break;
+    case UpdateResult_Current:
+        snprintf(text, sizeof(text), "You have %s. The latest release is %s.", managerVersion(),
+                 g_app_release.version);
+        finish(true, false, "This app is up to date", text);
+        break;
+    default:
+        finish(false, false, "The check failed", text);
+        break;
+    }
+}
+
+static void installApp(void) {
+    char text[640];
+    if (!managerInstall(&g_app_release, g_app, showProgress, lockHome, text, sizeof(text))) {
+        finish(false, false, "The installation failed", text);
+        return;
+    }
+    snprintf(text, sizeof(text), "KaiHEN Manager %s was installed.%s", g_app_release.version,
+             envHasNextLoad() ? "" : "\nOpen it again to use it.");
+    mutexLock(&g_lock);
+    g_worker.new_app = true;
+    mutexUnlock(&g_lock);
+    finish(true, false, "The update is complete", text);
+}
+
 static void listReleases(void) {
-    g_releases = updateListReleases(UPDATE_SERVER, showProgress, &g_release_count, &g_info);
+    g_releases = updateListReleases(GITHUB_SERVER, showProgress, &g_release_count, &g_info);
     if (g_releases)
         offer(Job_Install, List_Releases, "", "");
     else
@@ -492,6 +537,10 @@ static void workerMain(void* argument) {
     }
     if (g_job == Job_ListReleases)
         listReleases();
+    else if (g_job == Job_CheckApp)
+        checkForApp();
+    else if (g_job == Job_InstallApp)
+        installApp();
     else
         checkForUpdate();
     socketExit();
@@ -550,7 +599,7 @@ static unsigned fillReleases(UiRow* rows) {
                  state);
         snprintf(rows[i].note, sizeof(rows[i].note), "%.1f MB    %.10s", release->megabytes,
                  release->published);
-        snprintf(rows[i].text, sizeof(rows[i].text), "%s", release->file);
+        snprintf(rows[i].text, sizeof(rows[i].text), "%s", release->file.name);
     }
     return count;
 }
@@ -650,6 +699,7 @@ static void showMenu(UiView* view, unsigned selected) {
     static char source[SOURCE_NAME_SIZE];
     snprintf(source, sizeof(source), "%s", sourceSelected());
     view->source = source;
+    view->app = managerVersion();
     view->footer = NULL;
     view->selected = selected;
     view->screen = UiScreen_Menu;
@@ -810,7 +860,7 @@ static void runScreen(Framebuffer* framebuffer) {
                                 "write-protected.";
                     view.button = "OK";
                     view.footer = NULL;
-                    view.good = worker.exit_home = false;
+                    view.good = worker.exit_home = worker.new_app = false;
                     view.screen = UiScreen_Result;
                 } else {
                     showMenu(&view, Job_Check);
@@ -844,7 +894,7 @@ static void runScreen(Framebuffer* framebuffer) {
                 view.first_row = first_row;
                 view.selected = list_row;
             } else if (cancel) {
-                showMenu(&view, Job_Check);
+                showMenu(&view, offered == Job_InstallApp ? Job_CheckApp : Job_Check);
             } else if (pressed && startWorker(&thread, offered)) {
                 appletSetAutoSleepDisabled(true);
                 view.screen = UiScreen_Busy;
@@ -853,6 +903,13 @@ static void runScreen(Framebuffer* framebuffer) {
             if (worker.exit_home) {
                 // hbmenu could not go on: what it had from the old HEN is gone.
                 __nx_applet_exit_mode = 1;
+                break;
+            }
+            if (worker.new_app) {
+                // hbmenu's loader opens it once this one has ended.
+                char argument[MAX_PATH_LENGTH + 2];
+                snprintf(argument, sizeof(argument), "\"%s\"", g_app);
+                if (envHasNextLoad()) envSetNextLoad(g_app, argument);
                 break;
             }
             readInstalled(installed, sizeof(installed));
@@ -895,7 +952,8 @@ static void runScreen(Framebuffer* framebuffer) {
             if (worker.finished) {
                 appletSetAutoSleepDisabled(false);
                 view.button = worker.offer ? "Download and install" :
-                    worker.exit_home ? "Close" : "OK";
+                    worker.exit_home ? "Close" : !worker.new_app ? "OK" :
+                    envHasNextLoad() ? "Restart app" : "Close";
                 view.other = "Not now";
                 view.selected = 0;
                 view.screen = worker.offer ? UiScreen_Offer : UiScreen_Result;
@@ -920,7 +978,8 @@ static void runScreen(Framebuffer* framebuffer) {
     endCheck();
 }
 
-int main(void) {
+int main(int argc, char** argv) {
+    if (!managerPath(argc > 0 ? argv[0] : NULL, g_app, sizeof(g_app))) g_app[0] = '\0';
     // Everything that needs the service manager is opened now: the one that
     // hbmenu got from the old HEN ends with it.
     Service ro = {0};

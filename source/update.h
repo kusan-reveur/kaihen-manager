@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include "backup.h"
 #include "files.h"
+#include "github.h"
 #include "sources.h"
 
 typedef enum {
@@ -27,7 +28,7 @@ typedef struct {
 typedef struct {
     char source[SOURCE_NAME_SIZE];
     char version[64];   ///< Its tag.
-    char file[128];     ///< The zip's name.
+    GithubFile file;    ///< The zip.
     char published[32]; ///< 2026-12-19T02:19:29Z
     double megabytes;
     bool prerelease;
@@ -35,9 +36,6 @@ typedef struct {
     bool installed;    ///< This app installed it, and it still is.
     bool same_version; ///< The installed one's origin is not known, but it has this version.
     bool older;        ///< Older than the installed one, as far as that is known.
-    char url[2048];
-    char sha256[65];
-    uint64_t size;
 } UpdateRelease;
 
 /// A zip with kaiHEN's files on the SD card's root.
@@ -62,9 +60,7 @@ void updateInstalledSource(char* source, size_t size);
 /// release without hot reload was installed.
 bool updateCanReload(void);
 
-#define UPDATE_SERVER "https://api.github.com"
-
-/// Asks the server, which is UPDATE_SERVER except in the host test, for the
+/// Asks the server, which is GITHUB_SERVER except in the host test, for the
 /// chosen source's latest release. It changes nothing. Versions of different
 /// sources say nothing about each other: when the installed kaiHEN is known to
 /// be from another source, the release is always available.

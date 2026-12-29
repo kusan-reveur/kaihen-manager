@@ -10,7 +10,8 @@
       repository's, and no other repository exists. A release was published
       when its zip was last changed, and VERSION.pre marks a prerelease.
       kaiHEN-VERSION-VARIANT.zip belongs to VERSION too, and VERSION.also names
-      one more file of its release.
+      one more file of its release. VERSION.nro is kaihen-manager.nro in the
+      release VERSION, with a wrong digest beside VERSION.bad.
 """
 import datetime
 import hashlib
@@ -24,6 +25,7 @@ import zipfile
 
 SYSTEM = "sdcard/kaihen/system.json"
 API = re.compile(r"/repos/([^/]+)/([^/]+)/releases(/latest|\?per_page=\d+)")
+NRO = re.compile(r"v?([0-9][0-9.]*)\.nro")
 ZIP = re.compile(r"kaiHEN-([0-9][0-9a-z.]*)(-.*)?\.zip")
 
 
@@ -48,10 +50,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def asset(self, path):
         name = path.relative_to(self.folder).as_posix()
+        data = path.read_bytes()
+        if path.with_suffix(".bad").exists():
+            data += b"other"
         return {
-            "name": path.name,
+            "name": "kaihen-manager.nro" if path.suffix == ".nro" else path.name,
             "size": path.stat().st_size,
-            "digest": "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest(),
+            "digest": "sha256:" + hashlib.sha256(data).hexdigest(),
             "browser_download_url": f"http://{self.headers['Host']}/redirect/{name}",
         }
 
@@ -67,6 +72,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             match = ZIP.fullmatch(path.name)
             if match:
                 tags.setdefault(match[1], []).append(path)
+        for path in folder.glob("*.nro"):
+            tags[path.stem] = [path]
         result = []
         for tag, paths in tags.items():
             published = datetime.datetime.fromtimestamp(
@@ -107,7 +114,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             return None
         path = self.folder / self.path[1:]
-        if ".." in path.parts or not ZIP.fullmatch(path.name) or not path.is_file():
+        if ".." in path.parts or not path.is_file() or \
+                not (ZIP.fullmatch(path.name) or NRO.fullmatch(path.name)):
             return self.send_error(404)
         self.send_response(200)
         self.send_header("Content-Type", "application/zip")

@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../source/manager.h"
 #include "../source/network.h"
 #include "../source/ui.h"
 #include "../source/update.h"
@@ -36,6 +37,7 @@ static void writeScreen(const char* path, UiView view) {
     static uint32_t pixels[UI_WIDTH * UI_HEIGHT];
     view.installed = "20261219.1 by SeanHeuc";
     view.source = "SeanHeuc/kaihen";
+    view.app = managerVersion();
     view.seconds = 1.3;
     uiDraw(pixels, UI_WIDTH, &view);
     FILE* file = fopen(path, "wb");
@@ -69,7 +71,7 @@ int main(int argc, char** argv) {
         unsigned count = 0;
         const UpdateRelease* releases = updateListReleases(argv[2], progress, &count, &info);
         for (unsigned i = 0; i < count; i++)
-            printf("[%s] %s%s%s%s%s%s\n", releases[i].file, releases[i].version,
+            printf("[%s] %s%s%s%s%s%s\n", releases[i].file.name, releases[i].version,
                    releases[i].latest ? " latest" : "", releases[i].prerelease ? " pre" : "",
                    releases[i].installed ? " installed" : "",
                    releases[i].same_version ? " same" : "", releases[i].older ? " older" : "");
@@ -81,7 +83,7 @@ int main(int argc, char** argv) {
         UpdateInfo info;
         unsigned count = 0;
         const UpdateRelease* release = updateListReleases(argv[2], progress, &count, &info);
-        while (count && strcmp(release->file, argv[3])) release++, count--;
+        while (count && strcmp(release->file.name, argv[3])) release++, count--;
         if (!count) return 2;
         const UpdateResult result = updateInstall(release, progress, beforeInstall, &info);
         printf("result %d version %s%s locked %u error \"%s\"\n", result, info.version,
@@ -100,6 +102,22 @@ int main(int argc, char** argv) {
     }
     if (argc == 3 && !strcmp(argv[1], "choose")) {
         puts(sourceSelect(argv[2]) ? "saved" : "not saved");
+        return 0;
+    }
+    // manager SERVER ARGV0: updates this app.
+    if (argc == 4 && !strcmp(argv[1], "manager")) {
+        static ManagerRelease release;
+        char path[MAX_PATH_LENGTH], error[512] = "";
+        if (!managerPath(argv[3], path, sizeof(path))) {
+            puts("no file");
+            return 0;
+        }
+        UpdateResult result = managerCheck(argv[2], progress, &release, error, sizeof(error));
+        if (result == UpdateResult_Available)
+            result = managerInstall(&release, path, progress, beforeInstall, error, sizeof(error))
+                ? UpdateResult_Installed : UpdateResult_Failed;
+        printf("result %d version %s to %s at %s locked %u error \"%s\"\n", result,
+               managerVersion(), release.version, path, g_before, error);
         return 0;
     }
     // network GOOGLE NINTENDO
@@ -184,6 +202,12 @@ int main(int argc, char** argv) {
         writeScreen("reachable.ppm", (UiView){.screen = UiScreen_Menu,
             .google = networkGoogleText((Network){Site_Ok, Site_Ok}),
             .nintendo = networkNintendoText((Network){Site_Ok, Site_Ok}), .warning = true});
+        writeScreen("app.ppm", (UiView){.screen = UiScreen_Offer,
+            .google = networkGoogleText((Network){Site_Ok, Site_Nok}),
+            .nintendo = networkNintendoText((Network){Site_Ok, Site_Nok}),
+            .title = "KaiHEN Manager 1.3.1 is available", .button = "Download and install",
+            .other = "Not now", .text = "You have 1.3.0. The new one has 0.5 MB.\n"
+                                        "It replaces only this app. kaiHEN stays as it is."});
         writeScreen("checking.ppm", (UiView){.screen = UiScreen_Menu,
             .google = networkGoogleText((Network){Site_Checking, Site_Checking}),
             .nintendo = networkNintendoText((Network){Site_Checking, Site_Checking})});

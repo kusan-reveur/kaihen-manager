@@ -26,8 +26,8 @@ typedef struct {
 } Glyph;
 
 static const Rect MenuButtons[UI_MENU_BUTTONS] = {
-    {190, 118, 900, 78}, {190, 205, 900, 78}, {190, 292, 900, 78}, {190, 379, 900, 78},
-    {190, 466, 900, 78}, {190, 553, 900, 78}};
+    {190, 115, 900, 67}, {190, 190, 900, 67}, {190, 265, 900, 67}, {190, 340, 900, 67},
+    {190, 415, 900, 67}, {190, 490, 900, 67}, {190, 565, 900, 67}};
 static const Rect Panel = {190, 170, 900, 340};
 static const Rect OfferButtons[] = {{190, 540, 435, 72}, {655, 540, 435, 72}};
 static const Rect FirstRow = {190, 164, 900, 84};
@@ -225,22 +225,24 @@ static void drawShortened(float x, int y, int width, int size, uint32_t color, c
 }
 
 static void drawMenu(const UiView* view) {
-    char check[80], choose[80], from[80];
+    char check[80], choose[80], from[80], app[80];
     snprintf(check, sizeof(check), "The latest release from %.48s", view->source);
     snprintf(choose, sizeof(choose), "Any release from %.48s", view->source);
     snprintf(from, sizeof(from), "Now: %.48s", view->source);
+    snprintf(app, sizeof(app), "Now: KaiHEN Manager %.32s", view->app);
     const char* const texts[UI_MENU_BUTTONS][2] = {
         {"Check for update", check},
         {"Choose a version", choose},
         {"Change where kaiHEN comes from", from},
         {"Install from release zip", "A zip on the root of the SD card"},
         {"Backups", "Go back to the kaiHEN that you had, or back it up now"},
-        {"Reload kaiHEN", "After replacing its files yourself. This restarts all plugins."}};
+        {"Reload kaiHEN", "After replacing its files yourself. This restarts all plugins."},
+        {"Update this app", app}};
     for (unsigned i = 0; i < UI_MENU_BUTTONS; i++) {
         const Rect r = MenuButtons[i];
         drawCard(r, view->selected == i);
-        drawCentered(r.x + r.width / 2, r.y + 37, 29, UI_TEXT, texts[i][0]);
-        drawCentered(r.x + r.width / 2, r.y + 63, 20, UI_SOFT, texts[i][1]);
+        drawCentered(r.x + r.width / 2, r.y + 31, 27, UI_TEXT, texts[i][0]);
+        drawCentered(r.x + r.width / 2, r.y + 55, 19, UI_SOFT, texts[i][1]);
     }
 }
 

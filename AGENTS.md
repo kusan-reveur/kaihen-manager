@@ -12,6 +12,8 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `source/sources.c`: the list of sources, the chosen one, and what was installed
 - `source/backup.c`: copies of the installed kaiHEN
 - `source/files.c`, `source/paths.h`: files and paths that several of these use
+- `source/manager.c`: the updates of this app itself
+- `source/github.c`: asks GitHub's API, and downloads with a check of the SHA-256
 - `source/http.c`: a small HTTP client
 - `source/network.c`: whether Google and Nintendo can be reached, and what the screen says
 - `source/ui.c`: draws the screens
@@ -25,7 +27,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - Its temporary folder on the SD card is `/kaihen/kaihen-manager`. `test.sh` checks that
   nothing is left in it, so change both together.
 - `Update...` in the code means an update of kaiHEN, not the app's old name. It was kept
-  so that upstream's changes still merge easily.
+  so that upstream's changes still merge easily. `manager...` is about this app's own.
 - A "source" is a GitHub repository with kaiHEN releases. The first one is `REPOSITORY` in
   the Makefile, `ouncebrew/kaihen`; the others are in `BuiltIn` in `source/sources.c`.
 
@@ -63,6 +65,23 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - A restoration leaves exactly the backup's files in those places, also without files that
   came later. They are in the backup that was made just before.
 - The SD card ignores case in names, so `hasFile` does too.
+
+## Updates of this app, and releases
+
+- The app asks `MANAGER` in the Makefile, `kusan-reveur/kaihen-manager`, for its latest
+  release. The repository must stay public for that.
+- To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
+
+      gh release create 1.3.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+
+  The tag must be `VERSION`, three numbers, and the file must have this name. The app
+  refuses a file whose own description has another version than the tag. It does not see
+  drafts and prereleases.
+- Ask the owner before you publish one: every copy of the app then offers it.
+- `managerInstall` renames the old file to `kaihen-manager-old.nro`, then the new one into
+  its place, and deletes the old one. After a power cut in between, hbmenu can open that.
+- The app replaces the file that it was opened from (`argv[0]`), else the one in `/switch`.
+  hbmenu's loader has read it completely by then, as this app has no RomFS.
 
 ## The connection status
 
@@ -102,7 +121,7 @@ and `coreutils`).
 
 ## State
 
-- The repository is private: the fork is for its owner's own use.
+- The repository is public since 2026-12-29. Its owner made it for their own use.
 - The host test passes on macOS with a made-up kaiHEN zip, also with AddressSanitizer. The
   release lists were also checked against the three real sources.
 - It builds without warnings with ounce-devkit in Docker (devkitA64 GCC 16.2.0, libounce
@@ -112,4 +131,5 @@ and `coreutils`).
   so is the connection status with the console's own TLS: the host test has none. Both sites'
   certificate authorities are in libounce's list of the console's.
 - The screenshots are upstream's and show the old name and menu. The icon is upstream's too.
-- There is no release and no CI.
+- Opening the new version after an update of this app is untested as well.
+- There is no CI. For releases see GitHub: on 2026-12-29 there was none.

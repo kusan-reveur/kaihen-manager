@@ -2,15 +2,17 @@
 
 Chooses, installs, updates and reloads [kaiHEN](https://github.com/ouncebrew/kaihen) and its forks on Switch 2, without a computer and mostly without restarting the console.
 
-A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ouncebrew, renamed and changed since 2026-12-29. It adds the choice between forks and versions, backups, and a status of the connection to Google and Nintendo. It is not an official kaiHEN project.
+A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ouncebrew, renamed and changed since 2026-12-29. It adds the choice between forks and versions, backups, a status of the connection to Google and Nintendo, and updates of the app itself. It is not an official kaiHEN project.
 
 <img src="screenshots/menu.png" width="49%"> <img src="screenshots/done.png" width="49%">
 
 (The screenshots are from KaiHEN Updater: they show its name and its shorter menu.)
 
+> **Not tested on a real console yet.** Its tests run on a computer. Copy the SD card's `kaihen` folder to a computer before you try it.
+
 ## Use
 
-There is no release yet: [build](#build) `kaihen-manager.nro`, copy it to `/switch/` on the SD card and open it from hbmenu.
+Copy `kaihen-manager.nro` to `/switch/` on the SD card and open it from hbmenu. It is in the [latest release](https://github.com/kusan-reveur/kaihen-manager/releases/latest); while there is none, [build](#build) it.
 
 - **Check for update:** gets the latest release from the chosen source and reloads into it.
 - **Choose a version:** lists the source's releases, also older ones and prereleases. Releases before 20261128 are left out: they have no version file.
@@ -18,6 +20,7 @@ There is no release yet: [build](#build) `kaihen-manager.nro`, copy it to `/swit
 - **Install from release zip:** lists every zip with kaiHEN's files on the root of the SD card, whatever its name, and marks the latest. Choose one to install, and whether to keep or delete the zip.
 - **Backups:** goes back to a kaiHEN that you had, or backs up the installed one now.
 - **Reload kaiHEN:** use it after replacing kaiHEN's files yourself.
+- **Update this app:** gets the latest release of KaiHEN Manager, checks it, replaces the app's own file and opens it again. kaiHEN stays as it is.
 
 To add a fork, write its `OWNER/NAME` on a line of `/config/kaihen-manager/sources.txt` on the SD card. It needs GitHub releases with a zip of kaiHEN's files. **A kaiHEN can do anything on your console, so only add forks of people that you trust.**
 

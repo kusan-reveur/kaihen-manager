@@ -9,7 +9,7 @@
 
 #define UI_WIDTH 1280
 #define UI_HEIGHT 720
-#define UI_MENU_BUTTONS 6
+#define UI_MENU_BUTTONS 7
 #define UI_LIST_ROWS 5
 #define UI_RGB(r, g, b) (0xff000000u | (uint32_t)(b) << 16 | (uint32_t)(g) << 8 | (uint32_t)(r))
 
@@ -35,6 +35,7 @@ typedef struct {
 typedef struct {
     const char* installed; ///< Installed version, top right.
     const char* source;    ///< UiScreen_Menu: where kaiHEN comes from.
+    const char* app;       ///< UiScreen_Menu: this app's version.
     const char* footer;    ///< Bottom left, or null.
     const char* google;    ///< Below the installed version, or null: which sites
     const char* nintendo;  ///< the console can reach.

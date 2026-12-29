@@ -9,8 +9,9 @@ cd "$(dirname "$0")"
 here=$PWD
 work=$(mktemp -d)
 gcc -std=gnu11 -g -O1 -Wall -Wextra -Wno-deprecated-declarations \
-    -Wno-format-truncation -DSD_ROOT='"sd"' -Itests -o "$work/test" \
-    tests/host_test.c source/ui.c source/update.c source/sources.c source/backup.c source/files.c source/http.c source/network.c -lminizip -ljson-c -lcrypto -lm
+    -Wno-format-truncation -DSD_ROOT='"sd"' -DMANAGER_VERSION='"1.3.0"' \
+    -DMANAGER_REPOSITORY='"test/manager"' -Itests -o "$work/test" \
+    tests/host_test.c $(ls source/*.c | grep -v main.c) -lminizip -ljson-c -lcrypto -lm
 cd "$work"
 mkdir -p release sd/kaihen/bin/hen sd/kaihen/plugins sd/switch
 python3 "$here/tests/test_server.py" make-release "$official" 1.0.2 release > /dev/null
@@ -432,4 +433,81 @@ run "puts everything back after a failure" 'The old ones were put back' restore 
 back_to before-half
 mv sd/kaihen/bin/hen/main hen-away
 run "needs a kaiHEN to back up" 'failed 20261219.1 error "The SD card has no kaiHEN."' backup
+
+# The updates of this app itself.
+app=sd/switch/kaihen-manager.nro
+# make_app VERSION FILE: as elf2nro makes it, with the parts that count.
+make_app() {
+    python3 - "$1" "$2" <<'EOF'
+import struct, sys
+code = b"\0" * 16 + b"NRO0" + struct.pack("<II", 0, 0x200) + b"\0" * (0x200 - 28)
+nacp = bytearray(0x4000)
+nacp[0x3060:0x3060 + len(sys.argv[1])] = sys.argv[1].encode()
+head = b"ASET" + struct.pack("<I6Q", 0, 0x38, 4, 0x3c, 0x4000, 0, 0)
+open(sys.argv[2], "wb").write(code + head + b"icon" + nacp)
+EOF
+}
+# publish_app TAG [VERSION]: the latest release.
+publish_app() {
+    rm -rf release/test/manager
+    mkdir -p release/test/manager
+    make_app "${2-$1}" "release/test/manager/$1.nro"
+}
+# manager NAME TEXT [ARGV0]
+manager() {
+    run "$1" "$2" manager $server_url "${3-$app}"
+    [ ! -e "$app.new" ] && [ ! -e sd/switch/kaihen-manager-old.nro ] ||
+        { echo "FAILED: $1: files left over"; exit 1; }
+}
+same_app() {
+    [ "$(cat $app)" = mine ] || { echo "FAILED: this app changed"; exit 1; }
+}
+cp -r sd/kaihen kaihen-before
+echo mine > $app
+rm -rf release/test
+manager "says that this app has no release" 'result 0 version 1.3.0 to  at sd/switch/kaihen-manager.nro locked 0 error "test/manager has no releases'
+publish_app 1.3.0
+manager "does not replace this app by the same version" 'result 1 version 1.3.0 to 1.3.0'
+publish_app 1.2.9
+manager "nor by an older one" 'result 1 version 1.3.0 to 1.2.9'
+same_app
+publish_app 1.10.0
+manager "updates this app" 'result 3 version 1.3.0 to 1.10.0 at sd/switch/kaihen-manager.nro locked 1 error ""'
+cmp release/test/manager/1.10.0.nro $app
+echo mine > $app
+publish_app v1.3.1 1.3.1
+manager "also with a v before the version" 'result 3 version 1.3.0 to 1.3.1'
+echo mine > $app
+mkdir -p "sd/switch/my apps"
+echo mine > "sd/switch/my apps/manager.nro"
+manager "replaces the file that is open" 'at sd/switch/my apps/manager.nro locked 1 error ""' "sd/switch/my apps/manager.nro"
+cmp release/test/manager/v1.3.1.nro "sd/switch/my apps/manager.nro"
+[ "$(ls "sd/switch/my apps")" = manager.nro ]
+same_app
+manager "uses the usual place when that is not known" 'at sd/switch/kaihen-manager.nro locked 1' ''
+echo mine > $app
+manager "and never one outside the SD card" 'at sd/switch/kaihen-manager.nro locked 1' sd/../test
+echo mine > $app
+touch release/test/manager/v1.3.1.bad
+manager "refuses a damaged download of this app" 'result 0 version 1.3.0 to 1.3.1 at sd/switch/kaihen-manager.nro locked 0 error "The downloaded file is damaged'
+same_app
+publish_app 1.4.0 1.3.9
+manager "refuses a file with another version" 'locked 0 error "The downloaded file is not KaiHEN Manager 1.4.0'
+same_app
+echo "no app at all, but long enough to be read as one" > release/test/manager/1.4.0.nro
+manager "refuses a file that is no app" 'locked 0 error "The downloaded file is not KaiHEN Manager 1.4.0'
+same_app
+publish_app 1.4
+manager "refuses a version that it cannot compare" 'result 0 version 1.3.0 to  at'
+same_app
+publish_app 1.4.0
+mkdir -p sd/switch/kaihen-manager-old.nro/full
+run "keeps this app when it cannot be replaced" 'locked 1 error "The file could not be replaced' manager $server_url $app
+same_app
+[ ! -e $app.new ]
+mv sd/switch/kaihen-manager-old.nro old-folder
+mv $app away.nro
+run "needs this app's file" 'no file' manager $server_url ''
+diff -r kaihen-before sd/kaihen
+echo "ok: changes nothing of kaiHEN"
 echo "All tests passed."
