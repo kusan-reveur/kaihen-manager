@@ -140,6 +140,8 @@ and `coreutils`).
 - It has not been run on a console yet. Reloading from one fork into another is untested, and
   so is reading the blacklist from the console. The host test uses made-up lists; two real
   ones that a user of blacklist-tool published were read correctly on 2026-12-29.
+- The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep
+  it there. Only "has not been tested on a real console yet" can go once that is no longer true.
 - The screenshots are upstream's and show the old name and menu. The icon is upstream's too.
 - Opening the new version after an update of this app is untested as well.
 - There is no CI. The first release is 1.4.0, of 2026-12-29.

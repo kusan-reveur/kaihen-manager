@@ -1,14 +1,20 @@
 # KaiHEN Manager
 
+> [!WARNING]
+> **This is beta software. It can break your console. Use it at your own risk.**
+>
+> It changes the files of a homebrew enabler, and has not been tested on a real console yet: its tests run on a computer. Nobody is liable for a console that no longer starts, a ban, or lost data. There is no warranty: see the [license](LICENSE). Copy the SD card's `kaihen` folder to a computer before you try it.
+
+> [!IMPORTANT]
+> **We do not develop or provide kaiHEN, and are not affiliated with it.** This is an independent app. It downloads kaiHEN from the GitHub releases of its own developers, or of the fork that you choose. We do not check, change or support what they publish. We are not affiliated with those projects, KaiHEN Updater, Nintendo, or the makers of the games named here either.
+
 Chooses, installs, updates and reloads [kaiHEN](https://github.com/ouncebrew/kaihen) and its forks on Switch 2, without a computer and mostly without restarting the console.
 
-A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ouncebrew, renamed and changed since 2026-12-29. It adds the choice between forks and versions, backups, a check of Nintendo's blacklist, and updates of the app itself. It is not an official kaiHEN project.
+A fork of [KaiHEN Updater](https://github.com/ouncebrew/kaihen-updater) by ouncebrew, renamed and changed since 2026-12-29. It adds the choice between forks and versions, backups, a check of Nintendo's blacklist, and updates of the app itself.
 
 <img src="screenshots/menu.png" width="49%"> <img src="screenshots/done.png" width="49%">
 
 (The screenshots are from KaiHEN Updater: they show its name and its shorter menu.)
-
-> **Not tested on a real console yet.** Its tests run on a computer. Copy the SD card's `kaihen` folder to a computer before you try it.
 
 ## Use
 
