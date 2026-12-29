@@ -28,6 +28,17 @@ It can be installed beside KaiHEN Updater: the two share no files of their own.
 
 `make`, with [ounce-devkit](https://github.com/ouncebrew/ounce-devkit), `switch-libjson-c` and `switch-zlib`. The result is `build/kaihen-manager.nro`.
 
+Or with Docker, which needs nothing else on the computer:
+
+```sh
+git clone https://github.com/ouncebrew/ounce-devkit.git ../ounce-devkit
+docker build -t ounce-devkit ../ounce-devkit
+docker build -t kaihen-manager-build - < Dockerfile
+docker run --rm -v "$PWD:/build/app" -w /build/app kaihen-manager-build make
+```
+
+Only the last line is needed for the next builds.
+
 ## License
 
 [GPL-2.0-only](LICENSE), as KaiHEN Updater. `third_party/` has its own licenses.

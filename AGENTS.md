@@ -67,8 +67,9 @@ and `coreutils`).
 - The repository is private: the fork is for its owner's own use.
 - The host test passes on macOS with a made-up kaiHEN zip, also with AddressSanitizer. The
   release lists were also checked against the three real sources.
-- All sources compile with clang for the console's processor against libounce's headers.
-  The app has not been built with ounce-devkit's GCC, which treats warnings as errors, or
-  run on a console. Reloading from one fork into another is untested.
+- It builds without warnings with ounce-devkit in Docker (devkitA64 GCC 16.2.0, libounce
+  20261127), on 2026-12-29. Upstream's source built the same way has the same section
+  sizes as its released NRO.
+- It has not been run on a console yet. Reloading from one fork into another is untested.
 - The screenshots are upstream's and show the old name and menu. The icon is upstream's too.
 - There is no release and no CI.
