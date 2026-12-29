@@ -172,6 +172,12 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   Stopping or deleting Home Tiles is not enough: its patches stay until the console restarts. The
   owner confirmed that: SeedSwap worked again only after a restart without Home Tiles. When both
   start with kaiHEN, Home Tiles is usually first, as SeedSwap's plugin waits for LayeredFS.
+- A changed Home Tiles could live with SeedSwap, by the source of both on 2026-12-29. The reader
+  patch is the same. The code info patches only differ in the 8-byte mark that they look for: with
+  SeedSwap's mark in its tiles, that one would be the same too. The two header checks are the hard
+  part: SeedSwap lets everything pass (NOP), Home Tiles only its tiles, and it stamps their storage
+  there for later reads. That stamp needs another place in FS, so FS 23.0.1's code and tests on a
+  console. Changing SeedSwap's plugin alone does not last: SeedSwap puts its own copy back.
 - After an update the app does not restart it by itself: its README asks to close apps that were
   opened from a tile, and this app can be one. When it stops, it keeps the tile of a running app.
 
