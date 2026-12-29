@@ -964,9 +964,9 @@ static void runScreen(Framebuffer* framebuffer) {
             }
             check = false;
             if (down & HidNpadButton_Plus) break;
-            if ((down & HidNpadButton_AnyUp) && view.selected) view.selected--;
-            if ((down & HidNpadButton_AnyDown) && view.selected + 1 < UI_MENU_BUTTONS)
-                view.selected++;
+            view.selected = uiMenuMove(
+                view.selected, !!(down & HidNpadButton_AnyRight) - !!(down & HidNpadButton_AnyLeft),
+                !!(down & HidNpadButton_AnyDown) - !!(down & HidNpadButton_AnyUp));
             if (tapped >= 0) view.selected = (unsigned)tapped;
             if (down & HidNpadButton_Y) {
                 showBlacklist(&view, &blacklist);
@@ -1120,6 +1120,7 @@ static void runScreen(Framebuffer* framebuffer) {
         }
 
         view.deletable = list == List_Backups && view.selected;
+        view.danger = view.screen == UiScreen_Offer && offered == Job_DeleteBackup;
         view.seconds = (double)armTicksToNs(armGetSystemTick()) / 1e9;
         u32 stride = 0;
         u32* pixels = framebufferBegin(framebuffer, &stride);

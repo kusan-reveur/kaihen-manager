@@ -214,6 +214,19 @@ int main(int argc, char** argv) {
                info.no_reload ? " restart" : "", g_before, info.error);
         return 0;
     }
+    // move: where each direction leads from each of the menu's buttons, then what is
+    // touched in the middle of each, and between them.
+    if (argc == 2 && !strcmp(argv[1], "move")) {
+        for (unsigned i = 0; i < UI_MENU_BUTTONS; i++)
+            printf("%u%u%u%u ", uiMenuMove(i, -1, 0), uiMenuMove(i, 1, 0), uiMenuMove(i, 0, -1),
+                   uiMenuMove(i, 0, 1));
+        const UiView view = {.screen = UiScreen_Menu};
+        static const int Points[][2] = {{640, 176}, {340, 312}, {940, 312}, {340, 442}, {940, 442},
+                                        {340, 572}, {940, 572}, {640, 442}, {640, 247}, {20, 176}};
+        for (int i = 0; i < 10; i++) printf("%d", uiButtonAt(&view, Points[i][0], Points[i][1]));
+        puts("");
+        return 0;
+    }
     // delete FOLDER
     if (argc == 3 && !strcmp(argv[1], "delete")) {
         printf("%s\n", backupDelete(argv[2]) ? "deleted" : "not deleted");
@@ -295,7 +308,15 @@ int main(int argc, char** argv) {
             .text = "From SeanHeuc/kaihen, 21.0 MB. \n"
                     "The installed kaiHEN is backed up first. All plugins will be restarted.\n"
                     "If it has no hot reload, the console must be restarted too."});
-        // The text at its longest, and the notes' end.
+        // The text at its longest, and the notes' end. First with the longest names on GitHub.
+        writeScreen("update3.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
+            .title = "Install kaiHEN 20261201.1.sysprog-with-more", .button = "Download and install",
+            .other = "Cancel", .note_count = uiSetNotes(notes),
+            .text = "From a-name-with-the-39-characters-of-github/a-repository-with-a-very-long-name, "
+                    "21.0 MB. It replaces kaiHEN 20261227.chlorine from "
+                    "b-name-with-the-39-characters-of-github/another-repository-with-a-long-name.\n"
+                    "The installed kaiHEN is backed up first. All plugins will be restarted.\n"
+                    "If it has no hot reload, the console must be restarted too."});
         const unsigned lines = uiSetNotes(notes);
         writeScreen("update2.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install kaiHEN 20261201.1.sysprog", .button = "Download and install",
@@ -348,7 +369,8 @@ int main(int argc, char** argv) {
             .footer = "If kaiHEN no longer starts, use a computer: see README.txt in "
                 BACKUPS_FOLDER});
         writeScreen("delete.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
-            .title = "Delete this backup?", .button = "Delete", .other = "Cancel", .selected = 1,
+            .title = "Delete this backup?", .button = "Delete", .other = "Cancel", .danger = true,
+            .selected = 1,
             .text = "kaiHEN 20261227.chlorine, backed up on 2026-12-29 18:20, 27.5 MB.\n"
                     "This is your only backup.\n"
                     "It cannot be brought back. The installed kaiHEN stays as it is."});

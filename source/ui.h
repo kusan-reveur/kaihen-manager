@@ -12,19 +12,27 @@
 #define UI_HEIGHT 720
 #define UI_MENU_BUTTONS 7
 #define UI_LIST_ROWS 5
-#define UI_NOTE_ROWS 10
+#define UI_NOTE_ROWS 14
 #define UI_NOTE_STEP 26 ///< The height of one of these rows.
 #define UI_RGB(r, g, b) (0xff000000u | (uint32_t)(b) << 16 | (uint32_t)(g) << 8 | (uint32_t)(r))
 
-#define UI_BACKGROUND UI_RGB(245, 245, 246)
-#define UI_CARD UI_RGB(255, 255, 255)
-#define UI_LINE UI_RGB(214, 214, 218)
+/// The logo's colors, and what goes with them.
+#define UI_NIGHT_TOP UI_RGB(29, 44, 77)
+#define UI_NIGHT_END UI_RGB(13, 23, 48)
 #define UI_WHITE UI_RGB(255, 255, 255)
-#define UI_TEXT UI_RGB(36, 36, 40)
-#define UI_SOFT UI_RGB(100, 100, 108)
-#define UI_BLUE UI_RGB(30, 110, 230)
-#define UI_GREEN UI_RGB(24, 130, 62)
-#define UI_RED UI_RGB(200, 40, 40)
+#define UI_BLUE UI_RGB(59, 140, 255)
+#define UI_LIGHT_BLUE UI_RGB(122, 178, 255)
+#define UI_TEXT UI_RGB(255, 255, 255)
+#define UI_NOTE UI_RGB(222, 230, 246)
+#define UI_SOFT UI_RGB(172, 186, 214)
+#define UI_GREEN UI_RGB(84, 220, 144)
+#define UI_YELLOW UI_RGB(255, 196, 84)
+#define UI_RED UI_RGB(255, 130, 122)
+/// The selected card or button, and what is on it.
+#define UI_SELECTED UI_RGB(33, 102, 222)
+#define UI_SELECTED_SOFT UI_RGB(222, 233, 255)
+#define UI_SELECTED_ACCENT UI_RGB(160, 202, 255)
+#define UI_DANGER UI_RGB(196, 48, 52)
 
 /// A line of UiScreen_List.
 typedef struct {
@@ -36,7 +44,7 @@ typedef struct {
 
 /// Everything that the screen shows.
 typedef struct {
-    const char* installed; ///< Installed version, top right.
+    const char* installed; ///< Installed version, below the app's name.
     const char* source;    ///< UiScreen_Menu: where kaiHEN comes from.
     const char* app;       ///< UiScreen_Menu: this app's version.
     const char* update;    ///< UiScreen_Menu: what is known about a new kaiHEN,
@@ -58,6 +66,7 @@ typedef struct {
     bool good;             ///< UiScreen_Result
     const char* button;    ///< UiScreen_Result, and UiScreen_Offer's first one.
     const char* other;     ///< UiScreen_Offer's second one.
+    bool danger;           ///< UiScreen_Offer: the first one deletes something.
     unsigned note_count;   ///< UiScreen_Offer: what uiSetNotes returned, or 0.
     unsigned first_note;   ///< The topmost line of the notes on the screen.
     double seconds;        ///< For the animations.
@@ -67,6 +76,8 @@ typedef struct {
 bool uiInitialize(const void* text_font, const void* symbol_font);
 /// stride is in pixels.
 void uiDraw(uint32_t* pixels, size_t stride, const UiView* view);
+/// The menu's button beside, above or below another one. x and y are -1, 0 or 1.
+unsigned uiMenuMove(unsigned selected, int x, int y);
 /// Breaks release notes into lines for the screen, and returns their number. The
 /// text must stay as it is until the next call.
 unsigned uiSetNotes(const char* notes);

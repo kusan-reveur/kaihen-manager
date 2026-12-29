@@ -92,13 +92,26 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   breaks them to the screen's width, and keeps pointers into the text. The notes are other
   people's text: nothing in them may reach the screen as a control character.
 
+## The look
+
+- It follows the logo: its night sky as the background, white, its blue, and thick lines with
+  round ends. The colors are in `source/ui.h`. `UI_SELECTED` is darker than the logo's blue, so
+  that white text on it is easy to read.
+- There are no picture files, and none are needed: `Icons` in `source/ui.c` has each icon as a few
+  lines and arcs, and `drawIcon` draws them at any size. The owner wants the app to stay small.
+- `uiMenuMove` and `MenuButtons` belong together: the first button is large, the others are in
+  two columns. The buttons have the order of the `Job_` names in `source/main.c`, and of `Icons`.
+- The names of forks and versions can be long. Use `drawTextBlock`, `drawShortened` or
+  `fittingSize` for them. `update3.ppm` of the example screens has the longest ones.
+- The whole screen is drawn again for each frame. `blendRow` does most of that work.
+
 ## Updates of this app, and releases
 
 - The app asks `MANAGER` in the Makefile, `kusan-reveur/kaihen-manager`, for its latest
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 1.6.1 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 1.7.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see

@@ -26,20 +26,33 @@ typedef struct {
     float advance;
 } Glyph;
 
+/// The space at the left and right of everything.
+#define MARGIN 48
+#define FULL_WIDTH (UI_WIDTH - 2 * MARGIN)
+#define GAP 14
+#define COLUMN_WIDTH ((FULL_WIDTH - GAP) / 2)
+#define RIGHT_COLUMN (MARGIN + COLUMN_WIDTH + GAP)
+#define RADIUS 18
+
+/// The first one is large, the others are below it in two columns.
 static const Rect MenuButtons[UI_MENU_BUTTONS] = {
-    {190, 115, 900, 67}, {190, 190, 900, 67}, {190, 265, 900, 67}, {190, 340, 900, 67},
-    {190, 415, 900, 67}, {190, 490, 900, 67}, {190, 565, 900, 67}};
-static const Rect Panel = {190, 170, 900, 340};
-static const Rect OfferButtons[] = {{190, 540, 435, 72}, {655, 540, 435, 72}};
-/// The same with release notes.
-static const Rect NotesPanel = {90, 116, 1100, 440};
-static const Rect NotesButtons[] = {{190, 568, 435, 66}, {655, 568, 435, 66}};
-static const Rect NotesArea = {120, 284, 1020, UI_NOTE_ROWS * UI_NOTE_STEP};
+    {MARGIN, 112, FULL_WIDTH, 128},
+    {MARGIN, 254, COLUMN_WIDTH, 116}, {RIGHT_COLUMN, 254, COLUMN_WIDTH, 116},
+    {MARGIN, 384, COLUMN_WIDTH, 116}, {RIGHT_COLUMN, 384, COLUMN_WIDTH, 116},
+    {MARGIN, 514, COLUMN_WIDTH, 116}, {RIGHT_COLUMN, 514, COLUMN_WIDTH, 116}};
+static const Rect Panel = {190, 112, 900, 424};
+static const Rect OfferButtons[] = {{190, 554, 443, 72}, {647, 554, 443, 72}};
+/// The same with release notes: they are on the right, and the question on the left.
+static const Rect NotesPanel = {452, 112, 780, 440};
+static const Rect NotesButtons[] = {{MARGIN, 566, COLUMN_WIDTH, 66},
+                                    {RIGHT_COLUMN, 566, COLUMN_WIDTH, 66}};
+static const Rect NotesArea = {484, 172, 700, UI_NOTE_ROWS * UI_NOTE_STEP};
+#define QUESTION_WIDTH 376
 #define NOTE_SIZE 20
 #define MAX_NOTE_LINE 240 ///< In bytes, without the last character.
-static const Rect FirstRow = {190, 164, 900, 84};
+static const Rect FirstRow = {MARGIN, 160, FULL_WIDTH, 84};
 #define ROW_STEP 94
-static const Rect CloseButton = {490, 540, 300, 72};
+static const Rect CloseButton = {490, 554, 300, 72};
 
 static stbtt_fontinfo g_text_font, g_symbol_font;
 static Glyph g_glyphs[1024];
@@ -57,18 +70,49 @@ static uint32_t* g_pixels;
 static size_t g_stride;
 
 static uint32_t mix(uint32_t under, uint32_t over, unsigned alpha) {
-    uint32_t result = 0xff000000;
-    for (int shift = 0; shift < 24; shift += 8) {
-        const unsigned a = under >> shift & 255, b = over >> shift & 255;
-        result |= ((a * (255 - alpha) + b * alpha + 127) / 255) << shift;
-    }
-    return result;
+    // Two of the colors at a time, in 256 steps.
+    const unsigned part = alpha + (alpha >> 7);
+    const uint32_t both = (under & 0xff00ff) * (256 - part) + (over & 0xff00ff) * part;
+    const uint32_t green = (under & 0xff00) * (256 - part) + (over & 0xff00) * part;
+    return 0xff000000 | (both >> 8 & 0xff00ff) | (green >> 8 & 0xff00);
 }
 
 static void blend(int x, int y, uint32_t color, unsigned alpha) {
     if (x < 0 || y < 0 || x >= UI_WIDTH || y >= UI_HEIGHT || !alpha) return;
     uint32_t* pixel = &g_pixels[(size_t)y * g_stride + (size_t)x];
     *pixel = mix(*pixel, color, alpha);
+}
+
+/// Many pixels of a row at once. This is most of the work.
+static void blendRow(int y, int from, int to, uint32_t color, unsigned alpha) {
+    if (y < 0 || y >= UI_HEIGHT) return;
+    if (from < 0) from = 0;
+    if (to > UI_WIDTH) to = UI_WIDTH;
+    const unsigned part = alpha + (alpha >> 7), rest = 256 - part;
+    const uint32_t both = (color & 0xff00ff) * part, green = (color & 0xff00) * part;
+    uint32_t* row = &g_pixels[(size_t)y * g_stride];
+    for (int x = from; x < to; x++)
+        row[x] = 0xff000000 | (((row[x] & 0xff00ff) * rest + both) >> 8 & 0xff00ff) |
+            (((row[x] & 0xff00) * rest + green) >> 8 & 0xff00);
+}
+
+/// The logo's night sky. It has few colors, so a pattern hides the steps between them.
+static void drawBackground(void) {
+    static const unsigned char Pattern[4][4] = {
+        {8, 136, 40, 168}, {200, 72, 232, 104}, {56, 184, 24, 152}, {248, 120, 216, 88}};
+    for (int y = 0; y < UI_HEIGHT; y++) {
+        uint32_t colors[4];
+        for (int i = 0; i < 4; i++) {
+            colors[i] = 0xff000000;
+            for (int shift = 0; shift < 24; shift += 8) {
+                const int top = UI_NIGHT_TOP >> shift & 255, end = UI_NIGHT_END >> shift & 255;
+                const int value = top * 256 + (end - top) * 256 * y / (UI_HEIGHT - 1);
+                colors[i] |= (uint32_t)((value + Pattern[y & 3][i]) >> 8) << shift;
+            }
+        }
+        uint32_t* row = &g_pixels[(size_t)y * g_stride];
+        for (int x = 0; x < UI_WIDTH; x++) row[x] = colors[x & 3];
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -135,34 +179,86 @@ static void drawCentered(int x, int y, int size, uint32_t color, const char* tex
     drawText((float)x - textWidth(text, size) / 2, y, size, color, text);
 }
 
-/// Draws centered lines, broken at spaces to fit the width.
-static void drawLines(int x, int y, int step, int width, int size, uint32_t color,
-                      const char* text) {
+/// How much of a word fits in the width: at least one character.
+static size_t fittingPart(const char* word, size_t length, int width, int size) {
+    char part[200];
+    if (length >= sizeof(part)) length = sizeof(part) - 1;
+    for (;;) {
+        // Not inside a character.
+        while (length > 1 && ((unsigned char)word[length] & 0xc0) == 0x80) length--;
+        memcpy(part, word, length);
+        part[length] = '\0';
+        if (length <= 1 || textWidth(part, size) <= (float)width) return length;
+        length--;
+    }
+}
+
+/// Draws lines, broken at spaces to fit the width, and returns the y of the next one.
+/// x is their left end, or their center. A word that is too wide continues below.
+/// Without a color it only measures.
+static int drawLines(int x, int y, int step, int width, int size, uint32_t color,
+                     bool centered, const char* text) {
     char line[256] = "";
     while (*text) {
-        const size_t word = strcspn(text, " \n");
+        const size_t word = fittingPart(text, strcspn(text, " \n"), width, size);
         char longer[sizeof(line)];
         const size_t used = strlen(line);
-        if (used + word + 2 > sizeof(line)) return;
+        if (used + word + 2 > sizeof(line)) return y;
         memcpy(longer, line, used);
         size_t length = used;
         if (used) longer[length++] = ' ';
         memcpy(longer + length, text, word);
         longer[length + word] = '\0';
-        if (used && textWidth(longer, size) > (float)width) {
-            drawCentered(x, y, size, color, line);
+        const bool full = used && textWidth(longer, size) > (float)width;
+        if (full) {
+            if (color)
+                drawText((float)x - (centered ? textWidth(line, size) / 2 : 0), y, size, color, line);
             y += step;
             memmove(longer, longer + length, word + 1);
         }
         strcpy(line, longer);
         text += word;
         if (*text == '\n' || !*text) {
-            drawCentered(x, y, size, color, line);
+            if (color)
+                drawText((float)x - (centered ? textWidth(line, size) / 2 : 0), y, size, color, line);
             y += step;
             line[0] = '\0';
         }
-        if (*text) text++;
+        if (*text == ' ' || *text == '\n') text++;
     }
+    return y;
+}
+
+/// Draws one line, cut off with dots where it gets too wide.
+static void drawShortened(float x, int y, int width, int size, uint32_t color, const char* text) {
+    char line[256 + 3];
+    size_t length = strlen(text);
+    if (length > 255) length = 255;
+    memcpy(line, text, length);
+    line[length] = '\0';
+    while (length && textWidth(line, size) > (float)width) {
+        // Not inside a character.
+        do length--;
+        while (length && ((unsigned char)text[length] & 0xc0) == 0x80);
+        strcpy(line + length, "...");
+    }
+    drawText(x, y, size, color, line);
+}
+
+/// The same between y and end: smaller when it is a lot of text.
+static void drawTextBlock(int x, int y, int end, int step, int width, int size, uint32_t color,
+                          bool centered, const char* text) {
+    while (size > 12 && drawLines(x, y, step, width, size, 0, centered, text) - step > end) {
+        size--;
+        step--;
+    }
+    drawLines(x, y, step, width, size, color, centered, text);
+}
+
+/// The largest size, from size down to smallest, in which the text fits.
+static int fittingSize(const char* text, int size, int smallest, int width) {
+    while (size > smallest && textWidth(text, size) > (float)width) size--;
+    return size;
 }
 
 //-----------------------------------------------------------------------------
@@ -184,29 +280,154 @@ static unsigned coverage(float distance) {
 }
 
 static void fillRect(Rect r, float radius, uint32_t color, unsigned alpha) {
-    for (int y = r.y; y < r.y + r.height; y++)
+    for (int y = r.y; y < r.y + r.height; y++) {
+        const bool edge = (float)(y - r.y) < radius || (float)(r.y + r.height - y) <= radius;
+        // The corners, and what is between them.
+        const int corner = !edge ? 0 : 2 * radius >= (float)r.width ? r.width : (int)ceilf(radius);
+        const int left = r.x + corner, right = r.x + r.width - corner;
+        blendRow(y, left, right, color, alpha);
         for (int x = r.x; x < r.x + r.width; x++) {
-            const bool corner = (float)(x - r.x) < radius || (float)(r.x + r.width - x) <= radius;
-            const unsigned part = corner
-                ? coverage(edgeDistance(r, radius, (float)x + 0.5f, (float)y + 0.5f)) : 255;
-            blend(x, y, color, alpha * part / 255);
+            if (x == left && left < right) x = right;
+            if (x >= r.x + r.width) break;
+            blend(x, y, color, alpha * coverage(edgeDistance(r, radius, (float)x + 0.5f,
+                                                             (float)y + 0.5f)) / 255);
         }
+    }
 }
 
-static void drawFrame(Rect r, float radius, float thickness, uint32_t color) {
+static void drawFrame(Rect r, float radius, float thickness, uint32_t color, unsigned alpha) {
     for (int y = r.y; y < r.y + r.height; y++) {
         const bool middle = y > r.y + 24 && y < r.y + r.height - 24;
         for (int x = r.x; x < r.x + r.width; x++) {
             if (middle && x == r.x + 8) x = r.x + r.width - 8;
             const float distance = edgeDistance(r, radius, (float)x + 0.5f, (float)y + 0.5f);
-            blend(x, y, color, coverage(fabsf(distance + thickness / 2) - thickness / 2));
+            blend(x, y, color,
+                  coverage(fabsf(distance + thickness / 2) - thickness / 2) * alpha / 255);
         }
     }
 }
 
 static void drawCard(Rect r, bool selected) {
-    fillRect(r, 12, UI_CARD, 255);
-    drawFrame(r, 12, selected ? 4 : 2, selected ? UI_BLUE : UI_LINE);
+    if (selected) {
+        fillRect(r, RADIUS, UI_SELECTED, 255);
+        return;
+    }
+    fillRect(r, RADIUS, UI_WHITE, 18);
+    drawFrame(r, RADIUS, 2, UI_WHITE, 22);
+}
+
+/// A part of a circle with round ends. The angles are in turns, clockwise from the top.
+static void drawArc(float x, float y, float radius, float thickness, float from, float length,
+                    uint32_t color, unsigned alpha) {
+    const float Turn = 6.2831853f, reach = radius + thickness / 2 + 1;
+    const float ends[2][2] = {
+        {x + radius * sinf(from * Turn), y - radius * cosf(from * Turn)},
+        {x + radius * sinf((from + length) * Turn), y - radius * cosf((from + length) * Turn)}};
+    for (int py = (int)(y - reach); py <= (int)(y + reach); py++)
+        for (int px = (int)(x - reach); px <= (int)(x + reach); px++) {
+            const float dx = (float)px + 0.5f - x, dy = (float)py + 0.5f - y;
+            float distance = fabsf(sqrtf(dx * dx + dy * dy) - radius);
+            if (distance > thickness / 2 + 1) continue;
+            float at = atan2f(dx, -dy) / Turn - from;
+            at -= floorf(at);
+            if (at > length) {
+                const float a = hypotf((float)px + 0.5f - ends[0][0], (float)py + 0.5f - ends[0][1]);
+                const float b = hypotf((float)px + 0.5f - ends[1][0], (float)py + 0.5f - ends[1][1]);
+                distance = a < b ? a : b;
+            }
+            blend(px, py, color, coverage(distance - thickness / 2) * alpha / 255);
+        }
+}
+
+/// The square of the distance from a point to a line between two others.
+static float lineDistance(float x, float y, const float a[2], const float b[2]) {
+    const float dx = b[0] - a[0], dy = b[1] - a[1], square = dx * dx + dy * dy;
+    float at = square > 0 ? ((x - a[0]) * dx + (y - a[1]) * dy) / square : 0;
+    at = at < 0 ? 0 : at > 1 ? 1 : at;
+    const float ox = x - a[0] - at * dx, oy = y - a[1] - at * dy;
+    return ox * ox + oy * oy;
+}
+
+//-----------------------------------------------------------------------------
+// Icons: thick lines with round ends, as in the logo
+//-----------------------------------------------------------------------------
+
+/// In an icon of 96 by 96.
+#define ICON_GRID 96
+typedef struct {
+    enum { Stroke_End, Stroke_Line, Stroke_Arc } kind;
+    bool accent;             ///< In the logo's blue.
+    unsigned char thickness;
+    unsigned char count;     ///< Stroke_Line: of its points. One is a dot.
+    unsigned char points[8]; ///< x and y of each. Stroke_Arc: x, y, radius, and the
+                             ///< start and length in 100ths of a turn.
+} Stroke;
+
+typedef enum {
+    Icon_Update, Icon_Versions, Icon_Sources, Icon_Zip, Icon_Backups, Icon_Reload, Icon_Logo,
+    Icon_Question, Icon_Good, Icon_Bad
+} Icon;
+
+#define LINE(accent, ...) \
+    {Stroke_Line, accent, 11, sizeof((unsigned char[]){__VA_ARGS__}) / 2, {__VA_ARGS__}}
+#define ARC(accent, ...) {Stroke_Arc, accent, 11, 0, {__VA_ARGS__}}
+
+/// The first ones are the menu's, in its order.
+static const Stroke Icons[][6] = {
+    [Icon_Update] = {ARC(false, 48, 48, 40, 0, 100), LINE(true, 48, 68, 48, 30),
+                     LINE(true, 32, 44, 48, 28, 64, 44)},
+    [Icon_Versions] = {LINE(false, 36, 20, 84, 20), LINE(false, 36, 48, 84, 48),
+                       LINE(false, 36, 76, 84, 76), {Stroke_Line, true, 16, 1, {13, 20}},
+                       {Stroke_Line, true, 16, 1, {13, 48}}, {Stroke_Line, true, 16, 1, {13, 76}}},
+    [Icon_Sources] = {LINE(true, 26, 62, 60, 52, 72, 42, 72, 22), LINE(false, 26, 18, 26, 78),
+                      {Stroke_Line, false, 23, 1, {26, 18}}, {Stroke_Line, false, 23, 1, {26, 78}},
+                      {Stroke_Line, true, 23, 1, {72, 18}}},
+    [Icon_Zip] = {LINE(false, 26, 34, 12, 34, 12, 84), LINE(false, 12, 84, 84, 84, 84, 34, 70, 34),
+                  LINE(true, 48, 10, 48, 60), LINE(true, 32, 46, 48, 62, 64, 46)},
+    [Icon_Backups] = {ARC(false, 50, 48, 37, 81, 86), LINE(false, 12, 14, 15, 35, 36, 32),
+                      LINE(true, 50, 28, 50, 50, 65, 59)},
+    [Icon_Reload] = {ARC(false, 48, 48, 36, 79, 38), ARC(true, 48, 48, 36, 29, 38),
+                     LINE(false, 84, 12, 82, 33, 61, 30), LINE(true, 12, 84, 14, 63, 35, 66)},
+    [Icon_Logo] = {{Stroke_Line, false, 17, 2, {17, 9, 17, 87}},
+                   {Stroke_Line, false, 17, 2, {40, 48, 79, 87}},
+                   {Stroke_Line, true, 17, 2, {40, 48, 79, 9}},
+                   {Stroke_Line, true, 17, 3, {51, 9, 79, 9, 79, 37}}},
+    [Icon_Question] = {ARC(true, 48, 48, 40, 0, 100), LINE(false, 48, 71),
+                       ARC(false, 48, 37, 12, 75, 62), LINE(false, 48, 54, 48, 50)},
+    [Icon_Good] = {ARC(true, 48, 48, 40, 0, 100), LINE(false, 31, 50, 43, 62, 66, 36)},
+    [Icon_Bad] = {ARC(true, 48, 48, 40, 0, 100), LINE(false, 48, 27, 48, 51),
+                  LINE(false, 48, 69)}};
+
+static void drawIcon(int x, int y, int size, Icon icon, uint32_t color, uint32_t accent) {
+    const float scale = (float)size / ICON_GRID;
+    for (int i = 0; i < 6 && Icons[icon][i].kind != Stroke_End; i++) {
+        const Stroke* stroke = &Icons[icon][i];
+        const uint32_t ink = stroke->accent ? accent : color;
+        const float thickness = (float)stroke->thickness * scale;
+        const unsigned char* p = stroke->points;
+        if (stroke->kind == Stroke_Arc) {
+            drawArc((float)x + p[0] * scale, (float)y + p[1] * scale, p[2] * scale, thickness,
+                    p[3] / 100.0f, p[4] / 100.0f, ink, 255);
+            continue;
+        }
+        float points[4][2];
+        for (int j = 0; j < stroke->count; j++) {
+            points[j][0] = (float)x + p[2 * j] * scale;
+            points[j][1] = (float)y + p[2 * j + 1] * scale;
+        }
+        // Each pixel once, so that a corner is not darker.
+        for (int py = y - 4; py < y + size + 4; py++)
+            for (int px = x - 4; px < x + size + 4; px++) {
+                float nearest = lineDistance((float)px + 0.5f, (float)py + 0.5f, points[0], points[0]);
+                for (int j = 1; j < stroke->count; j++) {
+                    const float distance = lineDistance((float)px + 0.5f, (float)py + 0.5f,
+                                                        points[j - 1], points[j]);
+                    if (distance < nearest) nearest = distance;
+                }
+                if (nearest < (thickness / 2 + 1) * (thickness / 2 + 1))
+                    blend(px, py, ink, coverage(sqrtf(nearest) - thickness / 2));
+            }
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -222,25 +443,11 @@ bool uiInitialize(const void* text_font, const void* symbol_font) {
     return true;
 }
 
-static void drawButton(Rect r, bool selected, int size, const char* title) {
-    drawCard(r, selected);
-    drawCentered(r.x + r.width / 2, r.y + r.height / 2 + size * 3 / 10, size, UI_TEXT, title);
-}
-
-/// Draws one line, cut off with dots where it gets too wide.
-static void drawShortened(float x, int y, int width, int size, uint32_t color, const char* text) {
-    char line[256 + 3];
-    size_t length = strlen(text);
-    if (length > 255) length = 255;
-    memcpy(line, text, length);
-    line[length] = '\0';
-    while (length && textWidth(line, size) > (float)width) {
-        // Not inside a character.
-        do length--;
-        while (length && ((unsigned char)text[length] & 0xc0) == 0x80);
-        strcpy(line + length, "...");
-    }
-    drawText(x, y, size, color, line);
+static void drawButton(Rect r, bool selected, bool danger, int size, const char* title) {
+    if (selected && danger) fillRect(r, RADIUS, UI_DANGER, 255);
+    else drawCard(r, selected);
+    drawCentered(r.x + r.width / 2, r.y + r.height / 2 + size * 3 / 10, size,
+                 danger && !selected ? UI_RED : UI_TEXT, title);
 }
 
 static void drawMenu(const UiView* view) {
@@ -261,10 +468,36 @@ static void drawMenu(const UiView* view) {
                                          [UI_MENU_BUTTONS - 1] = view->app_update_ready};
     for (unsigned i = 0; i < UI_MENU_BUTTONS; i++) {
         const Rect r = MenuButtons[i];
-        drawCard(r, view->selected == i);
-        drawCentered(r.x + r.width / 2, r.y + 31, 27, UI_TEXT, texts[i][0]);
-        drawCentered(r.x + r.width / 2, r.y + 55, 19, ready[i] ? UI_GREEN : UI_SOFT, texts[i][1]);
+        const bool selected = view->selected == i, large = !i;
+        const int icon = large ? 72 : 52, left = large ? 32 : 28;
+        const int x = r.x + left + icon + (large ? 32 : 26);
+        const int width = r.x + r.width - x - 20;
+        const int title = large ? 34 : 27, size = large ? 23 : 19, step = 24;
+        drawCard(r, selected);
+        drawIcon(r.x + left, r.y + (r.height - icon) / 2, icon, (Icon)i, UI_WHITE,
+                 selected ? UI_SELECTED_ACCENT : UI_BLUE);
+        // News get a dot too: a color alone is hard to see for some people.
+        if (ready[i]) {
+            const int dot = large ? 22 : 18;
+            fillRect((Rect){r.x + left + icon - dot + 4, r.y + (r.height - icon) / 2 - 4, dot, dot},
+                     (float)dot / 2, UI_GREEN, 255);
+        }
+        const bool two = textWidth(texts[i][1], size) > (float)width;
+        const int y = r.y + (large ? 58 : two ? 42 : 52);
+        drawText((float)x, y, fittingSize(texts[i][0], title, 18, width), UI_TEXT, texts[i][0]);
+        drawTextBlock(x, y + (large ? 36 : two ? 27 : 30), r.y + r.height - 14, step, width, size,
+                      selected ? UI_SELECTED_SOFT : ready[i] ? UI_GREEN : UI_SOFT, false,
+                      texts[i][1]);
     }
+}
+
+unsigned uiMenuMove(unsigned selected, int x, int y) {
+    // Below the first one there are two in each row.
+    if (y < 0) return selected > 2 ? selected - 2 : 0;
+    if (y > 0) return !selected ? 1 : selected + 2 < UI_MENU_BUTTONS ? selected + 2 : selected;
+    if (x < 0 && selected && !(selected & 1)) return selected - 1;
+    if (x > 0 && (selected & 1) && selected + 1 < UI_MENU_BUTTONS) return selected + 1;
+    return selected;
 }
 
 static Rect rowRect(unsigned place) {
@@ -277,27 +510,37 @@ static Rect rowRect(unsigned place) {
 static void drawScrollBar(Rect bar, unsigned first, unsigned shown, unsigned count) {
     if (count <= shown) return;
     const int height = bar.height;
-    fillRect(bar, 4, UI_LINE, 255);
+    fillRect(bar, 4, UI_WHITE, 30);
     bar.y += height * (int)first / (int)count;
     bar.height = height * (int)shown / (int)count;
     if (bar.height < 16) bar.height = 16;
-    fillRect(bar, 4, UI_SOFT, 255);
+    fillRect(bar, 4, UI_BLUE, 255);
 }
 
 static void drawList(const UiView* view) {
-    drawCentered(UI_WIDTH / 2, 144, 28, UI_TEXT, view->title);
+    drawText(MARGIN, 144, 28, UI_TEXT, view->title);
     for (unsigned i = 0; i < UI_LIST_ROWS && view->first_row + i < view->row_count; i++) {
         const UiRow* row = &view->rows[view->first_row + i];
         const Rect r = rowRect(i);
-        drawCard(r, view->first_row + i == view->selected);
-        drawText((float)r.x + 28, r.y + 37, 29, UI_TEXT, row->title);
-        drawText((float)r.x + 48 + textWidth(row->title, 29), r.y + 37, 24, UI_GREEN, row->mark);
-        drawText((float)(r.x + r.width - 28) - textWidth(row->note, 22), r.y + 37, 22, UI_SOFT,
-                 row->note);
-        drawShortened((float)r.x + 28, r.y + 68, r.width - 56, 21, UI_SOFT, row->text);
+        const bool selected = view->first_row + i == view->selected;
+        const uint32_t soft = selected ? UI_SELECTED_SOFT : UI_SOFT;
+        const int right = r.x + r.width - 28 - (int)textWidth(row->note, 22);
+        const int mark = row->mark[0] ? (int)textWidth(row->mark, 19) + 28 : 0;
+        const int width = right - r.x - 28 - 20 - (mark ? mark + 18 : 0);
+        const int size = fittingSize(row->title, 28, 20, width);
+        const int title = (int)textWidth(row->title, size);
+        drawCard(r, selected);
+        drawShortened((float)r.x + 28, r.y + 38, width, size, UI_TEXT, row->title);
+        if (mark) {
+            const Rect pill = {r.x + 28 + (title < width ? title : width) + 18, r.y + 15, mark, 30};
+            fillRect(pill, 15, selected ? UI_WHITE : UI_GREEN, 44);
+            drawText((float)pill.x + 14, r.y + 37, 19, selected ? UI_WHITE : UI_GREEN, row->mark);
+        }
+        drawText((float)right, r.y + 37, 22, soft, row->note);
+        drawShortened((float)r.x + 28, r.y + 67, r.width - 56, 20, soft, row->text);
     }
     const int height = (UI_LIST_ROWS - 1) * ROW_STEP + FirstRow.height;
-    drawScrollBar((Rect){FirstRow.x + FirstRow.width + 20, FirstRow.y, 8, height}, view->first_row,
+    drawScrollBar((Rect){FirstRow.x + FirstRow.width + 12, FirstRow.y, 8, height}, view->first_row,
                   UI_LIST_ROWS, view->row_count);
 }
 
@@ -348,40 +591,53 @@ unsigned uiSetNotes(const char* notes) {
     return g_note_count;
 }
 
-/// The question with what the release's authors say about it.
+/// The question, and beside it what the release's authors say about it.
 static void drawNotes(const UiView* view) {
-    const int center = UI_WIDTH / 2;
+    drawIcon(MARGIN, 120, 64, Icon_Update, UI_WHITE, UI_BLUE);
+    const int y = drawLines(MARGIN, 226, 38, QUESTION_WIDTH, 30, UI_TEXT, false, view->title);
+    drawTextBlock(MARGIN, y + 6, NotesPanel.y + NotesPanel.height - 6, 27, QUESTION_WIDTH,
+                  NOTE_SIZE, UI_SOFT, false, view->text);
     drawCard(NotesPanel, false);
-    drawCentered(center, NotesPanel.y + 42, 32, UI_TEXT, view->title);
-    drawLines(center, NotesPanel.y + 73, UI_NOTE_STEP, NotesArea.width, NOTE_SIZE, UI_SOFT,
-              view->text);
-    drawText((float)NotesArea.x, NotesArea.y - 14, NOTE_SIZE, UI_TEXT, "Release notes");
-    fillRect((Rect){NotesArea.x, NotesArea.y - 4, NotesArea.width, 2}, 0, UI_LINE, 255);
+    drawText((float)NotesArea.x, NotesPanel.y + 40, 24, UI_TEXT, "Release notes");
     for (unsigned i = 0; i < UI_NOTE_ROWS && view->first_note + i < g_note_count; i++) {
         const NoteLine* note = &g_notes[view->first_note + i];
         char line[MAX_NOTE_LINE + 8];
         memcpy(line, note->text, note->length);
         line[note->length] = '\0';
         drawText((float)(NotesArea.x + note->indent), NotesArea.y + 20 + (int)i * UI_NOTE_STEP,
-                 NOTE_SIZE, note->heading ? UI_BLUE : UI_TEXT, line);
+                 NOTE_SIZE, note->heading ? UI_LIGHT_BLUE : UI_NOTE, line);
     }
     drawScrollBar((Rect){NotesArea.x + NotesArea.width + 20, NotesArea.y, 8, NotesArea.height},
                   view->first_note, UI_NOTE_ROWS, view->note_count);
-    drawButton(NotesButtons[0], view->selected == 0, 28, view->button);
-    drawButton(NotesButtons[1], view->selected == 1, 28, view->other);
+    drawButton(NotesButtons[0], view->selected == 0, view->danger, 28, view->button);
+    drawButton(NotesButtons[1], view->selected == 1, false, 28, view->other);
 }
 
+/// A ring that closes, or one that turns when nobody knows how long it takes.
 static void drawProgress(const UiView* view) {
-    const Rect track = {Panel.x + 60, Panel.y + 252, Panel.width - 120, 14};
-    fillRect(track, 7, UI_LINE, 255);
-    Rect bar = track;
-    if (view->fraction >= 0) {
-        bar.width = (int)((float)track.width * (view->fraction > 1 ? 1 : view->fraction));
-    } else {
-        bar.width = track.width / 4;
-        bar.x += (int)((sin(view->seconds * 2.2) + 1) / 2 * (track.width - bar.width));
+    const float x = UI_WIDTH / 2, y = Panel.y + 134, radius = 62;
+    drawArc(x, y, radius, 14, 0, 1, UI_WHITE, 34);
+    if (view->fraction < 0) {
+        drawArc(x, y, radius, 14, (float)fmod(view->seconds * 0.8, 1), 0.28f, UI_BLUE, 255);
+        return;
     }
-    if (bar.width >= 14) fillRect(bar, 7, UI_BLUE, 255);
+    const float part = view->fraction > 1 ? 1 : view->fraction;
+    char text[16];
+    drawArc(x, y, radius, 14, 0, part, UI_BLUE, 255);
+    snprintf(text, sizeof(text), "%d%%", (int)(part * 100 + 0.01f));
+    drawCentered((int)x, (int)y + 10, 30, UI_TEXT, text);
+}
+
+/// A card with an icon, a title and lines below it. The icon's color tells what it is.
+static void drawMessage(const UiView* view, Icon icon, uint32_t accent) {
+    drawCard(Panel, false);
+    if (view->screen == UiScreen_Busy) drawProgress(view);
+    else drawIcon(UI_WIDTH / 2 - 42, Panel.y + 28, 84, icon, UI_WHITE, accent);
+    const int title = Panel.y + (view->screen == UiScreen_Busy ? 264 : 166);
+    drawCentered(UI_WIDTH / 2, title, fittingSize(view->title, 36, 22, Panel.width - 80), UI_TEXT,
+                 view->title);
+    drawTextBlock(UI_WIDTH / 2, title + 48, Panel.y + Panel.height - 22, 35, Panel.width - 90, 24,
+                  UI_SOFT, true, view->text);
 }
 
 /// Which games can start kaiHEN, on the right. Smaller when it needs more than the
@@ -391,62 +647,63 @@ static void drawBlacklist(const Blacklist* blacklist, float width) {
     for (int i = 0; i < BLACKLIST_GAMES; i++)
         snprintf(texts[i], sizeof(texts[i]), "%s: %s", blacklist->games[i].name,
                  blacklistWord(blacklist->games[i].status));
+    enum { Dot = 10, Beside = 7, Between = 18 };
     int size = 20;
     for (; size > 12; size--) {
-        float all = 24 * (BLACKLIST_GAMES - 1);
+        float all = (Dot + Beside) * BLACKLIST_GAMES + Between * (BLACKLIST_GAMES - 1);
         for (int i = 0; i < BLACKLIST_GAMES; i++) all += textWidth(texts[i], size);
         if (all <= width) break;
     }
-    float x = UI_WIDTH - 60;
+    float x = UI_WIDTH - MARGIN;
     for (int i = BLACKLIST_GAMES - 1; i >= 0; i--) {
+        const BlacklistStatus status = blacklist->games[i].status;
         x -= textWidth(texts[i], size);
-        drawText(x, 68, size, blacklist->games[i].status == Blacklist_Blocked ? UI_RED : UI_SOFT,
-                 texts[i]);
-        x -= 24;
+        drawText(x, 52, size, status == Blacklist_Blocked ? UI_RED : UI_SOFT, texts[i]);
+        x -= Dot + Beside;
+        fillRect((Rect){(int)x, 52 - size / 2 - 3, Dot, Dot}, Dot / 2,
+                 status == Blacklist_Blocked ? UI_RED :
+                 status == Blacklist_Allowed ? UI_GREEN : UI_YELLOW, 255);
+        x -= Between;
     }
-    const char* warning = blacklistWarning(blacklist);
-    if (warning) drawText(UI_WIDTH - 60 - textWidth(warning, 20), 93, 20, UI_RED, warning);
 }
 
 /// Draws the text at the bottom left, in two lines if it is wider than the space
 /// beside the hints. The console's font is wider than those of most computers.
 static void drawFooter(const char* text, int width) {
     if (textWidth(text, 21) <= (float)width) {
-        drawText(60, 688, 21, UI_SOFT, text);
+        drawText(MARGIN, 688, 21, UI_SOFT, text);
         return;
     }
-    char first[256] = "";
-    size_t used = 0;
-    for (size_t at = 0; text[at] && at < sizeof(first); at++) {
-        if (text[at] != ' ') continue;
-        char longer[sizeof(first)];
-        memcpy(longer, text, at);
-        longer[at] = '\0';
-        if (textWidth(longer, 20) > (float)width) break;
-        strcpy(first, longer);
-        used = at + 1;
+    drawLines(MARGIN, 676, 26, width, 20, UI_SOFT, false, text);
+}
+
+/// The logo, the app's name, the installed kaiHEN, and the blacklist.
+static void drawHeader(const UiView* view) {
+    static const char Name[] = "KaiHEN Manager";
+    const int x = MARGIN + 60 + 20;
+    drawIcon(MARGIN, 24, 60, Icon_Logo, UI_WHITE, UI_BLUE);
+    drawText((float)x, 54, 33, UI_TEXT, Name);
+    int end = UI_WIDTH - MARGIN;
+    if (view->blacklist) {
+        const char* warning = blacklistWarning(view->blacklist);
+        drawBlacklist(view->blacklist, (float)(end - x - 34) - textWidth(Name, 33));
+        if (warning) {
+            const int size = fittingSize(warning, 20, 15, 720);
+            end -= (int)textWidth(warning, size);
+            drawText((float)end, 82, size, UI_RED, warning);
+        }
     }
-    drawText(60, 676, 20, UI_SOFT, first);
-    drawShortened(60, 702, width, 20, UI_SOFT, text + used);
+    char version[96] = "kaiHEN ";
+    strncat(version, view->installed, sizeof(version) - strlen(version) - 1);
+    const int width = end - x - 24;
+    drawShortened((float)x, 82, width, fittingSize(version, 21, 15, width), UI_SOFT, version);
 }
 
 void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
     g_pixels = pixels;
     g_stride = stride;
-    for (size_t y = 0; y < UI_HEIGHT; y++)
-        for (size_t x = 0; x < UI_WIDTH; x++) pixels[y * stride + x] = UI_BACKGROUND;
-
-    const int center = UI_WIDTH / 2;
-    static const char Name[] = "KaiHEN Manager";
-    drawText(60, 74, 40, UI_TEXT, Name);
-    char version[96] = "kaiHEN ";
-    strncat(version, view->installed, sizeof(version) - strlen(version) - 1);
-    drawText(UI_WIDTH - 60 - textWidth(version, 24), view->blacklist ? 42 : 72, 24, UI_SOFT,
-             version);
-    if (view->blacklist)
-        drawBlacklist(view->blacklist, UI_WIDTH - 60 - 60 - 30 - textWidth(Name, 40));
-    fillRect((Rect){40, 104, UI_WIDTH - 80, 2}, 0, UI_LINE, 255);
-    fillRect((Rect){40, 646, UI_WIDTH - 80, 2}, 0, UI_LINE, 255);
+    drawBackground();
+    drawHeader(view);
 
     const char* hint = "";
     switch (view->screen) {
@@ -455,10 +712,7 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
         hint = "\xee\x83\xa3 Blacklist    \xee\x83\xa0 Select    \xee\x83\xaf Exit";
         break;
     case UiScreen_Busy:
-        drawCard(Panel, false);
-        drawCentered(center, Panel.y + 80, 38, UI_TEXT, view->title);
-        drawLines(center, Panel.y + 150, 37, Panel.width - 100, 25, UI_SOFT, view->text);
-        drawProgress(view);
+        drawMessage(view, Icon_Update, UI_BLUE);
         hint = view->locked ? "Please wait. Do not turn off the console." : "Please wait.";
         break;
     case UiScreen_List:
@@ -468,32 +722,26 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
             : "\xee\x83\xa0 Select    \xee\x83\xa1 Back";
         break;
     case UiScreen_Offer:
+        hint = view->note_count > UI_NOTE_ROWS
+            ? "Up/Down Scroll    \xee\x83\xa0 Select    \xee\x83\xa1 Back"
+            : "\xee\x83\xa0 Select    \xee\x83\xa1 Back";
         if (view->note_count) {
             drawNotes(view);
-            hint = view->note_count > UI_NOTE_ROWS
-                ? "Up/Down Scroll    \xee\x83\xa0 Select    \xee\x83\xa1 Back"
-                : "\xee\x83\xa0 Select    \xee\x83\xa1 Back";
             break;
         }
-        drawCard(Panel, false);
-        drawCentered(center, Panel.y + 80, 38, UI_TEXT, view->title);
-        drawLines(center, Panel.y + 150, 37, Panel.width - 100, 25, UI_SOFT, view->text);
-        drawButton(OfferButtons[0], view->selected == 0, 30, view->button);
-        drawButton(OfferButtons[1], view->selected == 1, 30, view->other);
-        hint = "\xee\x83\xa0 Select    \xee\x83\xa1 Back";
+        drawMessage(view, Icon_Question, view->danger ? UI_RED : UI_BLUE);
+        drawButton(OfferButtons[0], view->selected == 0, view->danger, 28, view->button);
+        drawButton(OfferButtons[1], view->selected == 1, false, 28, view->other);
         break;
     case UiScreen_Result:
-        drawCard(Panel, false);
-        drawCentered(center, Panel.y + 80, 38, view->good ? UI_GREEN : UI_RED, view->title);
-        drawLines(center, Panel.y + 140, 37, Panel.width - 100, 25, UI_SOFT, view->text);
-        fillRect(CloseButton, 12, UI_BLUE, 255);
-        drawCentered(center, CloseButton.y + 47, 32, UI_WHITE, view->button);
+        drawMessage(view, view->good ? Icon_Good : Icon_Bad, view->good ? UI_GREEN : UI_RED);
+        drawButton(CloseButton, true, false, 30, view->button);
         hint = "\xee\x83\xa0 Select";
         break;
     }
-    const float hint_x = UI_WIDTH - 60 - textWidth(hint, 26);
-    drawText(hint_x, 690, 26, UI_TEXT, hint);
-    if (view->footer) drawFooter(view->footer, (int)hint_x - 60 - 40);
+    const float hint_x = UI_WIDTH - MARGIN - textWidth(hint, 25);
+    drawText(hint_x, 690, 25, UI_TEXT, hint);
+    if (view->footer) drawFooter(view->footer, (int)hint_x - MARGIN - 40);
 }
 
 static bool contains(Rect r, int x, int y) {

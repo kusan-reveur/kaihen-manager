@@ -408,6 +408,9 @@ echo '{"compatibility_version": 1, "version": 20, "records": [null, 5, "x", [], 
 run_line 1 "survives odd lists and records" '20 | SmileBASIC: blocked | Civ 7: allowed | Seedsow: allowed | Minecraft: blocked | warns' \
     blacklist system.json odd.json 10 23.0.1
 
+# The menu: left, right, up and down from each button, then what a finger touches.
+run "moves through the menu" '0001 1203 1204 3415 3426 5635 5646 0123456-1-1-1' move
+
 # Release notes: GitHub's Markdown becomes plain lines. "#" stands for a heading.
 notes_are() { # notes_are NAME TEXT, with | between the lines; the Markdown is on stdin
     cat > notes.md
