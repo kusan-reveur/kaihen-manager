@@ -22,10 +22,11 @@ Installs, updates and reloads [kaiHEN](https://github.com/ouncebrew/kaihen) and 
 You need a Switch 2 that already runs kaiHEN: this app does not hack the console.
 
 1. **Before the console goes online, set its DNS to [90DNS](https://gitlab.com/a/90dns#usage-on-switch), or to a private DNS that blocks Nintendo, and turn off IPv6.** Otherwise it may be banned.
-2. Copy `kaihen-manager.nro` from the [latest release](https://github.com/kusan-reveur/kaihen-manager/releases/latest) to `/switch/` on the SD card, in one of these ways:
-   - **With the SD card in your computer:** easiest while you set up kaiHEN.
-   - **Over your network:** open OunceShell from hbmenu, which comes with kaiHEN, and press −. Connect to the address that it shows with an FTP app on your computer, such as FileZilla.
-3. Open the app from hbmenu.
+2. Install the app in one of these ways:
+   - **With the SD card in your computer:** copy `kaihen-manager.nro` from the [latest release](https://github.com/kusan-reveur/kaihen-manager/releases/latest) to `/switch/` on the card. Easiest while you set up kaiHEN.
+   - **Over your network, with Python 3.9 or newer:** on the console, open hbmenu and press Y, or open Sphaira. On your computer, download [install.py](https://github.com/kusan-reveur/kaihen-manager/blob/main/install.py) and run `python3 install.py`, or `py install.py` on Windows. It installs the latest release and opens it.
+   - **Over your network, with an FTP app** such as FileZilla: open OunceShell from hbmenu, which comes with kaiHEN, and press −. Connect to the address that it shows, and copy `kaihen-manager.nro` to `/switch/`.
+3. Later, open it from hbmenu.
 
 ## What it does
 
