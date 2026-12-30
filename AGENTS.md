@@ -564,15 +564,16 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 
 ## State
 
-- `main` is 3.5.0. It adds Choose a version for apps and plugins, the list notices when a plugin ends by
-  itself, and warnings are yellow. On a console, Choose a version put an older Discord Activity back.
-- The latest release is 3.4.1. It keeps GitHub's answers for 8 hours, and B also goes back from the
-  screens with only a result, such as "No kaiHEN zip found". B does nothing where the button ends the app
-  (`UiView.closes`): after a reload, and after an update of this app.
+- The latest release is 3.5.0, and `main` has nothing newer. It adds Choose a version for apps and plugins,
+  the list notices when a plugin ends by itself, and warnings are yellow. On a console, Choose a version put
+  an older Discord Activity back, which then stayed on.
+- 3.4.1 keeps GitHub's answers for 8 hours, and B also goes back from the screens with only a result, such
+  as "No kaiHEN zip found". B does nothing where the button ends the app (`UiView.closes`): after a reload,
+  and after an update of this app.
 - 3.4.0 added the screen behind Info with tips, the look for updates of apps and plugins when their list
   opens, and apps that are one file in /switch (`nro` in the catalog), which Civ-Autoloader needs: older
   versions do not show it.
-- The code of both was sent to a console as a test build before the release, but no list of what was tried
+- The code of 3.4.0 and 3.4.1 was sent to a console as a test build before the release, but no list of what was tried
   there exists.
 - 3.3.0 brought the Open button for apps, and the note about the autoloader. Whether Open works on a
   console is not known yet.
@@ -583,11 +584,11 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 - `source/main.c` is not in the host test, so try each change there on a console. 2.8.0 and 3.0.0
   were tried on one Switch 2, but no list of what was tried exists. Of the later versions, only the
   installation of SW2Transfer is known to work there.
-- The app has public users since 3.3.0, so a release must not break the update for them. Before 3.4.0 and 3.4.1 all
-  versions from 1.4.0 were built from their tags for a computer (`tests/host_test.c` with the real
-  repository names) and updated themselves to the finished file with `manager SERVER ARGV0`, from a local
-  server that gave GitHub's own answer with the new tag, size and SHA-256. Those from 3.0.0 also read the
-  new catalog. Do the same again when `source/manager.c`, the form of a release or the catalog changes.
+- The app has public users since 3.3.0, so a release must not break the update for them. Before each release
+  since 3.4.0, all versions from 1.4.0 were built from their tags for a computer (`tests/host_test.c` with
+  the real repository names) and updated themselves to the finished file with `manager SERVER ARGV0`, from a
+  local server that gave GitHub's own answer with the new tag, size and SHA-256. Those from 3.0.0 also read
+  the new catalog. Do the same again when `source/manager.c`, the form of a release or the catalog changes.
 - The host test passes on macOS with a made-up kaiHEN zip, also with AddressSanitizer. It only has
   made-up files and blacklists.
 - On a computer, the real zips of 20261219.1 and 1.0.0 were installed over each other and went back.
