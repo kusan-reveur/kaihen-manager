@@ -13,5 +13,15 @@ typedef enum {
     Detail_Notes ///< Opens UiScreen_Info.
 } Detail;
 
-/// Fills at most max rows, at least 4, and returns their number. Only after knownLoad.
-unsigned detailsFill(Known known, UiRow* rows, Detail* details, unsigned max);
+#define MAX_DETAIL_ROWS 2
+
+typedef struct {
+    UiFact facts[UI_FACTS];
+    unsigned fact_count;
+    UiRow rows[MAX_DETAIL_ROWS]; ///< Only what can be pressed.
+    Detail what[MAX_DETAIL_ROWS];
+    unsigned row_count;
+} Details;
+
+/// Only after knownLoad.
+void detailsFill(Known known, Details* details);

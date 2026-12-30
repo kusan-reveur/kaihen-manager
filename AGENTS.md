@@ -22,7 +22,7 @@ Write decisions and their reasons here, not who asked for them or when.
 - `source/listed.c`: installs and deletes the plugins of the catalog
 - `source/apps.c`: the same for its homebrew apps
 - `source/ultrahand.c`: what is special about Ultrahand
-- `source/details.c`: the rows of the screen behind Info
+- `source/details.c`: what is on the screen behind Info
 - `source/qr.c`: makes QR codes for web addresses
 - `source/install.c`: unpacks a zip and puts files in place, for kaiHEN and these plugins
 - `source/files.c`, `source/paths.h`: files and paths that several of these use
@@ -354,9 +354,14 @@ Write decisions and their reasons here, not who asked for them or when.
 
 ## The screen behind Info
 
-- For an app or a plugin, Info opens a list of rows (`List_Details`, `source/details.c`): what it is,
-  where it is, tips, and the release notes, which are the page below. Only rows without
-  `UiRow.still` do something. `showApps` goes back to this screen or to the list, whichever was open.
+- For an app or a plugin, Info opens `List_Details` (`source/details.c`). Above are facts
+  (`UiView.facts`): what it is, its version, where it is, and tips. Below are rows for what can be
+  pressed: the release notes, which are the page below, and for Sphaira the homebrew menu's switch.
+  `showApps` goes back to this screen or to the list, whichever was open.
+- Only what can be pressed has a box. Facts in the same boxes looked like buttons.
+- The release notes are the first row, and so the selected one: a press too much changes nothing.
+- At most `UI_FACTS` facts are shown, which leaves 5 tips for each app. The catalog's `check.py`
+  refuses more.
 - The tips are the catalog's `tips`, so that one can change without a release of this app. Versions
   before 3.4.0 ignore them. They say where another app has a setting, by its own menu's words: look
   these up in its source before you write one.

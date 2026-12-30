@@ -200,13 +200,17 @@ int main(int argc, char** argv) {
             return 0;
         }
         if (!strcmp(argv[3], "details")) {
-            static UiRow rows[8];
-            static Detail details[8];
-            const unsigned filled = detailsFill(known, rows, details, 8);
-            for (unsigned i = 0; i < filled; i++)
-                printf("%s: %s [%s]%s%s~", rows[i].title, rows[i].text, rows[i].note,
-                       details[i] == Detail_Menu ? rows[i].on ? " menu on" : " menu off" :
-                       details[i] == Detail_Notes ? " notes" : "", rows[i].still ? "" : " button");
+            static Details details;
+            detailsFill(known, &details);
+            for (unsigned i = 0; i < details.fact_count; i++)
+                printf("%s: %s~", details.facts[i].title, details.facts[i].text);
+            for (unsigned i = 0; i < details.row_count; i++) {
+                const UiRow* row = &details.rows[i];
+                printf("[%s: %s%s]%s", row->title, row->text,
+                       !row->toggles ? "" : row->on ? ", on" : ", off",
+                       details.what[i] == Detail_Menu ? " menu~" :
+                       details.what[i] == Detail_Notes ? " notes~" : "~");
+            }
             puts("");
             return 0;
         }
@@ -649,45 +653,56 @@ int main(int argc, char** argv) {
         writeScreen("civ_row.ppm", (UiView){.screen = UiScreen_List, .rows = civ,
             .blacklist = &blocked, .row_count = 1, .title = "Apps and plugins managed by KaiHEN Manager",
             .control = UiControl_Run});
-        static const UiRow info_sphaira[] = {
-            {.title = "About", .text = "A homebrew menu with a file manager, by ITotalJustice and NaGaa95", .note = "", .still = true},
-            {.title = "Installed at", .text = "/switch/sphaira/sphaira.nro", .note = "1.1.7", .still = true},
-            {.title = "Homebrew menu", .text = "Sphaira opens in place of hbmenu. Press here to put hbmenu back", .note = "On", .still = false},
-            {.title = "NXlink", .text = "On at first: it takes apps from a computer. To turn it off: press Y, Network, NXlink", .note = "", .still = true},
-            {.title = "Release notes", .text = "Of the latest release, and a QR code for its page on GitHub", .note = "Open", .still = false}};
-        static const UiRow info_menu[] = {
-            {.title = "About", .text = "A homebrew menu with a file manager, by ITotalJustice and NaGaa95", .note = "", .still = true},
-            {.title = "Its app is missing", .text = "Only its copy that is your homebrew menu is there, /hbmenu.nro. Install puts the app back", .note = "", .still = true},
-            {.title = "Homebrew menu", .text = "Sphaira opens in place of hbmenu. Press here to put hbmenu back", .note = "On", .still = false},
-            {.title = "NXlink", .text = "On at first: it takes apps from a computer. To turn it off: press Y, Network, NXlink", .note = "", .still = true},
-            {.title = "Release notes", .text = "Of the latest release, and a QR code for its page on GitHub", .note = "Open", .still = false}};
-        static const UiRow info_civ[] = {
-            {.title = "About", .text = "Only updates a Civ VII loader you have, by SeanHeuc", .note = "", .still = true},
-            {.title = "Installed at", .text = "/switch/Civ-Autoloader-S2.nro", .note = "1.7.8 beta", .still = true},
-            {.title = "Opening it", .text = "Hold R on a game until hbmenu opens, then open Civ-Autoloader there", .note = "", .still = true},
-            {.title = "Before you install the loader", .text = "Press Y in it for a backup of your save. Its page explains the small risk of a brick", .note = "", .still = true},
-            {.title = "Release notes", .text = "Of the latest release, and a QR code for its page on GitHub", .note = "Open", .still = false}};
-        static const UiRow info_sw2[] = {
-            {.title = "About", .text = "Sends files to and from a web browser, by Rodpad", .note = "", .still = true},
-            {.title = "Not installed", .text = "It goes to /switch/sw2transfer/sw2transfer.nro", .note = "", .still = true},
-            {.title = "Password", .text = "Set one before you use it: Password, on its main screen", .note = "", .still = true},
-            {.title = "Background plugin", .text = "Transfers also while the app is closed. To install it: Updates, then Install plugin", .note = "Not installed", .still = true},
-            {.title = "Release notes", .text = "Of the latest release, and a QR code for its page on GitHub", .note = "Open", .still = false}};
-        static const UiRow info_ultra[] = {
-            {.title = "About", .text = "A popular menu that opens over any game, by ppkantorski", .note = "", .still = true},
-            {.title = "Installed at", .text = "/kaihen/plugins/nx-ovlloader and /switch/.overlays/ovlmenu.ovl", .note = "2.7.0", .still = true},
-            {.title = "Buttons that open it", .text = "ZL + ZR + Down, or hold the C button. To change them: Key Combo in its settings", .note = "", .still = true},
-            {.title = "Release notes", .text = "Of the latest release, and a QR code for its page on GitHub", .note = "Open", .still = false}};
-        writeScreen("info_sphaira.ppm", (UiView){.screen = UiScreen_List, .rows = info_sphaira, .blacklist = &blocked,
-            .row_count = sizeof(info_sphaira) / sizeof(*info_sphaira), .title = "Sphaira", .selected = 2});
-        writeScreen("info_menu.ppm", (UiView){.screen = UiScreen_List, .rows = info_menu, .blacklist = &blocked,
-            .row_count = sizeof(info_menu) / sizeof(*info_menu), .title = "Sphaira", .selected = 1});
-        writeScreen("info_civ.ppm", (UiView){.screen = UiScreen_List, .rows = info_civ, .blacklist = &blocked,
-            .row_count = sizeof(info_civ) / sizeof(*info_civ), .title = "Civ-Autoloader", .selected = 4});
-        writeScreen("info_sw2.ppm", (UiView){.screen = UiScreen_List, .rows = info_sw2, .blacklist = &blocked,
-            .row_count = sizeof(info_sw2) / sizeof(*info_sw2), .title = "SW2Transfer", .selected = 3});
-        writeScreen("info_ultra.ppm", (UiView){.screen = UiScreen_List, .rows = info_ultra, .blacklist = &blocked,
-            .row_count = sizeof(info_ultra) / sizeof(*info_ultra), .title = "Ultrahand", .selected = 2});
+        static const UiRow info_rows[] = {
+            {.title = "Release notes", .text = "Of the latest release, and a QR code for its page on GitHub", .note = "Open"},
+            {.title = "Homebrew menu", .text = "Sphaira opens in place of hbmenu", .toggles = true, .on = true}};
+        static const UiRow info_off[] = {
+            {.title = "Release notes", .text = "Of the latest release, and a QR code for its page on GitHub", .note = "Open"},
+            {.title = "Homebrew menu", .text = "hbmenu opens. With this on, Sphaira opens in its place", .toggles = true}};
+        static const char nxlink[] = "On at first: it takes apps from a computer. To turn it off: press Y, Network, NXlink";
+        static const UiFact info_sphaira[] = {
+            {"About", "A homebrew menu with a file manager, by ITotalJustice and NaGaa95"},
+            {"Version", "1.1.7"}, {"Installed at", "/switch/sphaira/sphaira.nro"}, {"NXlink", ""}};
+        static UiFact sphaira_facts[4];
+        memcpy(sphaira_facts, info_sphaira, sizeof(info_sphaira));
+        strcpy(sphaira_facts[3].text, nxlink);
+        static UiFact menu_facts[3];
+        menu_facts[0] = sphaira_facts[0];
+        strcpy(menu_facts[1].title, "Its app is missing");
+        strcpy(menu_facts[1].text, "Only its copy that is your homebrew menu is there, /hbmenu.nro. Install puts the app back");
+        menu_facts[2] = sphaira_facts[3];
+        static const UiFact info_civ[] = {
+            {"About", "Only updates a Civ VII loader you have, by SeanHeuc"},
+            {"Version", "1.7.8 beta"}, {"Installed at", "/switch/Civ-Autoloader-S2.nro"},
+            {"Opening it", "Hold R on a game until hbmenu opens, then open Civ-Autoloader there"},
+            {"Before you install the loader", "Press Y in it for a backup of your save. Its page explains the small risk of a brick"}};
+        static const UiFact info_sw2[] = {
+            {"About", "Sends files to and from a web browser, by Rodpad"},
+            {"Not installed", "It goes to /switch/sw2transfer/sw2transfer.nro"},
+            {"Password", "Set one before you use it: Password, on its main screen"},
+            {"Background plugin", "Not installed. Transfers also while the app is closed. To install it: Updates, then Install plugin"}};
+        static const UiFact info_ultra[] = {
+            {"About", "A popular menu that opens over any game, by ppkantorski"},
+            {"Version", "2.7.0"}, {"Installed at", "/kaihen/plugins/nx-ovlloader and /switch/.overlays/ovlmenu.ovl"},
+            {"Buttons that open it", "ZL + ZR + Down, or hold the C button. To change them: Key Combo in its settings"}};
+        // As many and as long as they can be.
+        static UiFact info_most[UI_FACTS];
+        for (unsigned i = 0; i < UI_FACTS; i++) {
+            strcpy(info_most[i].title, "A title as long as the list allows, 39");
+            strcpy(info_most[i].text, "Not installed. A tip that is as long as the list allows, which is at most "
+                   "95 bytes and so takes two lines there");
+        }
+#define INFO(name, about, items, count, buttons, number, which) \
+        writeScreen(name, (UiView){.screen = UiScreen_List, .rows = buttons, .blacklist = &blocked, \
+            .row_count = number, .title = about, .facts = items, .fact_count = count, .selected = which})
+        INFO("info_sphaira.ppm", "Sphaira", sphaira_facts, 4, info_rows, 2, 0);
+        INFO("info_off.ppm", "Sphaira", sphaira_facts, 4, info_off, 2, 1);
+        INFO("info_menu.ppm", "Sphaira", menu_facts, 3, info_rows, 2, 1);
+        INFO("info_civ.ppm", "Civ-Autoloader", info_civ, 5, info_rows, 1, 0);
+        INFO("info_sw2.ppm", "SW2Transfer", info_sw2, 4, info_rows, 1, 0);
+        INFO("info_ultra.ppm", "Ultrahand", info_ultra, 4, info_rows, 1, 0);
+        INFO("info_most.ppm", "Sphaira", info_most, UI_FACTS, info_rows, 2, 0);
+#undef INFO
         writeScreen("discord_delete.ppm", (UiView){.screen = UiScreen_Offer, .danger = true,
             .blacklist = &blocked, .title = "Delete Discord Activity?", .text = LISTED_REMOVE
             "\nIt is stopped first.\nYou can install it again here.", .button = "Delete",

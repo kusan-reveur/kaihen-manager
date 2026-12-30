@@ -17,64 +17,66 @@ static bool isPluginThere(const char* name) {
     return false;
 }
 
-static void describePlace(Known known, bool only_menu, UiRow* row) {
+/// The next of the facts, or null when no more fit on the screen.
+static UiFact* addFact(Details* details, const char* title) {
+    if (details->fact_count == UI_FACTS) return NULL;
+    UiFact* fact = &details->facts[details->fact_count++];
+    snprintf(fact->title, sizeof(fact->title), "%s", title);
+    return fact;
+}
+
+static void describePlace(Known known, bool installed, bool only_menu, Details* details) {
     const KnownPlugin* plugin = knownPlugin(known);
     char path[MAX_PATH_LENGTH];
-    const bool installed = knownInstalled(known, row->note);
+    UiFact* fact = addFact(details, only_menu ? "Its app is missing" :
+                           installed ? "Installed at" : "Not installed");
     if (only_menu) {
-        snprintf(row->title, sizeof(row->title), "Its app is missing");
-        snprintf(row->text, sizeof(row->text), "Only its copy that is your homebrew menu is "
+        snprintf(fact->text, sizeof(fact->text), "Only its copy that is your homebrew menu is "
                  "there, /" HBMENU_FILE ". Install puts the app back");
         return;
     }
-    snprintf(row->title, sizeof(row->title), installed ? "Installed at" : "Not installed");
     if (plugin->app) knownProgram(known, path, sizeof(path));
     else snprintf(path, sizeof(path), SD_ROOT PLUGINS_FOLDER "/%s", plugin->plugin);
-    snprintf(row->text, sizeof(row->text), "%s%.200s%s", installed ? "" : "It goes to ",
+    snprintf(fact->text, sizeof(fact->text), "%s%.200s%s", installed ? "" : "It goes to ",
              path + strlen(SD_ROOT), known == KNOWN_ULTRAHAND ? " and /" ULTRAHAND_MENU : "");
 }
 
-unsigned detailsFill(Known known, UiRow* rows, Detail* details, unsigned max) {
+void detailsFill(Known known, Details* details) {
     const KnownPlugin* plugin = knownPlugin(known);
     const Catalog* catalog = catalogLoad();
     char version[KNOWN_VERSION_SIZE];
     const bool menu = known == KNOWN_SPHAIRA && sphairaIsMenu();
     const bool installed = knownInstalled(known, version);
-    unsigned count = 0;
-    memset(rows, 0, max * sizeof(*rows));
-    for (unsigned i = 0; i < max; i++) {
-        rows[i].still = true;
-        details[i] = Detail_None;
+    memset(details, 0, sizeof(*details));
+
+    UiFact* fact = addFact(details, "About");
+    snprintf(fact->text, sizeof(fact->text), "%s, by %s", plugin->about, plugin->author);
+    if (installed && version[0]) {
+        fact = addFact(details, "Version");
+        snprintf(fact->text, sizeof(fact->text), "%s", version);
     }
-    snprintf(rows[count].title, sizeof(rows->title), "About");
-    snprintf(rows[count++].text, sizeof(rows->text), "%s, by %s", plugin->about, plugin->author);
-    describePlace(known, menu && !installed, &rows[count++]);
-    if (known == KNOWN_SPHAIRA && (menu || installed)) {
-        UiRow* row = &rows[count];
-        snprintf(row->title, sizeof(row->title), "Homebrew menu");
-        snprintf(row->text, sizeof(row->text), menu
-                 ? "Sphaira opens in place of hbmenu. Press here to put hbmenu back"
-                 : "hbmenu opens. Press here to open Sphaira in its place");
-        snprintf(row->note, sizeof(row->note), menu ? "On" : "Off");
-        row->on = menu;
-        row->still = false;
-        details[count++] = Detail_Menu;
-    }
-    for (unsigned i = 0; i < catalog->tip_count && count + 1 < max; i++) {
+    describePlace(known, installed, menu && !installed, details);
+    for (unsigned i = 0; i < catalog->tip_count; i++) {
         const CatalogTip* tip = &catalog->tips[i];
         if (strcasecmp(tip->name, plugin->title)) continue;
-        snprintf(rows[count].title, sizeof(rows->title), "%s", tip->title);
-        snprintf(rows[count].text, sizeof(rows->text), "%s", tip->text);
-        if (tip->plugin[0])
-            snprintf(rows[count].note, sizeof(rows->note),
-                     isPluginThere(tip->plugin) ? "Installed" : "Not installed");
-        count++;
+        if (!(fact = addFact(details, tip->title))) break;
+        snprintf(fact->text, sizeof(fact->text), "%s%s", !tip->plugin[0] ? "" :
+                 isPluginThere(tip->plugin) ? "Installed. " : "Not installed. ", tip->text);
     }
-    snprintf(rows[count].title, sizeof(rows->title), "Release notes");
-    snprintf(rows[count].text, sizeof(rows->text), "Of the latest release, and a QR code for its "
-             "page on GitHub");
-    snprintf(rows[count].note, sizeof(rows->note), "Open");
-    rows[count].still = false;
-    details[count++] = Detail_Notes;
-    return count;
+
+    // First, as it is the selected one: a press too much changes nothing then.
+    UiRow* row = &details->rows[details->row_count];
+    snprintf(row->title, sizeof(row->title), "Release notes");
+    snprintf(row->text, sizeof(row->text), "Of the latest release, and a QR code for its page on "
+             "GitHub");
+    snprintf(row->note, sizeof(row->note), "Open");
+    details->what[details->row_count++] = Detail_Notes;
+    if (known != KNOWN_SPHAIRA || (!menu && !installed)) return;
+    row = &details->rows[details->row_count];
+    snprintf(row->title, sizeof(row->title), "Homebrew menu");
+    snprintf(row->text, sizeof(row->text), menu ? "Sphaira opens in place of hbmenu"
+             : "hbmenu opens. With this on, Sphaira opens in its place");
+    row->toggles = true;
+    row->on = menu;
+    details->what[details->row_count++] = Detail_Menu;
 }

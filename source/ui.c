@@ -56,6 +56,13 @@ static const Rect NotesArea = {484, 172, 700, UI_NOTE_ROWS * UI_NOTE_STEP};
 static const Rect FirstRow = {MARGIN, 160, FULL_WIDTH, 82};
 #define ROW_STEP 90
 #define SECTION_HEIGHT 44 ///< What a heading between two rows needs.
+#define SWITCH_WIDTH 66
+#define SWITCH_HEIGHT 34
+/// The facts above the rows: their titles, and what is on the right of these.
+#define FACT_TITLE_WIDTH 300
+#define FACT_X (MARGIN + FACT_TITLE_WIDTH + 24)
+#define FACT_SPACE 11 ///< Above and below each.
+#define LIST_END 650
 /// The controls of a row, below its top. The switch is in the middle of its place.
 static const Rect Controls[UiControl_Count] = {
     {936, 15, 132, 52}, {528, 15, 84, 52}, {624, 15, 112, 52}, {748, 15, 112, 52},
@@ -516,10 +523,44 @@ unsigned uiMenuMove(unsigned selected, int x, int y) {
     return x < 0 ? selected & ~1u : x > 0 ? selected | 1 : selected;
 }
 
+/// The size of the facts' text, and the height that all of them need: smaller when it is a lot.
+static int measureFacts(const UiView* view, int* height) {
+    const int most = LIST_END - FirstRow.y - (int)view->row_count * ROW_STEP;
+    int size = 23;
+    do {
+        size--;
+        *height = 0;
+        for (unsigned i = 0; i < view->fact_count; i++)
+            *height += 2 * FACT_SPACE + drawLines(0, 0, size + 6, UI_WIDTH - MARGIN - FACT_X, size,
+                                                  0, false, view->facts[i].text);
+    } while (*height > most && size > 12);
+    return size;
+}
+
+/// Without boxes, which would look like buttons.
+static void drawFacts(const UiView* view) {
+    int height, y = FirstRow.y;
+    const int size = measureFacts(view, &height);
+    for (unsigned i = 0; i < view->fact_count; i++) {
+        const UiFact* fact = &view->facts[i];
+        if (i) fillRect((Rect){MARGIN, y, FULL_WIDTH, 1}, 0, UI_WHITE, 34);
+        y += FACT_SPACE;
+        drawShortened(MARGIN, y + size, FACT_TITLE_WIDTH,
+                      fittingSize(fact->title, size, 14, FACT_TITLE_WIDTH), UI_SOFT, fact->title);
+        y = drawLines(FACT_X, y + size, size + 6, UI_WIDTH - MARGIN - FACT_X, size, UI_TEXT, false,
+                      fact->text) - size + FACT_SPACE;
+    }
+}
+
 /// The row at a place on the screen, from 0. The heading of the first one is the list's title.
 static Rect rowRect(const UiView* view, unsigned place) {
     Rect r = FirstRow;
     r.y += (int)place * ROW_STEP;
+    if (view->fact_count) {
+        int height;
+        measureFacts(view, &height);
+        r.y += height + GAP;
+    }
     for (unsigned i = 1; i <= place; i++)
         if (view->rows[view->first_row + i].section) r.y += SECTION_HEIGHT;
     return r;
@@ -543,6 +584,12 @@ static Rect controlRect(const UiRow* row, Rect place, unsigned control) {
     return r;
 }
 
+static void drawSwitch(int x, int y, bool on) {
+    fillRect((Rect){x, y, SWITCH_WIDTH, SWITCH_HEIGHT}, SWITCH_HEIGHT / 2, on ? UI_GREEN : UI_WHITE,
+             on ? 255 : 64);
+    fillRect((Rect){x + (on ? 36 : 4), y + 4, 26, 26}, 13, UI_WHITE, 255);
+}
+
 /// The buttons and the switch of a row. selected is one of them, or UiControl_Count.
 static void drawControls(Rect r, const UiRow* row, unsigned selected) {
     for (unsigned i = 0; i < UiControl_Count; i++) {
@@ -555,10 +602,7 @@ static void drawControls(Rect r, const UiRow* row, unsigned selected) {
         else if (i != UiControl_Switch)
             fillRect(button, 14, UI_WHITE, 26);
         if (i == UiControl_Switch) {
-            const Rect track = {middle - 33, button.y + 9, 66, 34};
-            const Rect knob = {track.x + (row->on ? 36 : 4), track.y + 4, 26, 26};
-            fillRect(track, 17, row->on ? UI_GREEN : UI_WHITE, row->on ? 255 : 64);
-            fillRect(knob, 13, UI_WHITE, 255);
+            drawSwitch(middle - SWITCH_WIDTH / 2, button.y + 9, row->on);
         } else if (i == UiControl_Delete) {
             drawIcon(button.x + 13, button.y + 13, 26, Icon_Delete,
                      i == selected ? UI_WHITE : UI_RED, UI_WHITE);
@@ -577,6 +621,7 @@ static void drawList(const UiView* view) {
     for (unsigned i = 0; i <= view->first_row && i < view->row_count; i++)
         if (view->rows[i].section) title_above = view->rows[i].section;
     drawText(MARGIN, FirstRow.y - 16, 28, UI_TEXT, title_above);
+    drawFacts(view);
     bool heading = false;
     int end = FirstRow.y;
     for (unsigned i = 0; i < UI_LIST_ROWS && view->first_row + i < view->row_count; i++) {
@@ -584,11 +629,12 @@ static void drawList(const UiView* view) {
         const Rect r = rowRect(view, i);
         end = r.y + r.height;
         if (i && row->section) drawText(MARGIN, r.y - 16, 28, UI_TEXT, row->section);
-        // With controls, one of these is selected, and the row only has a frame. So has a still one.
+        // With controls, one of these is selected, and the row only has a frame.
         const bool current = view->first_row + i == view->selected;
-        const bool selected = current && !row->controls && !row->still;
+        const bool selected = current && !row->controls;
         const uint32_t soft = selected ? UI_SELECTED_SOFT : UI_SOFT;
-        int right = r.x + r.width - 28 - (int)textWidth(row->note, 22);
+        int right = r.x + r.width - 28 -
+            (row->toggles ? SWITCH_WIDTH : (int)textWidth(row->note, 22));
         for (unsigned j = UiControl_Count; j-- > 0;)
             if (row->controls & 1u << j && controlRect(row, r, j).x < right)
                 right = controlRect(row, r, j).x;
@@ -613,8 +659,9 @@ static void drawList(const UiView* view) {
             fillRect(pill, 15, selected ? UI_WHITE : UI_GREEN, 44);
             drawText((float)pill.x + 14, r.y + 37, 19, selected ? UI_WHITE : UI_GREEN, row->mark);
         }
-        if (!row->controls) drawText((float)right, r.y + 37, 22, soft, row->note);
-        const int below = row->controls ? right - r.x - 48 : r.width - 56;
+        if (row->toggles) drawSwitch(right, r.y + (r.height - SWITCH_HEIGHT) / 2, row->on);
+        else if (!row->controls) drawText((float)right, r.y + 37, 22, soft, row->note);
+        const int below = row->controls || row->toggles ? right - r.x - 48 : r.width - 56;
         drawShortened((float)r.x + 28, r.y + 67, below, row->controls
                       ? fittingSize(row->text, 20, 16, below) : 20, soft, row->text);
     }

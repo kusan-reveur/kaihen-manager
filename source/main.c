@@ -1107,7 +1107,7 @@ static char g_list_plugin[PLUGIN_NAME_SIZE];
 static struct {
     bool open;
     unsigned row, first_row;
-    Detail what[MAX_ROWS];
+    Details shown;
 } g_details;
 
 static void fillPlugin(UiRow* row, const Plugin* plugin, int state) {
@@ -1228,8 +1228,9 @@ static void showList(UiView* view, List list) {
     UiRow* const rows = g_rows;
     static char title[96];
     memset(g_rows, 0, sizeof(g_rows));
-    view->selected = 0;
+    view->selected = view->fact_count = 0;
     view->footer = NULL;
+    view->rows = rows;
     if (list == List_Releases) {
         view->row_count = fillReleases(rows);
         snprintf(title, sizeof(title), "Releases from %.48s", g_releases[0].source);
@@ -1248,13 +1249,16 @@ static void showList(UiView* view, List list) {
         view->footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card.";
     } else if (list == List_Details) {
         knownLoad(); // Sphaira may be the menu now, or no longer.
-        view->row_count = detailsFill(g_known, rows, g_details.what, MAX_ROWS);
+        detailsFill(g_known, &g_details.shown);
+        view->facts = g_details.shown.facts;
+        view->fact_count = g_details.shown.fact_count;
+        view->rows = g_details.shown.rows;
+        view->row_count = g_details.shown.row_count;
         snprintf(title, sizeof(title), "%s", knownPlugin(g_known)->title);
     } else {
         view->row_count = fillZips(rows);
         snprintf(title, sizeof(title), "Choose a version to install");
     }
-    view->rows = rows;
     selectRow(view, view->selected);
     view->title = title;
     view->screen = UiScreen_List;
@@ -1752,10 +1756,11 @@ static void runScreen(Framebuffer* framebuffer) {
                 }
             } else if (list == List_Details) {
                 g_details.row = view.selected;
-                const Detail what = pressed ? g_details.what[view.selected] : Detail_None;
+                const Detail what = pressed ? g_details.shown.what[view.selected]
+                    : Detail_None;
                 if (what == Detail_Menu) {
                     offered = Job_SwitchMenu;
-                    pressMenuSwitch(&view, &thread, !g_rows[view.selected].on);
+                    pressMenuSwitch(&view, &thread, !view.rows[view.selected].on);
                 } else if (what == Detail_Notes) {
                     chooseInfo((int)g_known, knownPlugin(g_known)->repository);
                     if (startWorker(&thread, Job_LoadInfo)) {

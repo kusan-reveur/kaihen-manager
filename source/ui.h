@@ -13,6 +13,7 @@
 #define UI_HEIGHT 720
 #define UI_MENU_BUTTONS 8
 #define UI_LIST_ROWS 5
+#define UI_FACTS 8 ///< The most of UiView.facts.
 #define UI_NOTE_ROWS 14
 #define UI_NOTE_STEP 26 ///< The height of one of these rows.
 #define UI_RGB(r, g, b) (0xff000000u | (uint32_t)(b) << 16 | (uint32_t)(g) << 8 | (uint32_t)(r))
@@ -67,9 +68,15 @@ typedef struct {
     bool runs;         ///< UiControl_Run stops it.
     bool opens;        ///< UiControl_Run opens it.
     bool on;           ///< UiControl_Switch
-    bool still;        ///< Without controls: nothing happens when it is pressed.
+    bool toggles;      ///< Without controls: it is a switch, which shows `on`, not the note.
     const char* section; ///< The heading above it, when another part of the list begins, or null.
 } UiRow;
+
+/// A line of UiScreen_List that is only there to be read.
+typedef struct {
+    char title[40];
+    char text[256]; ///< In several lines when it is long.
+} UiFact;
 
 /// Everything that the screen shows.
 typedef struct {
@@ -89,6 +96,8 @@ typedef struct {
     const UiRow* rows;     ///< UiScreen_List
     unsigned row_count;
     unsigned first_row;    ///< The topmost one on the screen.
+    const UiFact* facts;   ///< UiScreen_List: above the rows, of which all must fit then.
+    unsigned fact_count;
     unsigned control;      ///< The selected UiControl of a row that has some.
     const char* hint;      ///< UiScreen_List: what the buttons do, or null for A and B.
     const char* title;     ///< The other screens' heading and text. In a list, of its first part.
