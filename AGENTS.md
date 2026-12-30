@@ -237,6 +237,11 @@ Write decisions and their reasons here, not who asked for them or when.
   was never opened: it makes `/config/sphaira/themes` when it is. hbmenu must be there or put aside.
 - An update replaces both copies. Deleting it puts hbmenu back first. Restoring a backup never
   changes from one menu to the other.
+- Its store shows the catalog of Brewstore (`HerXayah/brewstore-repo`). On 2026-12-30 that offered
+  kaiHEN 20261201.1 as the latest, as it looks for `kaiHEN-VERSION.zip` and that of 1.0.0 has another
+  name. Its "kaiHEN" goes back to that version without a backup. Its "kaiHEN shared libraries" also
+  replace `system.json`, so this app then takes 20261201.1 for the installed version. Installing the
+  right kaiHEN again here corrects both.
 - Its issue 520 says that it does not start with kaiHEN 1.0.0. Its developer said that it does after
   a hot reload, and asked about a fresh start. The real zip was not tried on a computer.
 
