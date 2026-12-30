@@ -788,6 +788,21 @@ run "leaves another menu alone" 'result 3 version 20261208.1 locked 1 error "" o
 cmp other-menu sd/hbmenu.nro
 run "also when it restores a backup" 'locked 1 error "" other menu' restore "$with_menu"
 cmp other-menu sd/hbmenu.nro
+# Sphaira puts hbmenu aside.
+[ ! -e sd/switch/hbmenu.nro ]
+mkdir -p sd/switch
+cp old-menu sd/switch/hbmenu.nro
+run "updates the hbmenu that is put aside" 'locked 1 error "" other menu' \
+    install $server_url kaiHEN-20261208.1.zip
+cmp other-menu sd/hbmenu.nro
+cmp $new_menu sd/switch/hbmenu.nro
+[ -z "$(find $backups -path '*switch*')" ]
+cp other-menu sd/switch/hbmenu.nro
+run "but nothing else in its place" 'locked 1 error "" other menu' \
+    install $server_url kaiHEN-20261208.1.zip
+cmp other-menu sd/hbmenu.nro
+cmp other-menu sd/switch/hbmenu.nro
+rm sd/switch/hbmenu.nro
 rm sd/hbmenu.nro
 run "installs hbmenu when there is none" 'error ""' install $server_url kaiHEN-20261208.1.zip
 cmp $new_menu sd/hbmenu.nro
@@ -1322,6 +1337,71 @@ ultrahand "updates it there" 'now has 2.7.3' install
 [ -f "$plugins/nx-ovlloader.nso" ] && [ ! -e "$plugins/nx-ovlloader" ]
 plugin "deletes its plugin there" done nx-ovlloader delete
 ultrahand "misses its plugin" 'none  result 2 version 2.7.3'
+
+# Sphaira, which is an app and no plugin.
+sp=release/NaGaa95/sphaira
+app=sd/switch/sphaira/sphaira.nro
+video=sd/config/sphaira/plugins/video.plugin
+mkdir -p $sp
+cp -r sd sd-before
+make_sphaira() { python3 "$here/tests/sphaira.py" "$@"; }
+# sphaira NAME TEXT [install]
+sphaira() {
+    name=$1 text=$2
+    shift 2
+    run "$name" "$text" known switch/sphaira $server_url "$@"
+}
+no_sphaira() {
+    [ ! -e sd/switch/sphaira ] && [ ! -e sd/config/sphaira ] ||
+        { echo "FAILED: something of Sphaira was installed"; exit 1; }
+}
+make_sphaira zip $sp/1.1.7.sphaira.zip 1.1.7
+sphaira "finds Sphaira" 'none  result 2 version 1.1.7 numbered 1 now none'
+touch $sp/1.1.7.sphaira.bad
+sphaira "refuses a damaged download of it" 'now none  locked 0 error "The downloaded file is damaged' install
+rm $sp/1.1.7.sphaira.bad
+make_sphaira zip $sp/1.1.7.sphaira.zip 1.1.7 without=nx2/switch/sphaira/sphaira.nro
+sphaira "refuses a release for Switch 1 alone" 'locked 0 error "The zip has no Sphaira for Switch 2' install
+make_sphaira zip $sp/1.1.7.sphaira.zip 1.1.7 swapped
+sphaira "and the wrong program in the right place" 'locked 0 error "The zip has no Sphaira for Switch 2' install
+no_sphaira
+make_sphaira zip $sp/1.1.7.sphaira.zip 1.1.7
+cp sd/hbmenu.nro menu-before
+sphaira "installs it" 'none  result 3 version 1.1.7 numbered 1 now has 1.1.7 locked 1 error ""' install
+unzip -p $sp/1.1.7.sphaira.zip nx2/switch/sphaira/sphaira.nro | cmp - $app
+[ "$(cat $video)" = "video 1.1.7" ] && [ ! -e sd/nx2 ] && [ ! -e sd/kaihen/kaihen-manager ]
+cmp menu-before sd/hbmenu.nro
+echo "ok: the one for Switch 2, and leaves hbmenu alone"
+run "says how to make it the menu" 'Open it in hbmenu | Open it in hbmenu. To make it' known switch/sphaira texts
+sphaira "is up to date" 'has 1.1.7 result 1 version 1.1.7'
+echo mine > sd/config/sphaira/config.ini
+echo mine > sd/switch/sphaira/mine
+rm $sp/1.1.7.sphaira.zip
+make_sphaira zip $sp/1.1.10.sphaira.zip 1.1.10 without=config/sphaira/plugins/video.plugin
+sphaira "updates it, also without the video plugin" 'has 1.1.7 result 3 version 1.1.10 numbered 1 now has 1.1.10' install
+[ "$(cat sd/config/sphaira/config.ini) $(cat $video)" = "mine video 1.1.7" ]
+make_sphaira app $app sphaira 1.2.0 2
+sphaira "does not go back to an older one" 'has 1.2.0 result 1 version 1.1.10'
+for console in 0 1; do
+    make_sphaira app $app sphaira 1.2.0 $console
+    sphaira "does not count the one for Switch 1 ($console)" 'none  result 2 version 1.1.10'
+done
+sphaira "and replaces it" 'none  result 3 version 1.1.10 numbered 1 now has 1.1.10' install
+cp $app sd/hbmenu.nro
+run "knows that it is the menu" 'It is your homebrew menu | As your menu' known switch/sphaira texts
+run "deletes it" deleted known switch/sphaira delete
+[ ! -e $app ] && [ ! -e $video ] && [ -e sd/hbmenu.nro ]
+[ "$(cat sd/config/sphaira/config.ini) $(cat sd/switch/sphaira/mine)" = "mine mine" ]
+echo "ok: but not the menu, and nothing of the user's"
+rm sd/switch/sphaira/mine
+sphaira "installs it again" 'none  result 3' install
+run "deletes it with its folder" deleted known switch/sphaira delete
+[ ! -e sd/switch/sphaira ]
+echo "in the way" > sd/switch/sphaira
+sphaira "changes nothing when it cannot be installed" 'none  result 0 version 1.1.10 numbered 1 now none  locked 1 error "The files could not be replaced' install
+[ "$(cat sd/switch/sphaira)" = "in the way" ] && [ ! -e $video ]
+rm -rf sd
+mv sd-before sd
 
 # The catalog.
 rm -f sd/config/kaihen-manager/sources.txt

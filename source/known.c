@@ -5,12 +5,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include "listed.h"
+#include "sphaira.h"
 #include "ultrahand.h"
 
 #define MAX_FILE (64ull << 20)
 
 static KnownPlugin g_plugins[MAX_KNOWN] = {
-    {.title = "Ultrahand", .repository = "ppkantorski/Ultrahand-Overlay",
+    [KNOWN_ULTRAHAND] = {.title = "Ultrahand", .repository = "ppkantorski/Ultrahand-Overlay",
      .plugin = ULTRAHAND_PLUGIN, .author = "ppkantorski",
      // "Ounce" is Switch 2. The others are for Switch 1.
      .file = "sdout-ounce.zip",
@@ -19,20 +20,39 @@ static KnownPlugin g_plugins[MAX_KNOWN] = {
      .use = "To open it: " ULTRAHAND_OPEN " for half a second", .warning = "",
      .stays = "Your settings and packages stay.",
      .remove = "Its menu and its plugin " ULTRAHAND_PLUGIN ". Your settings, packages and other "
-               "overlays stay."}};
+               "overlays stay."},
+    [KNOWN_SPHAIRA] = {.title = "Sphaira", .repository = "NaGaa95/sphaira",
+     .plugin = "switch/sphaira", .app = true, .author = "ITotalJustice and NaGaa95",
+     .file = "sphaira.zip", .about = "A homebrew menu with a file manager", .warning = "",
+     .stays = "Your settings stay."}};
+
+/// Sphaira itself takes hbmenu's place, when the user wants that. So it has started once
+/// before: without a menu that starts, nobody could open this app either.
+static void describeSphaira(void) {
+    KnownPlugin* plugin = &g_plugins[KNOWN_SPHAIRA];
+    const bool menu = sphairaIsMenu();
+    plugin->hint = menu ? "It is your homebrew menu" : "Open it in hbmenu";
+    plugin->use = menu ? "As your menu, Sphaira updates itself when you leave it"
+        : "Open it in hbmenu. To make it your menu, turn on \"Replace hbmenu on exit\" in its "
+          "advanced options";
+    plugin->remove = menu ? "The app, but not the copy that is your homebrew menu. Your settings "
+                            "stay."
+        : "The app. Your settings stay.";
+}
 
 unsigned knownLoad(void) {
+    describeSphaira();
     const Catalog* catalog = catalogLoad();
     for (unsigned i = 0; i < catalog->plugin_count; i++) {
         const CatalogPlugin* plugin = &catalog->plugins[i];
-        g_plugins[1 + i] = (KnownPlugin){
+        g_plugins[KNOWN_LISTED + i] = (KnownPlugin){
             .title = plugin->name, .repository = plugin->repository, .plugin = plugin->plugin,
             .author = plugin->author, .file = plugin->file, .about = plugin->about,
             .hint = plugin->after, .use = plugin->after, .warning = plugin->warning,
             .stays = "It replaces only the plugin's own files.", .remove = LISTED_REMOVE,
             .listed = plugin};
     }
-    return 1 + catalog->plugin_count;
+    return KNOWN_LISTED + catalog->plugin_count;
 }
 
 const KnownPlugin* knownPlugin(Known known) {
@@ -41,17 +61,20 @@ const KnownPlugin* knownPlugin(Known known) {
 
 bool knownInstalled(Known known, char version[KNOWN_VERSION_SIZE]) {
     return known == KNOWN_ULTRAHAND ? ultrahandInstalled(version)
-        : listedInstalled(g_plugins[known].plugin, version);
+        : known == KNOWN_SPHAIRA ? sphairaInstalled(version) : listedInstalled(g_plugins[known].plugin, version);
 }
 
 bool knownDelete(Known known) {
-    return known == KNOWN_ULTRAHAND ? ultrahandDelete() : listedDelete(g_plugins[known].plugin);
+    return known == KNOWN_ULTRAHAND ? ultrahandDelete()
+        : known == KNOWN_SPHAIRA ? sphairaDelete() : listedDelete(g_plugins[known].plugin);
 }
 
 bool knownInstall(Known known, const KnownRelease* release, UpdateProgress progress,
                   void (*before_install)(void), char* error, size_t error_size) {
     return known == KNOWN_ULTRAHAND
         ? ultrahandInstall(release, progress, before_install, error, error_size)
+        : known == KNOWN_SPHAIRA
+        ? sphairaInstall(release, progress, before_install, error, error_size)
         : listedInstall(g_plugins[known].listed, release, progress, before_install, error,
                         error_size);
 }
@@ -126,7 +149,7 @@ UpdateResult knownCheck(const char* server, Known known, UpdateProgress progress
                  "installed.", repository);
         return UpdateResult_Failed;
     }
-    const bool newer = known != KNOWN_ULTRAHAND ? listedIsNewer(g_plugins[known].plugin, release)
+    const bool newer = g_plugins[known].listed ? listedIsNewer(g_plugins[known].plugin, release)
         : !knownInstalled(known, installed) || !installed[0] ||
           isNewer(release->version, installed);
     return newer ? UpdateResult_Available : UpdateResult_Current;

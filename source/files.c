@@ -161,6 +161,27 @@ bool readAppName(const char* path, char name[APP_NAME_SIZE]) {
     return readAppText(path, 0, name, APP_NAME_SIZE);
 }
 
+bool isSwitch2App(const char* path) {
+    // After the header of the program's MOD0 there are records. That of libounce is "OUN0"
+    // and the console.
+    enum { Header = 0x1c, Record = 12, Records = 8, Limit = 32 << 20 };
+    unsigned char start[0x20], module[Header + Records * Record] = {0};
+    uint32_t place = 0, console = 0;
+    FILE* file = fopen(path, "rb");
+    if (!file) return false;
+    bool ok = fread(start, 1, sizeof(start), file) == sizeof(start) &&
+        !memcmp(start + 0x10, "NRO0", 4);
+    if (ok) memcpy(&place, start + 4, sizeof(place));
+    ok = ok && place < Limit && !fseek(file, (long)place, SEEK_SET) &&
+        fread(module, 1, sizeof(module), file) >= Header && !memcmp(module, "MOD0", 4);
+    fclose(file);
+    for (int i = 0; ok && !console && i < Records; i++) {
+        const unsigned char* record = module + Header + i * Record;
+        if (!memcmp(record, "OUN0", 4)) memcpy(&console, record + 4, sizeof(console));
+    }
+    return console == 2;
+}
+
 bool safeName(const char* name) {
     if (!*name || *name == '/' || strpbrk(name, "\\:*?\"<>|")) return false;
     for (const char* part = name; part; part = strchr(part, '/')) {

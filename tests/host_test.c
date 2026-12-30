@@ -187,7 +187,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     // known PLUGIN SERVER [install]: what is installed, and the release to install.
-    // known PLUGIN delete
+    // known PLUGIN delete, or known PLUGIN texts
     if ((argc == 4 || argc == 5) && !strcmp(argv[1], "known")) {
         static KnownRelease release;
         const unsigned count = knownLoad();
@@ -196,6 +196,11 @@ int main(int argc, char** argv) {
         if (known == count) return 2;
         if (!strcmp(argv[3], "delete")) {
             puts(knownDelete(known) ? "deleted" : "not deleted");
+            return 0;
+        }
+        if (!strcmp(argv[3], "texts")) {
+            const KnownPlugin* plugin = knownPlugin(known);
+            printf("%s | %s | %s\n", plugin->hint, plugin->use, plugin->remove);
             return 0;
         }
         char old[KNOWN_VERSION_SIZE], installed[KNOWN_VERSION_SIZE], error[512] = "";
@@ -505,9 +510,11 @@ int main(int argc, char** argv) {
 #define PLUGIN(...) (1u << UiControl_Switch | 1u << UiControl_Delete | __VA_ARGS__)
 #define RUN 1u << UiControl_Run
 #define RESTART 1u << UiControl_Restart
-        static const UiRow plugins[8] = {
+        static const UiRow plugins[9] = {
             {"Ultrahand", "Running", "2.7.0", "To open it: " ULTRAHAND_OPEN,
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update", .runs = true, .on = true},
+            {"Sphaira", "", "1.1.7", "Open it in hbmenu", 1u << UiControl_Info |
+             1u << UiControl_Update | 1u << UiControl_Delete, "Update"},
             {"Discord Activity", "Running", "1.1.10-s2.2",
              "Open Discord Activity in hbmenu to log in",
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update",
@@ -525,22 +532,24 @@ int main(int argc, char** argv) {
             {"unpacked", "", "", "Not complete: there is no unpacked.nso in its folder",
              1u << UiControl_Delete, .runs = false, .on = false}};
         writeScreen("plugins.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
-            .blacklist = &blocked, .row_count = 5, .title = "Plugins", .selected = 0,
+            .blacklist = &blocked, .row_count = 5, .title = "Plugins and Sphaira", .selected = 0,
             .control = UiControl_Restart,
-            .footer = "Put new ones into " PLUGINS_FOLDER " on the SD card."});
+            .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
         writeScreen("plugins2.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
-            .blacklist = &blocked, .row_count = 8, .title = "Plugins", .selected = 6, .first_row = 3,
+            .blacklist = &blocked, .row_count = 9, .title = "Plugins and Sphaira", .selected = 7, .first_row = 4,
             .control = UiControl_Delete, .hint = "Please wait.",
-            .footer = "Put new ones into " PLUGINS_FOLDER " on the SD card."});
-        static UiRow others[4] = {{"Ultrahand", "", "", "",
+            .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
+        static UiRow others[5] = {{"Ultrahand", "", "", "",
              1u << UiControl_Info | 1u << UiControl_Update, "Install"},
+            {"Sphaira", "", "", "", 1u << UiControl_Info | 1u << UiControl_Update, "Install"},
             {"Discord Activity", "", "", "Shows your game as your Discord status",
              1u << UiControl_Info | 1u << UiControl_Update, "Install"}};
         strcpy(others[0].text, knownPlugin(KNOWN_ULTRAHAND)->about);
-        memcpy(&others[2], &plugins[2], 2 * sizeof(*others));
+        strcpy(others[1].text, knownPlugin(KNOWN_SPHAIRA)->about);
+        memcpy(&others[3], &plugins[3], 2 * sizeof(*others));
         writeScreen("plugins3.ppm", (UiView){.screen = UiScreen_List, .rows = others,
-            .blacklist = &blocked, .row_count = 4, .title = "Plugins", .selected = 1,
-            .control = UiControl_Update, .footer = "Put new ones into " PLUGINS_FOLDER " on the SD card."});
+            .blacklist = &blocked, .row_count = 5, .title = "Plugins and Sphaira", .selected = 1,
+            .control = UiControl_Update, .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
         writeScreen("plugins_old.ppm", (UiView){.screen = UiScreen_Result, .button = "OK",
             .blacklist = &blocked, .title = "Plugins need a newer kaiHEN",
             .text = "The kaiHEN that runs now cannot start and stop them. These can: the official "
@@ -589,6 +598,18 @@ int main(int argc, char** argv) {
             .text = "Scan the code for the full page.", .code = &code,
             .address = "github.com/someone-with-a-very-long-name/kaihen-fork",
             .note_count = uiSetNotes(offline)});
+        writeScreen("sphaira_done.ppm", (UiView){.screen = UiScreen_Result, .good = true,
+            .blacklist = &blocked, .title = "Sphaira 1.1.7 was installed", .button = "OK",
+            .text = "Open it in hbmenu. To make it your menu, turn on \"Replace hbmenu on exit\" "
+            "in its advanced options."});
+        writeScreen("sphaira_menu.ppm", (UiView){.screen = UiScreen_Result, .good = true,
+            .blacklist = &blocked, .title = "Sphaira is up to date", .button = "OK",
+            .text = "You have 1.1.7. The newest for Switch 2 is 1.1.7.\n"
+            "As your menu, Sphaira updates itself when you leave it."});
+        writeScreen("sphaira_delete.ppm", (UiView){.screen = UiScreen_Offer, .danger = true,
+            .blacklist = &blocked, .title = "Delete Sphaira?", .text = "The app, but not the copy "
+            "that is your homebrew menu. Your settings stay.\nYou can install it again here.",
+            .button = "Delete", .other = "Cancel", .selected = 1});
         writeScreen("ultrahand_done.ppm", (UiView){.screen = UiScreen_Result, .good = true,
             .blacklist = &blocked, .title = "Ultrahand 2.7.0 was installed", .button = "OK",
             .text = "It starts when the console has restarted and kaiHEN runs again.\n"

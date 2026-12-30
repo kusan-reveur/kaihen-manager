@@ -529,8 +529,11 @@ static void runPlugin(void) {
 
 /// Then the list is shown again, without it.
 static void deletePlugin(void) {
-    showProgress("Deleting the plugin", pluginTitle(), -1);
-    const int state = pluginState(g_plugin.name);
+    char title[96];
+    showProgress("Deleting", pluginTitle(), -1);
+    snprintf(title, sizeof(title), "%s was not deleted", pluginTitle());
+    // An app has no plugin.
+    const int state = g_plugin.name[0] ? pluginState(g_plugin.name) : -1;
     if (state == HenPluginState_Running || state == HenPluginState_Closing) {
         HenPluginActionStatus status;
         const Result rc = runPluginAction(HenPluginAction_Stop, &status);
@@ -538,14 +541,14 @@ static void deletePlugin(void) {
             char reason[256], text[320];
             describePluginError(rc, status.stage, reason, sizeof(reason));
             snprintf(text, sizeof(text), "It could not be stopped first.\n%s", reason);
-            finish(false, false, "The plugin was not deleted", text);
+            finish(false, false, title, text);
             return;
         }
     }
     if (g_plugin_known >= 0 ? knownDelete((Known)g_plugin_known) : listedDelete(g_plugin.name))
         offer(Job_DeletePlugin, List_Plugins, "", "");
     else
-        finish(false, false, "The plugin was not deleted",
+        finish(false, false, title,
                "Some of its files are still there. The SD card may be write-protected or damaged.");
 }
 
@@ -800,6 +803,11 @@ static void installKnown(void) {
         return;
     }
     snprintf(title, sizeof(title), "%s %s was installed", plugin->title, g_known_release.version);
+    if (plugin->app) {
+        snprintf(text, sizeof(text), "%s.", plugin->use);
+        finish(true, false, title, text);
+        return;
+    }
     const int state = pluginState(plugin->plugin);
     const bool runs = pluginRuns(state);
     if (state == HenPluginState_Unknown) {
@@ -1089,11 +1097,13 @@ static void fillKnown(UiRow* rows, Known known, bool installed, const char* vers
     snprintf(row->text, sizeof(row->text), "%s", installed ? plugin->hint : plugin->about);
     snprintf(row->button, sizeof(row->button), installed ? "Update" : "Install");
     row->controls = 1u << UiControl_Info | 1u << UiControl_Update;
+    if (installed && plugin->app) row->controls |= 1u << UiControl_Delete;
     g_row_known[known] = (int)known;
     g_row_plugins[known] = NULL;
+    g_row_states[known] = -1;
 }
 
-/// First Ultrahand and those of the catalog. Their plugins have no other row then.
+/// First Ultrahand, Sphaira and those of the catalog. Their plugins have no other row then.
 static unsigned fillPlugins(UiRow* rows) {
     unsigned plugin_count = 0;
     const Plugin* plugins = pluginsLoad(&plugin_count);
@@ -1124,9 +1134,10 @@ static unsigned fillPlugins(UiRow* rows) {
     return count;
 }
 
-/// The plugin that the next question and job are about.
+/// The plugin that the next question and job are about. For an app it has no name.
 static void choosePlugin(unsigned row) {
-    g_plugin = *g_row_plugins[row];
+    if (g_row_plugins[row]) g_plugin = *g_row_plugins[row];
+    else memset(&g_plugin, 0, sizeof(g_plugin));
     g_plugin_known = g_row_known[row];
 }
 
@@ -1164,8 +1175,8 @@ static void showList(UiView* view, List list) {
             BACKUPS_FOLDER;
     } else if (list == List_Plugins) {
         view->row_count = fillPlugins(rows);
-        snprintf(title, sizeof(title), "Plugins");
-        view->footer = "Put new ones into " PLUGINS_FOLDER " on the SD card.";
+        snprintf(title, sizeof(title), "Plugins and Sphaira");
+        view->footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card.";
     } else {
         view->row_count = fillZips(rows);
         snprintf(title, sizeof(title), "Choose a version to install");

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // The plugins that this app installs and updates by itself, from their releases on
-// GitHub: Ultrahand, which it knows best, and those of the catalog. They are other people's.
+// GitHub: Ultrahand, which it knows best, and those of the catalog. And Sphaira, which is an
+// app. They are other people's.
 #pragma once
 
 #include "catalog.h"
@@ -11,7 +12,9 @@
 /// A number for knownPlugin. The plugins of the catalog follow.
 typedef unsigned Known;
 #define KNOWN_ULTRAHAND 0u
-#define MAX_KNOWN (1 + MAX_CATALOG_PLUGINS)
+#define KNOWN_SPHAIRA 1u
+#define KNOWN_LISTED 2u ///< The first one of the catalog.
+#define MAX_KNOWN (KNOWN_LISTED + MAX_CATALOG_PLUGINS)
 #define KNOWN_VERSION_SIZE 32
 
 typedef struct {
@@ -26,7 +29,8 @@ typedef struct {
 typedef struct {
     const char* title;
     const char* repository;
-    const char* plugin;  ///< Its name for kaiHEN.
+    const char* plugin;  ///< Its name for kaiHEN. That of an app is no plugin's.
+    bool app;            ///< An app for hbmenu: nothing that kaiHEN starts and stops.
     const char* author;
     const char* file;    ///< Of a release. One * stands for any text.
     const char* about;   ///< What it is. Without a period, as the next one.
@@ -35,10 +39,11 @@ typedef struct {
     const char* warning; ///< Or empty.
     const char* stays;   ///< What an update leaves as it is.
     const char* remove;  ///< What is deleted, and what is not.
-    const CatalogPlugin* listed; ///< Null for Ultrahand.
+    const CatalogPlugin* listed; ///< Null for those that are not in the catalog.
 } KnownPlugin;
 
-/// Takes over the catalog, and returns how many there are. Only while no thread uses them.
+/// Takes over the catalog, looks for Sphaira in hbmenu's place, and returns how many there
+/// are. Only while no thread uses them.
 unsigned knownLoad(void);
 /// It stays as it is until the next knownLoad.
 const KnownPlugin* knownPlugin(Known known);

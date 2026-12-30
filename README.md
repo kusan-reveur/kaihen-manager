@@ -8,7 +8,7 @@ Installs, updates and reloads [kaiHEN](https://github.com/ouncebrew/kaihen) and 
 > **Beta software. It can break your console. Use it at your own risk**, without any [warranty](LICENSE). It works on the author's Switch 2, and has not been tested on others.
 
 > [!IMPORTANT]
-> **We do not develop kaiHEN, its forks or the plugins, and are not affiliated with them or with Nintendo.** The app downloads them from their authors' GitHub releases. We do not check what they publish.
+> **We do not develop kaiHEN, its forks, the plugins or Sphaira, and are not affiliated with them or with Nintendo.** The app downloads them from their authors' GitHub releases. We do not check what they publish.
 
 <img src="screenshots/menu.png" width="49%" alt="The menu, with an available update, and the blacklist's status at the top right"> <img src="screenshots/update.png" width="49%" alt="An update with its release notes">
 <img src="screenshots/releases.png" width="49%" alt="The list of a fork's releases"> <img src="screenshots/sources.png" width="49%" alt="The list of sources">
@@ -25,10 +25,11 @@ Installs, updates and reloads [kaiHEN](https://github.com/ouncebrew/kaihen) and 
 
 ## What it does
 
-- **Updates kaiHEN** and hbmenu to the latest release, shows the release notes first, and reloads without a restart if both versions can. Another menu in place of hbmenu, such as Sphaira, stays.
+- **Updates kaiHEN** and hbmenu to the latest release, shows the release notes first, and reloads without a restart if both versions can. Another menu in place of hbmenu stays.
 - **Installs other versions**, also older ones, or a release zip from the root of the SD card, which works offline.
 - **Forks:** choose the official kaiHEN, [SeanHeuc's](https://github.com/SeanHeuc/kaihen) or [Ben216k's](https://github.com/Ben216k/kaihen). To add your own, write its `OWNER/NAME` into `/config/kaihen-manager/sources.txt`.
 - **Plugins:** installs, updates, starts, stops and deletes them.
+- **[Sphaira](https://github.com/NaGaa95/sphaira):** installs and updates this homebrew menu, next to hbmenu. To make it your menu, turn on "Replace hbmenu on exit" in its advanced options.
 - **Backups:** keeps your last three kaiHENs.
 - **Blacklist:** shows whether Nintendo's list on your console blocks the games that can start kaiHEN: SmileBASIC, Civ 7, Seedsow and Minecraft. If yours is blocked, do not restart the console.
 - **Updates itself.**
@@ -56,8 +57,9 @@ If kaiHEN no longer starts, use a computer:
 
 ## Problems
 
+- Sphaira is your menu and does not start: on a computer, copy `/switch/hbmenu.nro` over `/hbmenu.nro` on the SD card.
 - With this app: [open an issue](https://github.com/kusan-reveur/kaihen-manager/issues) with the exact message, and your versions of the app, kaiHEN and the firmware.
-- With kaiHEN, a fork, an autoloader or a plugin: ask the people who make it.
+- With kaiHEN, a fork, an autoloader, a plugin or Sphaira: ask the people who make it.
 
 ## Build
 

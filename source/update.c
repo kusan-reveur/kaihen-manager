@@ -233,19 +233,28 @@ static bool isBootstrap(const char* name, const char* folder) {
         (!strncmp(name, folder, beside) && !strcmp(name + beside, "bootstrap.bin"));
 }
 
+/// By the name of an app. It calls itself nx-hbmenu.
+static bool isHbmenu(const char* name) {
+    static const char Menu[] = "hbmenu";
+    const size_t length = strlen(name), end = strlen(Menu);
+    return length >= end && !strcasecmp(name + length - end, Menu);
+}
+
 /// Whether another menu is in hbmenu's place, such as Sphaira. A file without a name
 /// is damaged or no program.
 static bool hasOtherMenu(void) {
-    static const char Menu[] = "hbmenu"; // It calls itself nx-hbmenu.
     char name[APP_NAME_SIZE];
-    if (!readAppName(SD_ROOT "/" HBMENU_FILE, name)) return false;
-    const size_t length = strlen(name), end = strlen(Menu);
-    return length < end || strcasecmp(name + length - end, Menu);
+    return readAppName(SD_ROOT "/" HBMENU_FILE, name) && !isHbmenu(name);
+}
+
+static bool hasSpareHbmenu(void) {
+    char name[APP_NAME_SIZE];
+    return readAppName(SD_ROOT "/" SPARE_HBMENU_FILE, name) && isHbmenu(name);
 }
 
 typedef struct {
     const char* folder; ///< Where the zip has everything.
-    bool other_menu;
+    bool no_menu;       ///< Leaves hbmenu out.
 } KaihenPlace;
 
 /// Takes kaiHEN itself: the kaihen/ folder in the zip's given folder, and bootstrap.bin.
@@ -257,7 +266,7 @@ static const char* placeKaihen(void* context, const char* name, const FileList* 
     const char* folder = place->folder;
     const size_t prefix = strlen(folder);
     if (!strncmp(name, folder, prefix) && !strcmp(name + prefix, HBMENU_FILE))
-        return place->other_menu ? NULL : HBMENU_FILE;
+        return place->no_menu ? NULL : HBMENU_FILE;
     const char* relative = BOOTSTRAP_FILE;
     if (!isBootstrap(name, folder)) {
         if (strncmp(name, folder, prefix) || strncmp(name + prefix, Kaihen, strlen(Kaihen)))
@@ -338,9 +347,16 @@ static bool unpackAndInstall(const char* zip_path, const char* folder, UpdatePro
     static FileList files;
     files.count = 0;
     info->other_menu = hasOtherMenu();
-    KaihenPlace place = {folder, info->other_menu};
-    if (!installUnpack(zip_path, placeKaihen, &place, &files, progress) ||
-        !replaceOtherBootstrap(&files) || !hasFile(&files, HEN_FILE) ||
+    KaihenPlace place = {folder, info->other_menu && !hasSpareHbmenu()};
+    const bool unpacked = installUnpack(zip_path, placeKaihen, &place, &files, progress);
+    // The user can go back to the hbmenu that the other menu has put aside. It should fit
+    // this kaiHEN then.
+    const bool spare = unpacked && info->other_menu && hasFile(&files, HBMENU_FILE);
+    if (spare) {
+        installLast(&files, files.count, HBMENU_FILE);
+        files.count--;
+    }
+    if (!unpacked || !replaceOtherBootstrap(&files) || !hasFile(&files, HEN_FILE) ||
         !correctSystemFile(info, &files)) {
         snprintf(info->error, sizeof(info->error), "The release could not be unpacked. "
                  "The zip is damaged, or the SD card is full.");
@@ -349,6 +365,9 @@ static bool unpackAndInstall(const char* zip_path, const char* folder, UpdatePro
     char backup[BACKUP_FOLDER_SIZE];
     if (!replaceInstalled(&files, files.count, progress, before_install, info, backup))
         return false;
+    static const char Spare[] = SD_ROOT "/" SPARE_HBMENU_FILE, Old[] = WORK_FOLDER "/hbmenu.nro";
+    if (spare && !rename(Spare, Old) && rename(NEW_FOLDER "/" HBMENU_FILE, Spare))
+        rename(Old, Spare);
     backupsPrune(backup, "");
     return true;
 }

@@ -15,7 +15,8 @@
       their names are. A repository with such a file has no other releases.
       VERSION.nro is kaihen-manager.nro in the
       release VERSION, with a wrong digest beside VERSION.bad. vVERSION.sdout.zip and
-      vVERSION.sdout-ounce.zip are Ultrahand's files of the release vVERSION.
+      vVERSION.sdout-ounce.zip are Ultrahand's files of the release vVERSION, and
+      VERSION.sphaira.zip is Sphaira's of VERSION.
       OWNER/NAME/main/catalog.json is there as raw.githubusercontent.com has it.
 """
 import datetime
@@ -31,7 +32,7 @@ import zipfile
 SYSTEM = "sdcard/kaihen/system.json"
 API = re.compile(r"/repos/([^/]+)/([^/]+)/releases(/latest|\?per_page=\d+)")
 NRO = re.compile(r"v?([0-9][0-9.]*)\.nro")
-KNOWN = re.compile(r"(v[0-9][0-9.]*)\.(sdout(?:-ounce)?\.zip)")
+KNOWN = re.compile(r"(v?[0-9][0-9.]*)\.((?:sdout(?:-ounce)?|sphaira)\.zip)")
 ZIP = re.compile(r"kaiHEN-([0-9][0-9a-z.]*)(-.*)?\.zip")
 # As the zip of kaiHEN 1.0.0 is named.
 OTHER_ZIP = re.compile(r"kaihen_([0-9]+(?:_[0-9]+)*)\.zip")

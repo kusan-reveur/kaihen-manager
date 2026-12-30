@@ -13,5 +13,7 @@
 #define OTHER_BOOTSTRAP_FILE "kaihen/bootstrap.bin"
 /// The menu, which is a separate program in kaiHEN's releases.
 #define HBMENU_FILE "hbmenu.nro"
+/// Where Sphaira puts it when it takes its place.
+#define SPARE_HBMENU_FILE "switch/hbmenu.nro"
 /// This app's own files. No installation touches them.
 #define CONFIG_FOLDER "/config/kaihen-manager"

@@ -46,6 +46,8 @@ bool readAppVersion(const char* path, char version[APP_VERSION_SIZE]);
 #define APP_NAME_SIZE 0x200
 /// The same for its name.
 bool readAppName(const char* path, char name[APP_NAME_SIZE]);
+/// Whether an app was built for Switch 2. Those for Switch 1 have the same format.
+bool isSwitch2App(const char* path);
 
 /// A relative path that stays below the folder it is put in.
 bool safeName(const char* name);

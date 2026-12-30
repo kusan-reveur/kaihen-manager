@@ -31,6 +31,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `tests/`, `test.sh`: the host test, which needs no console
 - `tests/nso.py`: writes made-up plugins for it, with and without a version
 - `tests/ultrahand.py`: writes made-up Ultrahand zips for it
+- `tests/sphaira.py`: writes made-up Sphaira zips and homebrew apps for it
 - `tests/qr.py`: reads the QR codes of `source/qr.c` in its own way
 - `tests/screenshots.py`: draws the pictures in `screenshots/`
 - `third_party/`: copies of other projects' files; do not edit them
@@ -101,7 +102,9 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - The owner wants hbmenu updated with kaiHEN, since 2.7.0. Every release's `sdcard/hbmenu.nro`
   goes to `/hbmenu.nro` (`HBMENU_FILE`), also an older one from a fork. `hasOtherMenu` keeps a
   menu whose name does not end with "hbmenu": ouncebrew's is "nx-hbmenu", and Sphaira is
-  "sphaira". By its source, the new menu copes with a kaiHEN that lacks its commands.
+  "sphaira". By its source, the new menu copes with a kaiHEN that lacks its commands. Where
+  Sphaira has put hbmenu aside (`SPARE_HBMENU_FILE`), that one is updated. It is in no backup:
+  `source/backup.c` only restores what is in `kaihen/`, and `hbmenu.nro`.
 - Some releases also have a zip of another version: it is left out when another one fits. The
   official 1.0.0 has `kaihen_1_0_0.zip`, not `kaiHEN-1.0.0.zip`: up to 2.6.0 the app did not see
   that release.
@@ -176,7 +179,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 
 - Ultrahand (`KNOWN_ULTRAHAND`) has code of its own and the first row. All others come from the
   catalog and share `source/listed.c`: to add one, add it to the catalog, not here. `fillPlugins`
-  shows them below Ultrahand, installed or not, in the catalog's order, and then all others: the
+  shows them below Ultrahand and Sphaira, installed or not, in the catalog's order, and then all others: the
   owner wants them at the top.
 - Their row has the plugin's buttons too, as the owner missed them there in 2.4.0. `fillPlugins`
   then leaves out the plugin's own row; `g_row_known` and `g_row_plugins` say what a row has. The
@@ -194,6 +197,21 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   update, or another SHA-256 with the same date. If the `.nso` is not the recorded one, the user or
   the plugin replaced it: the version is then unknown, and the newest is offered.
 - The row's texts must be short, and `check.py` has the limits. They were measured with a wide font.
+
+## Sphaira
+
+- A homebrew menu, `NaGaa95/sphaira`, before that `ITotalJustice/sphaira`. The owner asked for it on
+  2026-12-30. It is GPL-3.0: none of its code can be copied here. `source/sphaira.c`, in the Plugins
+  screen as the second row, as an app (`KnownPlugin.app`) that kaiHEN does not start.
+- `sphaira.zip` has the one for Switch 2 as `nx2/switch/sphaira/sphaira.nro` since 1.1.0. It goes to
+  `/switch/sphaira/`, with the video plugin, as its own updater does it. `isSwitch2App` tells it from
+  the one for Switch 1, which counts as not installed.
+- This app never puts it in hbmenu's place, and should not: without a menu that starts, no
+  homebrew opens, not even this app. Sphaira does it itself ("Replace hbmenu on exit"), so it has
+  started on that console before. It then keeps hbmenu as `/switch/hbmenu.nro`, and updates
+  `/hbmenu.nro` from `/switch/sphaira/` when that is newer. All of this is by its source.
+- On 2026-12-30 someone reported that it does not start with kaiHEN 1.0.0 (its issue 520). Its
+  developer said that it does after a hot reload. The real zip was not tried here: the owner tests it.
 
 ## Discord Activity
 
@@ -288,7 +306,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 3.0.2 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 3.1.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -374,9 +392,11 @@ On 2026-12-29, before showing the app to others:
   since then. The README says where to ask. Add logs when such reports need them.
 - Mods for games (`/kaihen/contents`) do not belong in this app. The owner thinks of another app
   for that.
-- Suggested, and neither wanted nor refused yet: a check and repair of kaiHEN's files, a screen for
-  `kaihen.ini`. Updates of plugins came with the catalog; repositories that the user adds did not.
-- Homebrew apps in the catalog: maybe later, as the owner said on 2026-12-30.
+- Suggested, and neither wanted nor refused yet: a check and repair of kaiHEN's files.
+  Updates of plugins came with the catalog; repositories that the user adds did not.
+- Homebrew apps in the catalog: maybe later, as the owner said on 2026-12-30. hpak, which comes with
+  kaiHEN, and several stores do that already, and KaiMods manages mods.
+- A screen for `kaihen.ini`: not now, as few people change these settings.
 
 ## State
 
@@ -403,6 +423,7 @@ On 2026-12-29, before showing the app to others:
   was released on 2026-12-30.
 - 3.0.2 keeps three backups instead of five, and X deletes a zip in the list of zips, as in that of
   backups, which the owner missed. It was released on 2026-12-30.
+- 3.1.0 installs Sphaira. It is not released yet, and nobody has said yet that it works.
 - On a computer, the real zips of 20261219.1 and 1.0.0 were installed over each other and went back,
   and GitHub's real lists of all three sources and of Ultrahand were read correctly. The host test
   itself only has made-up files.
