@@ -13,7 +13,7 @@ Installs, updates and reloads [kaiHEN](https://github.com/ouncebrew/kaihen) and 
 <img src="screenshots/menu.png" width="49%" alt="The menu, with an available update, and the blacklist's status at the top right"> <img src="screenshots/update.png" width="49%" alt="An update with its release notes">
 <img src="screenshots/releases.png" width="49%" alt="The list of a fork's releases"> <img src="screenshots/sources.png" width="49%" alt="The list of sources">
 <img src="screenshots/backups.png" width="49%" alt="The list of backups"> <img src="screenshots/blacklist.png" width="49%" alt="What the blacklist says about each game">
-<img src="screenshots/plugins.png" width="49%" alt="Ultrahand and the list of plugins, with buttons to start, stop, restart and delete them and a switch for the automatic start"> <img src="screenshots/info.png" width="49%" alt="The Info page: a project's latest release notes, and a QR code for its GitHub page">
+<img src="screenshots/updates.png" width="49%" alt="The list of apps and plugins: two have an update, and two have a check as they are up to date"> <img src="screenshots/info_sphaira.png" width="49%" alt="Info about Sphaira: its version, where it is installed, a tip, its release notes, and a switch that makes it the homebrew menu">
 
 <sub>Example data, drawn on a computer. The console's font looks a little different.</sub>
 
@@ -36,8 +36,10 @@ The easiest way is to ask an AI agent on your computer, such as Claude Code or C
 - **Installs other versions**, also older ones, or a release zip from the root of the SD card, which works offline.
 - **Forks:** choose the official kaiHEN, [SeanHeuc's](https://github.com/SeanHeuc/kaihen) or [Ben216k's](https://github.com/Ben216k/kaihen). To add your own, write its `OWNER/NAME` into `/config/kaihen-manager/sources.txt`.
 - **Plugins:** installs, updates, starts, stops and deletes them.
+- **Shows which apps and plugins have an update** when you open their list. Info says where each one is installed, with tips.
 - **[Sphaira](https://github.com/NaGaa95/sphaira):** installs, updates and opens this homebrew menu. A switch makes it your menu, or puts hbmenu back.
 - **[SW2Transfer](https://github.com/Rodpad/SW2Transfer):** installs, updates and opens this app, which sends files to and from a web browser on your network. Set a password in it. Uploads from Safari [stop after a few seconds](https://github.com/Rodpad/SW2Transfer/issues/5): use another browser.
+- **[Civ-Autoloader](https://github.com/SeanHeuc/civ-autoloader):** installs, updates and opens this app, which updates a Civ VII loader that you already have. Check first that the new loader supports your kaiHEN. It has a [small risk of a brick](https://github.com/SeanHeuc/civ-autoloader/blob/main/BRICK_RISKS.md).
 - **Backups:** keeps your last three kaiHENs.
 - **Blacklist:** shows whether Nintendo's list on your console blocks the games that can start kaiHEN: SmileBASIC, Civ 7, Seedsow and Minecraft. If yours is blocked, do not restart the console.
 - **Updates itself.**
