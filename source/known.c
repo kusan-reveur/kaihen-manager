@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "apps.h"
 #include "listed.h"
 #include "sphaira.h"
 #include "ultrahand.h"
@@ -49,6 +50,12 @@ unsigned knownLoad(void) {
             .hint = plugin->after, .use = plugin->after, .warning = plugin->warning,
             .stays = "It replaces only the plugin's own files.", .remove = LISTED_REMOVE,
             .listed = plugin};
+        if (!plugin->app) continue;
+        KnownPlugin* app = &g_plugins[KNOWN_LISTED + i];
+        app->app = true;
+        if (!app->use[0]) app->use = "Open it in your homebrew menu";
+        app->stays = "Its settings stay.";
+        app->remove = "The app. Its settings and other files stay.";
     }
     return KNOWN_LISTED + catalog->plugin_count;
 }
@@ -58,23 +65,29 @@ const KnownPlugin* knownPlugin(Known known) {
 }
 
 bool knownInstalled(Known known, char version[KNOWN_VERSION_SIZE]) {
-    return known == KNOWN_ULTRAHAND ? ultrahandInstalled(version)
-        : known == KNOWN_SPHAIRA ? sphairaInstalled(version) : listedInstalled(g_plugins[known].plugin, version);
+    const KnownPlugin* plugin = &g_plugins[known];
+    if (known == KNOWN_ULTRAHAND) return ultrahandInstalled(version);
+    if (known == KNOWN_SPHAIRA) return sphairaInstalled(version);
+    return plugin->app ? appInstalled(plugin->plugin, version)
+        : listedInstalled(plugin->plugin, version);
 }
 
 bool knownDelete(Known known) {
-    return known == KNOWN_ULTRAHAND ? ultrahandDelete()
-        : known == KNOWN_SPHAIRA ? sphairaDelete() : listedDelete(g_plugins[known].plugin);
+    const KnownPlugin* plugin = &g_plugins[known];
+    if (known == KNOWN_ULTRAHAND) return ultrahandDelete();
+    if (known == KNOWN_SPHAIRA) return sphairaDelete();
+    return plugin->app ? appDelete(plugin->plugin) : listedDelete(plugin->plugin);
 }
 
 bool knownInstall(Known known, const KnownRelease* release, UpdateProgress progress,
                   void (*before_install)(void), char* error, size_t error_size) {
-    return known == KNOWN_ULTRAHAND
-        ? ultrahandInstall(release, progress, before_install, error, error_size)
-        : known == KNOWN_SPHAIRA
-        ? sphairaInstall(release, progress, before_install, error, error_size)
-        : listedInstall(g_plugins[known].listed, release, progress, before_install, error,
-                        error_size);
+    const KnownPlugin* plugin = &g_plugins[known];
+    if (known == KNOWN_ULTRAHAND)
+        return ultrahandInstall(release, progress, before_install, error, error_size);
+    if (known == KNOWN_SPHAIRA)
+        return sphairaInstall(release, progress, before_install, error, error_size);
+    return (plugin->app ? appInstall : listedInstall)(plugin->listed, release, progress,
+                                                      before_install, error, error_size);
 }
 
 /// One * in the pattern stands for any text.
@@ -147,7 +160,8 @@ UpdateResult knownCheck(const char* server, Known known, UpdateProgress progress
                  "installed.", repository);
         return UpdateResult_Failed;
     }
-    const bool newer = g_plugins[known].listed ? listedIsNewer(g_plugins[known].plugin, release)
+    const KnownPlugin* plugin = &g_plugins[known];
+    const bool newer = plugin->listed && !plugin->app ? listedIsNewer(plugin->plugin, release)
         : !knownInstalled(known, installed) || !installed[0] ||
           isNewer(release->version, installed);
     return newer ? UpdateResult_Available : UpdateResult_Current;

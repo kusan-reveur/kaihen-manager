@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // The plugins that this app installs and updates by itself, from their releases on
-// GitHub: Ultrahand, which it knows best, and those of the catalog. And Sphaira, which is an
-// app. They are other people's.
+// GitHub: Ultrahand, which it knows best, and those of the catalog. And homebrew apps: Sphaira,
+// and those of the catalog. They are other people's.
 #pragma once
 
 #include "catalog.h"
@@ -9,7 +9,7 @@
 #include "notes.h"
 #include "update.h"
 
-/// A number for knownPlugin. The plugins of the catalog follow.
+/// A number for knownPlugin. The apps and plugins of the catalog follow.
 typedef unsigned Known;
 #define KNOWN_SPHAIRA 0u
 #define KNOWN_ULTRAHAND 1u

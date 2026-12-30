@@ -14,10 +14,11 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - `source/plugins.c`: the plugins on the SD card, their versions and automatic start, and
   deleting them
 - `source/nso.c`: finds texts in kaiHEN's program and in plugins, which are packed
-- `source/catalog.c`: gets, checks and keeps the catalog of forks and plugins
+- `source/catalog.c`: gets, checks and keeps the catalog of forks, plugins and apps
 - `source/known.c`: the plugins that the app installs and updates, with their texts, and the
   check of their releases
 - `source/listed.c`: installs and deletes the plugins of the catalog
+- `source/apps.c`: the same for its homebrew apps
 - `source/ultrahand.c`: what is special about Ultrahand
 - `source/qr.c`: makes QR codes for web addresses
 - `source/install.c`: unpacks a zip and puts files in place, for kaiHEN and these plugins
@@ -47,12 +48,13 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - A "source" is a GitHub repository with kaiHEN releases. The first one is `REPOSITORY` in
   the Makefile, `ouncebrew/kaihen`; the others are in the catalog.
 - The "catalog" is `catalog.json` in the repository `kusan-reveur/kaihen-catalog` (`CATALOG` in the
-  Makefile). A plugin in it is "listed". `Known` is Ultrahand or a listed plugin.
+  Makefile). A plugin or app in it is "listed". `Known` is Sphaira, Ultrahand, or a listed
+  one.
 
 ## The catalog
 
 - The owner wanted it on 2026-12-30: a public repository, so that forks and plugins can be added
-  without a new version of the app, and generic, as homebrew may come into it later. This app
+  without a new version of the app, and generic, as homebrew may come into it later, which it did with 3.2.0. This app
   ignores sections and keys that it does not know. Its README has the format, and `check.py` there
   checks a change. A copy of it usually lies beside this folder, as `../kaihen-catalog`. GitHub can
   go on sending the old file for about five minutes after a change.
@@ -200,6 +202,10 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - The versions of plugins follow no rule (1.1.10-s2.2), so a later date of the release counts as an
   update, or another SHA-256 with the same date. If the `.nso` is not the recorded one, the user or
   the plugin replaced it: the version is then unknown, and the newest is offered.
+- An app of the catalog is one `.nro`, installed as `/switch/NAME/NAME.nro` (`source/apps.c`). Its
+  name for the code is `switch/NAME`, which no plugin can have. Apps can update themselves, so the
+  version in the file counts and there is no record: it must be the release's tag, or the update is
+  offered again and again. Versions of this app before 3.2.0 ignore `apps`; 3.1.0 was tried.
 - The row's texts must be short, and `check.py` has the limits. They were measured with a wide font.
 
 ## Sphaira
@@ -226,6 +232,19 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - On 2026-12-30 someone reported that it does not start with kaiHEN 1.0.0 (its issue 520). Its
   developer said that it does after a hot reload, and asked about a fresh start. The real zip was not
   tried here: the owner tests it.
+
+## SW2Transfer
+
+- `Rodpad/SW2Transfer`, the first app in the catalog, on 2026-12-30: the owner missed a way to move
+  files. It is a web page and FTP, only while it is open. It is GPL-3.0: copy none of its code. By its
+  source it changes nothing in the system. It was not run here.
+- It can install a background plugin itself. The owner wants that left to its own settings. By the
+  source of 2.2.2 and kaiHEN 1.0.0, it looks for `/kaihen/plugins/sw2transfer.nso`, which kaiHEN
+  moves into a folder: it then takes its plugin for not installed, and cannot delete it. The row of
+  the plugin in this app can.
+- `ItsNerisma/sw2-webfile-manager` was looked at first, and not taken: a plugin that is always on,
+  without a password, two days old then, and it changes code of the FS process, as Home Tiles did.
+  Sphaira has FTP and MTP too, in its menu under Network, both off at first.
 
 ## Discord Activity
 
@@ -320,7 +339,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 3.1.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 3.2.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -410,8 +429,8 @@ On 2026-12-29, before showing the app to others:
   for that.
 - Suggested, and neither wanted nor refused yet: a check and repair of kaiHEN's files.
   Updates of plugins came with the catalog; repositories that the user adds did not.
-- Homebrew apps in the catalog: maybe later, as the owner said on 2026-12-30. hpak, which comes with
-  kaiHEN, and several stores do that already, and KaiMods manages mods.
+- Homebrew apps in the catalog: a few that people need, since 3.2.0. This is no store: hpak, which
+  comes with kaiHEN, and Brewstore, which Sphaira shows, have them all, and KaiMods manages mods.
 - A screen for `kaihen.ini`: not now, as few people change these settings.
 
 ## State
@@ -442,6 +461,8 @@ On 2026-12-29, before showing the app to others:
 - 3.1.0 installs Sphaira, and makes it the homebrew menu with a switch. It was released on
   2026-12-30. The owner had builds of it to test, and asked for the release without saying how the
   test went: ask before you rely on it.
+- 3.2.0 installs apps of the catalog, with SW2Transfer as the first. It is not released yet: the
+  owner has a build to test, called 3.2.0-test.
 - On a computer, the real zips of 20261219.1 and 1.0.0 were installed over each other and went back,
   and GitHub's real lists of all three sources and of Ultrahand were read correctly. The host test
   itself only has made-up files.

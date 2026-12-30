@@ -87,9 +87,10 @@ static bool readPlaces(json_object* entry, CatalogPlugin* plugin) {
     return true;
 }
 
-static bool readPlugin(json_object* entry, CatalogPlugin* plugin) {
-    char* const name = plugin->plugin;
-    if (!readLine(entry, "plugin", false, name, sizeof(plugin->plugin)) || *name == '.' ||
+static bool readPlugin(json_object* entry, bool app, CatalogPlugin* plugin) {
+    char name[PLUGIN_NAME_SIZE];
+    const size_t size = sizeof(name) - (app ? strlen(APPS_FOLDER) : 0);
+    if (!readLine(entry, app ? "app" : "plugin", false, name, size) || *name == '.' ||
         !readLine(entry, "name", false, plugin->name, sizeof(plugin->name)) ||
         !readLine(entry, "author", false, plugin->author, sizeof(plugin->author)) ||
         !readRepository(entry, plugin->repository) ||
@@ -99,12 +100,19 @@ static bool readPlugin(json_object* entry, CatalogPlugin* plugin) {
         !readLine(entry, "warning", true, plugin->warning, sizeof(plugin->warning))) return false;
     for (const char* c = name; *c; c++)
         if (!isalnum((unsigned char)*c) && !strchr("._-", *c)) return false;
+    plugin->app = app;
+    strcpy(plugin->plugin, app ? APPS_FOLDER : "");
+    strcat(plugin->plugin, name);
+    const char* star = strchr(plugin->file, '*');
+    if ((star && strchr(star + 1, '*')) || strchr(plugin->file, '/')) return false;
+    // This app updates itself, and Sphaira's own installer is in sphaira.c.
+    if (app)
+        return catalogMayPlace(plugin->plugin) && strcasecmp(name, "sphaira") &&
+            endsWith(plugin->file, ".nro");
     // Ultrahand's own installer is in ultrahand.c, and kaiHEN has a LayeredFS.
     if (!strcasecmp(name, "nx-ovlloader") || !strcasecmp(name, "layeredfs")) return false;
-    const char* star = strchr(plugin->file, '*');
-    if ((star && strchr(star + 1, '*')) || strchr(plugin->file, '/') ||
-        !(endsWith(plugin->file, ".zip") || endsWith(plugin->file, ".nso"))) return false;
-    return readPlaces(entry, plugin);
+    return (endsWith(plugin->file, ".zip") || endsWith(plugin->file, ".nso")) &&
+        readPlaces(entry, plugin);
 }
 
 //-----------------------------------------------------------------------------
@@ -115,6 +123,17 @@ static json_object* getArray(json_object* root, const char* key) {
     json_object* array = NULL;
     return json_object_object_get_ex(root, key, &array) &&
         json_object_is_type(array, json_type_array) ? array : NULL;
+}
+
+static void readPlugins(json_object* array, bool app, Catalog* catalog) {
+    const size_t count = array ? json_object_array_length(array) : 0;
+    for (size_t i = 0; i < count && catalog->plugin_count < MAX_CATALOG_PLUGINS; i++) {
+        CatalogPlugin plugin = {0};
+        bool good = readPlugin(json_object_array_get_idx(array, i), app, &plugin);
+        for (unsigned j = 0; j < catalog->plugin_count; j++)
+            if (!strcasecmp(catalog->plugins[j].plugin, plugin.plugin)) good = false;
+        if (good) catalog->plugins[catalog->plugin_count++] = plugin;
+    }
 }
 
 /// Other keys can be for later versions of the app, or for other programs.
@@ -131,15 +150,9 @@ static bool parse(const char* text, Catalog* catalog) {
         if (readSource(json_object_array_get_idx(sources, i), &source))
             catalog->sources[catalog->source_count++] = source;
     }
-    json_object* plugins = catalog->known ? getArray(root, "plugins") : NULL;
-    const size_t plugin_count = plugins ? json_object_array_length(plugins) : 0;
-    for (size_t i = 0; i < plugin_count && catalog->plugin_count < MAX_CATALOG_PLUGINS; i++) {
-        CatalogPlugin plugin = {0};
-        bool good = readPlugin(json_object_array_get_idx(plugins, i), &plugin);
-        for (unsigned j = 0; j < catalog->plugin_count; j++)
-            if (!strcasecmp(catalog->plugins[j].plugin, plugin.plugin)) good = false;
-        if (good) catalog->plugins[catalog->plugin_count++] = plugin;
-    }
+    // Versions of this app before 3.2.0 ignore the apps.
+    readPlugins(catalog->known ? getArray(root, "apps") : NULL, true, catalog);
+    readPlugins(catalog->known ? getArray(root, "plugins") : NULL, false, catalog);
     if (root) json_object_put(root);
     return catalog->known;
 }

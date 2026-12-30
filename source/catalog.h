@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// The list of kaiHEN's forks and of plugins that this app can install. It is in a
+// The list of kaiHEN's forks, and of plugins and apps that this app can install. It is in a
 // repository of its own, so that a new entry needs no new version of the app. The format
 // is in that repository's README. The SD card keeps a copy for when there is no connection.
 #pragma once
@@ -13,8 +13,11 @@
 /// With the zero at its end.
 #define CATALOG_SIZE 0x10000
 #define MAX_CATALOG_SOURCES 16
+/// With the apps.
 #define MAX_CATALOG_PLUGINS 32
 #define MAX_CATALOG_PLACES 8
+/// Below the SD card's root.
+#define APPS_FOLDER "switch/"
 
 typedef struct {
     char repository[SOURCE_NAME_SIZE];
@@ -23,11 +26,13 @@ typedef struct {
 
 /// All texts without a period at the end, except the warning.
 typedef struct {
-    char plugin[PLUGIN_NAME_SIZE]; ///< Its name for kaiHEN.
+    bool app;                      ///< A homebrew app, and no plugin.
+    char plugin[PLUGIN_NAME_SIZE]; ///< Its name for kaiHEN. That of an app is "switch/NAME".
     char name[40];
     char author[40];
     char repository[SOURCE_NAME_SIZE];
-    char file[128];    ///< Of a release: a zip or .nso. One * stands for any text.
+    /// Of a release: a zip or .nso, or the .nro of an app. One * stands for any text.
+    char file[128];
     /// What the zip may also have, below "switch/": files, and folders with a '/' at the end.
     char places[MAX_CATALOG_PLACES][128];
     unsigned place_count;
@@ -40,7 +45,7 @@ typedef struct {
     bool known; ///< Without it, the lists are empty.
     CatalogSource sources[MAX_CATALOG_SOURCES];
     unsigned source_count;
-    CatalogPlugin plugins[MAX_CATALOG_PLUGINS];
+    CatalogPlugin plugins[MAX_CATALOG_PLUGINS]; ///< The apps first.
     unsigned plugin_count;
 } Catalog;
 

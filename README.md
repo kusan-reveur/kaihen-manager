@@ -8,7 +8,7 @@ Installs, updates and reloads [kaiHEN](https://github.com/ouncebrew/kaihen) and 
 > **Beta software. It can break your console. Use it at your own risk**, without any [warranty](LICENSE). It works on the author's Switch 2, and has not been tested on others.
 
 > [!IMPORTANT]
-> **We do not develop kaiHEN, its forks, the plugins or Sphaira, and are not affiliated with them or with Nintendo.** The app downloads them from their authors' GitHub releases. We do not check what they publish.
+> **We do not develop kaiHEN, its forks, or the plugins and apps, and are not affiliated with them or with Nintendo.** The app downloads them from their authors' GitHub releases. We do not check what they publish.
 
 <img src="screenshots/menu.png" width="49%" alt="The menu, with an available update, and the blacklist's status at the top right"> <img src="screenshots/update.png" width="49%" alt="An update with its release notes">
 <img src="screenshots/releases.png" width="49%" alt="The list of a fork's releases"> <img src="screenshots/sources.png" width="49%" alt="The list of sources">
@@ -30,6 +30,7 @@ Installs, updates and reloads [kaiHEN](https://github.com/ouncebrew/kaihen) and 
 - **Forks:** choose the official kaiHEN, [SeanHeuc's](https://github.com/SeanHeuc/kaihen) or [Ben216k's](https://github.com/Ben216k/kaihen). To add your own, write its `OWNER/NAME` into `/config/kaihen-manager/sources.txt`.
 - **Plugins:** installs, updates, starts, stops and deletes them.
 - **[Sphaira](https://github.com/NaGaa95/sphaira):** installs and updates this homebrew menu. A switch makes it your menu, or puts hbmenu back.
+- **[SW2Transfer](https://github.com/Rodpad/SW2Transfer):** installs and updates this app, which sends files to and from any web browser on your network. Set a password in it.
 - **Backups:** keeps your last three kaiHENs.
 - **Blacklist:** shows whether Nintendo's list on your console blocks the games that can start kaiHEN: SmileBASIC, Civ 7, Seedsow and Minecraft. If yours is blocked, do not restart the console.
 - **Updates itself.**
@@ -38,7 +39,7 @@ Installs, updates and reloads [kaiHEN](https://github.com/ouncebrew/kaihen) and 
 
 Needs the official kaiHEN from 1.0.0, SeanHeuc's from 20261208.1, or Ben216k's from 20261207.chlorine. With some autoloaders, plugins do not load after a restart of the console.
 
-The app can install these, and more as they come into the [kaiHEN catalog](https://github.com/kusan-reveur/kaihen-catalog):
+The app can install these, and more plugins and apps as they come into the [kaiHEN catalog](https://github.com/kusan-reveur/kaihen-catalog):
 
 - [Ultrahand](https://github.com/ppkantorski/Ultrahand-Overlay) by ppkantorski, a menu that opens over any game: press ZL + ZR + Down, or hold the C button.
 - [Discord Activity](https://github.com/Pyro1992/switch2-discord-activity) by Pyro1992, which shows your game as your Discord status. It asks Nintendo's web store for names and icons, also when your DNS blocks Nintendo.
@@ -59,7 +60,7 @@ If kaiHEN no longer starts, use a computer:
 
 - Sphaira is your menu and does not start: on a computer, copy `/switch/hbmenu.nro` over `/hbmenu.nro` on the SD card.
 - With this app: [open an issue](https://github.com/kusan-reveur/kaihen-manager/issues) with the exact message, and your versions of the app, kaiHEN and the firmware.
-- With kaiHEN, a fork, an autoloader, a plugin or Sphaira: ask the people who make it.
+- With kaiHEN, a fork, an autoloader, a plugin or another app: ask the people who make it.
 
 ## Build
 

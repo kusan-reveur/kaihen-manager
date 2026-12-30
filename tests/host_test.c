@@ -521,11 +521,13 @@ int main(int argc, char** argv) {
 #define PLUGIN(...) (1u << UiControl_Switch | 1u << UiControl_Delete | __VA_ARGS__)
 #define RUN 1u << UiControl_Run
 #define RESTART 1u << UiControl_Restart
-        static const UiRow plugins[9] = {
+        static const UiRow plugins[10] = {
             {"Sphaira", "", "1.1.7", "The switch makes it your homebrew menu",
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update), "Update"},
             {"Ultrahand", "Running", "2.7.0", "To open it: " ULTRAHAND_OPEN,
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update", .runs = true, .on = true},
+            {"SW2Transfer", "", "2.2.2", "Open it to see the address for your browser",
+             1u << UiControl_Info | 1u << UiControl_Update | 1u << UiControl_Delete, "Update"},
             {"Discord Activity", "Running", "1.1.10-s2.2",
              "Open Discord Activity in hbmenu to log in",
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update",
@@ -543,23 +545,25 @@ int main(int argc, char** argv) {
             {"unpacked", "", "", "Not complete: there is no unpacked.nso in its folder",
              1u << UiControl_Delete, .runs = false, .on = false}};
         writeScreen("plugins.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
-            .blacklist = &blocked, .row_count = 5, .title = "Sphaira and plugins", .selected = 1,
+            .blacklist = &blocked, .row_count = 5, .title = "Apps and plugins", .selected = 1,
             .control = UiControl_Restart,
             .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
         writeScreen("plugins2.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
-            .blacklist = &blocked, .row_count = 9, .title = "Sphaira and plugins", .selected = 7, .first_row = 4,
+            .blacklist = &blocked, .row_count = 10, .title = "Apps and plugins", .selected = 8, .first_row = 5,
             .control = UiControl_Delete, .hint = "Please wait.",
             .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
         static UiRow others[5] = {{"Sphaira", "", "", "",
              1u << UiControl_Info | 1u << UiControl_Update, "Install"},
             {"Ultrahand", "", "", "", 1u << UiControl_Info | 1u << UiControl_Update, "Install"},
+            {"SW2Transfer", "", "", "File transfer with any web browser",
+             1u << UiControl_Info | 1u << UiControl_Update, "Install"},
             {"Discord Activity", "", "", "Shows your game as your Discord status",
              1u << UiControl_Info | 1u << UiControl_Update, "Install"}};
         strcpy(others[0].text, knownPlugin(KNOWN_SPHAIRA)->about);
         strcpy(others[1].text, knownPlugin(KNOWN_ULTRAHAND)->about);
-        memcpy(&others[3], &plugins[3], 2 * sizeof(*others));
+        memcpy(&others[4], &plugins[4], sizeof(*others));
         writeScreen("plugins3.ppm", (UiView){.screen = UiScreen_List, .rows = others,
-            .blacklist = &blocked, .row_count = 5, .title = "Sphaira and plugins", .selected = 0,
+            .blacklist = &blocked, .row_count = 5, .title = "Apps and plugins", .selected = 0,
             .control = UiControl_Update, .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
         writeScreen("plugins_old.ppm", (UiView){.screen = UiScreen_Result, .button = "OK",
             .blacklist = &blocked, .title = "Plugins need a newer kaiHEN",
@@ -584,6 +588,13 @@ int main(int argc, char** argv) {
             "It gets game names and icons from Nintendo's web store, also when your DNS blocks "
             "Nintendo, and can upload icons to a public image site.\n"
             "Open Discord Activity in hbmenu to log in.",
+            .button = "Download and install", .other = "Not now", .selected = 1,
+            .note_count = uiSetNotes(other_notes)});
+        writeScreen("transfer.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
+            .title = "Install SW2Transfer 2.2.2?", .text = "File transfer with any web browser, by "
+            "Rodpad. 22.4 MB.\nSet a password in it: until then, anyone on your network can change "
+            "and delete the files on your SD card while it is open.\n"
+            "Open it to see the address for your browser.",
             .button = "Download and install", .other = "Not now", .selected = 1,
             .note_count = uiSetNotes(other_notes)});
         writeScreen("discord_delete.ppm", (UiView){.screen = UiScreen_Offer, .danger = true,

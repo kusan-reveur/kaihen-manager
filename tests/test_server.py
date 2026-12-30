@@ -65,7 +65,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         known = KNOWN.fullmatch(path.name)
         return {
             "name": known[2] if known else
-                    "kaihen-manager.nro" if path.suffix == ".nro" else path.name,
+                    "kaihen-manager.nro" if NRO.fullmatch(path.name) else path.name,
             "size": path.stat().st_size,
             "digest": "sha256:" + hashlib.sha256(data).hexdigest(),
             "browser_download_url": f"http://{self.headers['Host']}/redirect/{name}",
@@ -130,9 +130,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return None
         path = self.folder / self.path[1:]
         if ".." in path.parts or not path.is_file() or \
-                not (path.suffix in (".zip", ".nso") or NRO.fullmatch(path.name) or
-                     path.name == "catalog.json" or
-                     KNOWN.fullmatch(path.name)):
+                not (path.suffix in (".zip", ".nso", ".nro") or path.name == "catalog.json"):
             return self.send_error(404)
         self.send_response(200)
         self.send_header("Content-Type", "application/zip")

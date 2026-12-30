@@ -834,7 +834,7 @@ static void installKnown(void) {
         return;
     }
     snprintf(title, sizeof(title), "%s %s was installed", plugin->title, g_known_release.version);
-    if (plugin->app && (update || sphairaIsMenu())) {
+    if (plugin->app && (g_known != KNOWN_SPHAIRA || update || sphairaIsMenu())) {
         snprintf(text, sizeof(text), "%s.", plugin->use);
         finish(true, false, title, text);
         return;
@@ -1141,14 +1141,18 @@ static void fillKnown(UiRow* rows, Known known, bool installed, const char* vers
     snprintf(row->text, sizeof(row->text), "%s", installed ? plugin->hint : plugin->about);
     snprintf(row->button, sizeof(row->button), installed ? "Update" : "Install");
     row->controls = 1u << UiControl_Info | 1u << UiControl_Update;
-    if (installed && plugin->app) row->controls |= 1u << UiControl_Switch | 1u << UiControl_Delete;
-    row->on = plugin->app && sphairaIsMenu();
+    if (installed && plugin->app) row->controls |= 1u << UiControl_Delete;
+    if (installed && known == KNOWN_SPHAIRA) {
+        row->controls |= 1u << UiControl_Switch;
+        row->on = sphairaIsMenu();
+    }
     g_row_known[known] = (int)known;
     g_row_plugins[known] = NULL;
     g_row_states[known] = -1;
 }
 
-/// First Sphaira, Ultrahand and those of the catalog. Their plugins have no other row then.
+/// First Sphaira, Ultrahand, and the apps and plugins of the catalog. The plugins have no other
+/// row then.
 static unsigned fillPlugins(UiRow* rows) {
     unsigned plugin_count = 0;
     const Plugin* plugins = pluginsLoad(&plugin_count);
@@ -1220,7 +1224,7 @@ static void showList(UiView* view, List list) {
             BACKUPS_FOLDER;
     } else if (list == List_Plugins) {
         view->row_count = fillPlugins(rows);
-        snprintf(title, sizeof(title), "Sphaira and plugins");
+        snprintf(title, sizeof(title), "Apps and plugins");
         view->footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card.";
     } else {
         view->row_count = fillZips(rows);

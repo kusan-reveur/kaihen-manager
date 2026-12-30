@@ -1576,6 +1576,106 @@ print(json.dumps({"format": 1, "kaihen": [{"repository": f"a/k{i}"} for i in ran
 EOF
 catalog "has room for some only" 'known new plugins 32 sources 16' $server_url
 
+# The apps from it.
+cat > $folder/catalog.json <<'EOF'
+{"format": 1, "plugins": [
+  {"plugin": "good", "name": "Plugin", "author": "A", "repository": "a/b", "file": "a.zip", "about": "x"}],
+ "apps": [
+  {"app": "good", "name": "Good App", "author": "Someone", "repository": "Someone/good", "file": "good*.nro",
+   "about": "Does good", "after": "Open it", "warning": "Mind it.", "also": ["ignored"]},
+  {"app": "GOOD", "name": "Again", "author": "a", "repository": "a/b", "file": "a.nro", "about": "a"},
+  {"app": "plain", "name": "Plain", "author": "a", "repository": "a/b", "file": "a.nro", "about": "a"}]}
+EOF
+catalog "has apps too" 'known new plugins 3 sources 0' $server_url
+result=$(./test catalog | tr '\n' '~')
+check "before the plugins" '[switch/good] Good App by Someone from Someone/good, good*.nro: Does good|Open it|Mind it.~[switch/plain] Plain by a from a/b, a.nro: a||~[good] Plugin by A from a/b, a.zip: x||~known'
+cp $folder/catalog.json catalog.apps
+n=0
+while read -r key value; do
+    n=$((n + 1))
+    python3 - "$key" "$value" > $folder/catalog.json <<'EOF'
+import json, sys
+def entry(name):
+    return {"app": name, "name": "N", "author": "A", "repository": "a/b", "file": "a.nro", "about": "x"}
+bad = entry("bad")
+bad[sys.argv[1]] = json.loads(sys.argv[2])
+print(json.dumps({"format": 1, "apps": [bad, entry("good")]}))
+EOF
+    ./test catalog $server_url > catalog.out
+    [ "$(tail -1 catalog.out)" = "known new plugins 1 sources 0 " ] && grep -q '^\[switch/good\]' catalog.out ||
+        { echo "FAILED: takes the app with $key $value: $(cat catalog.out)"; exit 1; }
+done <<'EOF'
+app ""
+app 5
+app ".overlays"
+app "../kaihen"
+app "a/b"
+app "Sphaira"
+app "kaihen-manager"
+app "KaiHEN-Manager2"
+app "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+file "a.zip"
+file "a.nso"
+file ".nro"
+file "a*b*.nro"
+file "x/a.nro"
+about ""
+EOF
+echo "ok: leaves out $n kinds of bad apps"
+cp catalog.apps $folder/catalog.json
+catalog "gets the apps again" 'known new plugins 3 sources 0' $server_url
+good=release/Someone/good
+app=sd/switch/good/good.nro
+mkdir -p $good
+rm -rf sd/switch/good
+# good_app TAG VERSION CONSOLE
+good_app() {
+    python3 "$here/tests/sphaira.py" app "$good/good-$1.nro" "Good App" "$2" "$3"
+    echo "good-$1.nro" > "$good/$1.release"
+}
+app() {
+    name=$1 text=$2
+    shift 2
+    run "$name" "$text" known switch/good $server_url "$@"
+}
+good_app v2.2.9 2.2.9 1
+app "finds an app" 'none  result 2 version 2.2.9 numbered 1 now none'
+app "refuses one for Switch 1" 'now none  locked 0 error "The release has no Good App for Switch 2' install
+echo "no app" > $good/good-v2.2.9.nro
+app "and what is none" 'now none  locked 0 error "The release has no Good App for Switch 2' install
+good_app v2.2.9 2.2.9 2
+touch $good/good-v2.2.9.bad
+app "and a damaged download" 'now none  locked 0 error "The downloaded file is damaged' install
+rm $good/good-v2.2.9.bad
+[ ! -e sd/switch/good ] && [ ! -e sd/kaihen/kaihen-manager ]
+app "installs an app" 'none  result 3 version 2.2.9 numbered 1 now has 2.2.9 locked 1 error ""' install
+cmp $good/good-v2.2.9.nro $app
+[ "$(find sd/switch/good | wc -l)" -eq 2 ] && [ ! -e sd/kaihen/kaihen-manager ]
+app "is up to date" 'has 2.2.9 result 1 version 2.2.9'
+run "says how to use it" 'Open it | Open it | The app. Its settings' known switch/good texts
+run "also without a text for it" ' | Open it in your homebrew menu | The app.' known switch/plain texts
+echo mine > sd/switch/good/settings.json
+sleep 1
+good_app v2.2.10 2.2.10 2
+app "updates it" 'has 2.2.9 result 3 version 2.2.10 numbered 1 now has 2.2.10 locked 1 error ""' install
+python3 "$here/tests/sphaira.py" app $app "Good App" 2.3.0 2
+app "leaves one that has updated itself" 'has 2.3.0 result 1 version 2.2.10'
+python3 "$here/tests/sphaira.py" app $app "Good App" 2.2.10 1
+app "does not count one for Switch 1" 'none  result 2 version 2.2.10'
+mkdir -p "$plugins/good"
+echo "NSO0 plugin" > "$plugins/good/good.nso"
+run "deletes an app" deleted known switch/good delete
+[ ! -e $app ] && [ "$(cat sd/switch/good/settings.json)" = mine ] && [ -e "$plugins/good/good.nso" ]
+echo "ok: but not its settings, or a plugin with the same name"
+rm sd/switch/good/settings.json
+app "installs it again" 'none  result 3' install
+run "deletes it with its folder" deleted known switch/good delete
+[ ! -e sd/switch/good ] && [ -d sd/switch ]
+echo "in the way" > sd/switch/good
+app "changes nothing when it cannot be installed" 'now none  locked 1 error "The file could not be replaced' install
+[ "$(cat sd/switch/good)" = "in the way" ] && [ ! -e sd/kaihen/kaihen-manager ]
+rm -rf sd/switch/good "$plugins/good"
+
 # The plugins from it.
 cp catalog.good $folder/catalog.json
 catalog "gets it again" 'known new plugins 2 sources 4' $server_url
