@@ -2,9 +2,7 @@
 #include "sphaira.h"
 
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 #include <unistd.h>
 #include "install.h"
 
@@ -12,11 +10,8 @@
 #define APP_FILE "switch/sphaira/sphaira.nro"
 /// Plays videos. A release has one file for both consoles.
 #define VIDEO_FILE "config/sphaira/plugins/video.plugin"
-/// Sphaira makes this folder when it is opened. Its settings are no sign: setReplaces can make
-/// them.
+/// Sphaira makes this folder when it is opened.
 #define THEMES_PATH SD_ROOT "/config/sphaira/themes"
-#define SETTINGS_PATH SD_ROOT "/config/sphaira/config.ini"
-#define MAX_SETTINGS 0x20000
 
 static bool isSphaira(const char* path) {
     char name[APP_NAME_SIZE];
@@ -41,50 +36,6 @@ bool sphairaWasOpened(void) {
 //-----------------------------------------------------------------------------
 // The place of hbmenu
 //-----------------------------------------------------------------------------
-
-/// Changes its setting "Replace hbmenu on exit", so that it shows what is so, and does not take
-/// the place again after hbmenu was put back.
-static bool setReplaces(bool replaces) {
-    static const char Section[] = "[config]", Key[] = "replace_hbmenu";
-    char* old = fileExists(SETTINGS_PATH) ? readText(SETTINGS_PATH, MAX_SETTINGS) : calloc(1, 1);
-    const size_t length = old ? strlen(old) : MAX_SETTINGS;
-    char* text = length < MAX_SETTINGS - 1 ? malloc(length + 64) : NULL;
-    if (!text) {
-        free(old);
-        return false;
-    }
-    // The line to replace, or where a new one belongs.
-    const char *begin = NULL, *end = NULL;
-    bool inside = false, found = false;
-    for (const char* line = old; *line && !found;) {
-        const char* next = line + strcspn(line, "\n");
-        next += *next == '\n';
-        const char* word = line + strspn(line, " \t");
-        if (*word == '[') {
-            inside = !strncasecmp(word, Section, strlen(Section));
-            if (inside && !begin) begin = end = next;
-        } else if (inside && !strncasecmp(word, Key, strlen(Key)) &&
-                   strchr(" \t=", word[strlen(Key)])) {
-            begin = line;
-            end = next;
-            found = true;
-        }
-        line = next;
-    }
-    const bool section = begin;
-    if (!section) begin = end = old + length;
-    // Without the line it does not replace hbmenu.
-    bool ok = !found && !replaces;
-    if (!ok) {
-        snprintf(text, length + 64, "%.*s%s%s%s=%d\n%s", (int)(begin - old), old,
-                 begin > old && begin[-1] != '\n' ? "\n" : "", section ? "" : "[config]\n", Key,
-                 replaces, end);
-        ok = replaceText(SETTINGS_PATH, text);
-    }
-    free(text);
-    free(old);
-    return ok;
-}
 
 /// Copies a file of the SD card into NEW_FOLDER, to be installed as another one.
 static bool prepareCopy(const char* from, const char* name, FileList* files) {
@@ -119,11 +70,6 @@ bool sphairaSetMenu(bool menu, UpdateProgress progress, void (*before_install)(v
                  " from a kaiHEN release there first.");
         return false;
     }
-    if (!menu && !setReplaces(false)) {
-        snprintf(error, error_size, "Sphaira's settings could not be changed. It would replace "
-                 "hbmenu again.");
-        return false;
-    }
     progress("Copying the menu", "", -1);
     removeTree(WORK_FOLDER);
     // The menu comes last when it is replaced by Sphaira: hbmenu is safe then.
@@ -136,7 +82,6 @@ bool sphairaSetMenu(bool menu, UpdateProgress progress, void (*before_install)(v
         before_install();
         ok = installFiles(&files, new_count, progress);
     }
-    if (ok && menu) setReplaces(true);
     if (!ok) snprintf(error, error_size, "The SD card is full or write-protected.");
     progress("Cleaning up", "", -1);
     removeTree(WORK_FOLDER);

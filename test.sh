@@ -1403,9 +1403,7 @@ sphaira "and replaces it" 'none  result 3 version 1.1.10 numbered 1 now has 1.1.
 
 # As the homebrew menu.
 settings=sd/config/sphaira/config.ini
-settings_are() { printf "$2" | cmp - $settings; echo "ok: $1"; }
-mkdir -p sd/config/sphaira
-rm -f $settings
+rm -rf sd/config/sphaira
 make_sphaira app sd/hbmenu.nro nx-hbmenu 3.6.1 0
 cp sd/hbmenu.nro menu-before
 cp $app app-before
@@ -1414,10 +1412,11 @@ run "becomes the menu" 'changed sphaira locked 1 error ""' menu on
 cmp $app sd/hbmenu.nro
 cmp menu-before sd/switch/hbmenu.nro
 [ ! -e sd/kaihen/kaihen-manager ]
-settings_are "and says so in its settings" '[config]\nreplace_hbmenu=1\n'
-run "which does not mean that it was opened" 'sphaira locked 0' menu which
-mkdir sd/config/sphaira/themes
-run "but the folder that it makes does" 'sphaira opened locked 0' menu which
+[ ! -e sd/config/sphaira ]
+echo "ok: and makes no settings for it"
+mkdir -p sd/config/sphaira/themes
+echo mine > $settings
+run "knows that it was opened" 'sphaira opened locked 0' menu which
 run "knows that it is the menu" 'It is your homebrew menu | It is your homebrew menu | The app. hbmenu is' known switch/sphaira texts
 rm $sp/1.1.10.sphaira.zip
 make_sphaira zip $sp/1.1.11.sphaira.zip 1.1.11
@@ -1428,28 +1427,7 @@ cmp menu-before sd/switch/hbmenu.nro
 run "puts hbmenu back" 'changed other opened locked 1 error ""' menu off
 cmp menu-before sd/hbmenu.nro
 [ ! -e sd/switch/hbmenu.nro ] && [ -e $app ]
-settings_are "and does not replace it again" '[config]\nreplace_hbmenu=0\n'
 run "says when hbmenu is not there" 'not changed other opened locked 0 error "hbmenu is gone' menu off
-printf 'top=1\n[other]\nreplace_hbmenu=5\n[Config]\r\ntheme=x\r\n replace_hbmenu = 0 \r\nreplace_hbmenu_later=3\n[last]\na=b' > $settings
-./test menu on > /dev/null
-settings_are "changes nothing else in the settings" 'top=1\n[other]\nreplace_hbmenu=5\n[Config]\r\ntheme=x\r\nreplace_hbmenu=1\nreplace_hbmenu_later=3\n[last]\na=b'
-printf '[other]\na=b' > $settings
-./test menu off > /dev/null
-settings_are "nor when the setting is not there" '[other]\na=b'
-./test menu on > /dev/null
-settings_are "adds it to the end" '[other]\na=b\n[config]\nreplace_hbmenu=1\n'
-printf '[config]' > $settings
-./test menu on > /dev/null
-settings_are "and to its section" '[config]\nreplace_hbmenu=1\n'
-cmp menu-before sd/switch/hbmenu.nro
-# Too long to be changed.
-head -c 200000 /dev/zero | tr '\0' x > $settings
-run "changes nothing without the setting" 'not changed sphaira opened locked 0 error "Sphaira' menu off
-[ "$(wc -c < $settings)" -eq 200000 ]
-cmp $app sd/hbmenu.nro
-echo mine > $settings
-./test menu off > /dev/null
-cmp menu-before sd/hbmenu.nro
 mv sd/hbmenu.nro away
 run "is not the only menu" 'not changed other opened locked 0 error "There is no hbmenu to go back to' menu on
 [ ! -e sd/hbmenu.nro ]

@@ -208,10 +208,12 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   `/switch/sphaira/`, with the video plugin, as its own updater does it. `isSwitch2App` tells it from
   the one for Switch 1, which counts as not installed.
 - The switch in its row copies it to `/hbmenu.nro`, or puts hbmenu back (`sphairaSetMenu`). The owner
-  found Sphaira's own setting for this, "Replace hbmenu on exit", too hidden. Both work in the same
-  way: hbmenu is put aside as `/switch/hbmenu.nro`, and Sphaira updates `/hbmenu.nro` from
-  `/switch/sphaira/` when that is newer. `setReplaces` keeps its setting (`replace_hbmenu` in
-  `/config/sphaira/config.ini`) in step, or Sphaira would replace hbmenu again. This is by its source.
+  found Sphaira's own setting for this, "Replace hbmenu on exit", too hidden. Both put hbmenu aside as
+  `/switch/hbmenu.nro`. By its source, Sphaira as the menu updates `/hbmenu.nro` from
+  `/switch/sphaira/` when that is newer, whatever that setting says.
+- **Do not write into Sphaira's files.** A build kept that setting in step, and the owner had it
+  removed, as they want a stable app: the setting is off by default, so nothing needs it. A user who
+  turned it on gets Sphaira back as the menu after opening it, as they asked it to do.
 - Without a menu that starts, no homebrew opens, not even this app. So the app asks before, only
   after the first installation and at the switch, and begins on "Not now" with a warning when Sphaira
   was never opened: it makes `/config/sphaira/themes` when it is. hbmenu must be there or put aside.
