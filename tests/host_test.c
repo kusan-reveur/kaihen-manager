@@ -535,7 +535,7 @@ int main(int argc, char** argv) {
         static const UiRow plugins[10] = {
             {"Sphaira", "", "1.1.7", "The switch makes it your homebrew menu",
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update), "Update"},
-            {"SW2Transfer", "", "2.2.2", "Open it to see the address for your browser",
+            {"SW2Transfer", "", "2.2.2", "Open it for the address. Uploads fail in Safari",
              1u << UiControl_Info | 1u << UiControl_Update | 1u << UiControl_Delete, "Update"},
             {"Ultrahand", "Running", "2.7.0", "To open it: " ULTRAHAND_OPEN,
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update", .runs = true, .on = true},
@@ -565,7 +565,7 @@ int main(int argc, char** argv) {
             .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
         static UiRow others[5] = {{"Sphaira", "", "", "",
              1u << UiControl_Info | 1u << UiControl_Update, "Install"},
-            {"SW2Transfer", "", "", "File transfer with any web browser",
+            {"SW2Transfer", "", "", "File transfer with your web browser",
              1u << UiControl_Info | 1u << UiControl_Update, "Install"},
             {"Ultrahand", "", "", "", 1u << UiControl_Info | 1u << UiControl_Update, "Install"},
             {"Discord Activity", "", "", "Shows your game as your Discord status",
@@ -606,10 +606,10 @@ int main(int argc, char** argv) {
             .button = "Download and install", .other = "Not now", .selected = 1,
             .note_count = uiSetNotes(other_notes)});
         writeScreen("transfer.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
-            .title = "Install SW2Transfer 2.2.2?", .text = "File transfer with any web browser, by "
+            .title = "Install SW2Transfer 2.2.2?", .text = "File transfer with your web browser, by "
             "Rodpad. 22.4 MB.\nSet a password in it: until then, anyone on your network can change "
             "and delete the files on your SD card while it is open.\n"
-            "Open it to see the address for your browser.",
+            "Open it for the address. Uploads fail in Safari.",
             .button = "Download and install", .other = "Not now", .selected = 1,
             .note_count = uiSetNotes(other_notes)});
         writeScreen("discord_delete.ppm", (UiView){.screen = UiScreen_Offer, .danger = true,
