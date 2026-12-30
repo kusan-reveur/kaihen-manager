@@ -114,8 +114,9 @@ Write decisions and their reasons here, not who asked for them or when.
 - `install.py` installs the app from a computer, for new users who do not want to take the SD card out.
   It speaks nxlink: hbmenu's NetLoader (Y) and Sphaira's NXlink (on by default) save the file in
   `/switch` and open it. It is Python as kaiHEN's PC launcher `ns2jb` needs that for its window too, and
-  uses only the standard library. It was tested against hbmenu's own `common/netloader.c` on a computer;
-  Sphaira's `nxlink.cpp` was only read. The README does not mention it until it has worked on a console.
+  uses only the standard library. 3.9 is the oldest version it was run with, and the one of macOS. It was
+  tested against hbmenu's own `common/netloader.c` on a computer, and a Switch 2 with Sphaira took the app
+  from it. NXlink only runs while Sphaira is open, and then opens what it gets without asking.
 - hbmenu is updated with kaiHEN, since 2.7.0. Every release's `sdcard/hbmenu.nro`
   goes to `/hbmenu.nro` (`HBMENU_FILE`), also an older one from a fork. `hasOtherMenu` keeps a
   menu whose name does not end with "hbmenu": ouncebrew's is "nx-hbmenu", and Sphaira is

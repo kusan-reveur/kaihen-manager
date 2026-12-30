@@ -7,7 +7,7 @@
 
 It downloads the latest release, finds the console, and opens the app there. If it does not
 find the console, give it the address on the console's screen: python3 install.py ADDRESS
-It needs Python 3 and nothing else.
+It needs Python 3.9 or newer, and no other packages.
 """
 
 import os
