@@ -229,6 +229,11 @@ Write decisions and their reasons here, not who asked for them or when.
   name for the code is `switch/NAME`, which no plugin can have. Apps can update themselves, so the
   version in the file counts and there is no record: it must be the release's tag, or the update is
   offered again and again. Versions of this app before 3.2.0 ignore `apps`; 3.1.0 was tried.
+- An entry with `nro` in the place of `app` is one file in /switch, `/switch/NRO`, and is called
+  `switch/NRO` (`appFile`). That is for an app whose own instructions say so: then one that the user has
+  copied there is known, and there is no second one. Versions before 3.3.1 ignore such entries.
+- Each app and plugin has one place. Looking for apps in other places too, and a button that moves
+  them, were tried and taken out again: too complicated for what they give.
 - Apps have an Open button where plugins have Start and Stop (`UiRow.opens`). hbmenu's loader opens
   the app once this one has ended (`openNext`), and goes back to the menu after it. While the check
   for updates still runs, the row says "Opening" until that has ended: `endLook` could give up and
@@ -254,6 +259,8 @@ Write decisions and their reasons here, not who asked for them or when.
 - Without a menu that starts, no homebrew opens, not even this app. So the app asks before, only
   after the first installation and at the switch, and begins on "Not now" with a warning when Sphaira
   was never opened: it makes `/config/sphaira/themes` when it is. hbmenu must be there or put aside.
+- With only `/hbmenu.nro`, and `/switch/sphaira/` deleted by the user, the row says that it is not
+  installed, and has no switch. Install puts the app back and replaces the menu's copy too.
 - An update replaces both copies. Deleting it puts hbmenu back first. Restoring a backup never
   changes from one menu to the other.
 - Its store shows the catalog of Brewstore (`HerXayah/brewstore-repo`). On 2026-12-30 that offered
@@ -263,12 +270,6 @@ Write decisions and their reasons here, not who asked for them or when.
   right kaiHEN again here corrects both. Reported as HerXayah/brewstore-repo#45.
 - Its issue 520 says that it does not start with kaiHEN 1.0.0. Its developer said that it does after
   a hot reload, and asked about a fresh start. The real zip was not tried on a computer.
-
-- An entry with `nro` in the place of `app` is one file in /switch, `/switch/NRO`, and is called
-  `switch/NRO` (`appFile`). That is for an app whose own instructions say so: then one that the user has
-  copied there is known, and there is no second one. Versions before 3.3.1 ignore such entries.
-- Each app and plugin has one place. Looking for apps in other places too, and a button that moves
-  them, were tried and taken out again: too complicated for what they give.
 
 ## Civ-Autoloader
 
