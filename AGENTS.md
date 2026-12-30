@@ -132,12 +132,12 @@ Write decisions and their reasons here, not who asked for them or when.
 - Some releases also have a zip of another version: it is left out when another one fits. The
   official 1.0.0 has `kaihen_1_0_0.zip`, not `kaiHEN-1.0.0.zip`: up to 2.6.0 the app did not see
   that release.
-- After a console restart another program, the autoloader, starts kaiHEN. The notes of 1.0.0 say
-  that most need an update for it. In use it started with all loaders, and only the plugins were not
-  loaded. With which loaders that happens is not known. So the app asks the user to check it, before
-  each installation (`LOADER_QUESTION`) and after it (`LOADER_NOTE`), but not for a backup, which did
-  start before. It says "check", not "update": of civ-autoloader, some users report that versions
-  after 1.6.1 start kaiHEN less often.
+- After a console restart another program, the autoloader, starts kaiHEN. The notes of 1.0.0 say that most
+  need an update for it. In use it started with all loaders, and only the plugins were not loaded. With
+  which loaders that happens is not known. So the app asks the user to check it, before each installation
+  (`LOADER_QUESTION`) and after it (`LOADER_NOTE`, which `finish` puts below every result), but not for a
+  backup, which did start before. It says "check", not "update": of civ-autoloader, some users report that
+  versions after 1.6.1 start kaiHEN less often.
 - No checkbox such as "I have checked my loader" before an installation: people tick it without reading,
   and the question says it already. If they miss it, let the button say "I checked, install".
 - Unlike KaiHEN Updater, an online installation accepts a release without hot reload, and
@@ -300,7 +300,8 @@ Write decisions and their reasons here, not who asked for them or when.
 - Its `BRICK_RISKS.md` has a risk at each start of the loader, not only at an update, and its issue 27
   reports a brick. Some users report more failed starts since 1.7.0 (issues 29, 40, 41). Backups do
   not have the loader, and without a loader that works no app can put the old one back. It is in the
-  list with a warning about this, for those who use it already.
+  list with a warning about this, for those who use it already. The warning begins with the check, and
+  that the app must be opened to update the loader is said after the installation (`after`).
 - It is among the other apps: a part of the list for loaders alone was tried, and is not worth a
   second heading for one entry.
 
@@ -447,6 +448,9 @@ Write decisions and their reasons here, not who asked for them or when.
 
 ## The look
 
+- A line of a text that begins with `UI_WARN` is yellow, below a gap: for what must not be missed among
+  the rest, such as the check of the autoloader and the `warning` of an app or a plugin. It is the last
+  one, and there is only one, or it does not stand out.
 - Texts are short. A row says what the thing is, or what nobody can guess, such as Ultrahand's
   buttons: never how to open an app or hbmenu, which the user has just done. What to do after an
   installation (`KnownPlugin.use`, the catalog's `after`) shows once, when it is done. Versions before
@@ -561,8 +565,8 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 ## State
 
 - `main` is 3.5.0, which is not released, nor tried on a console. It adds Choose a version for apps and
-  plugins, and the list notices when a plugin ends by itself. With the release, add the first to the
-  README's list of what the app does, and take over the new `screenshots/`.
+  plugins, the list notices when a plugin ends by itself, and warnings are yellow. With the release, add the
+  first to the README's list of what the app does, and take over the new `screenshots/`.
 - The latest release is 3.4.1. It keeps GitHub's answers for 8 hours, and B also goes back from the
   screens with only a result, such as "No kaiHEN zip found". B does nothing where the button ends the app
   (`UiView.closes`): after a reload, and after an update of this app.

@@ -497,8 +497,6 @@ int main(int argc, char** argv) {
         if (!uiInitialize(readFont(argv[2]), readFont(argv[argc - 1]))) return 1;
         static Blacklist blocked, fine, unread;
         static char details[640], advice[640] = "kaiHEN 20261201.1 was installed.\n"
-            "Before you restart the console, check that your autoloader supports it. "
-            "Otherwise kaiHEN or its plugins may not start.\n"
                                                 "The zip could not be deleted.\n";
         const uint8_t firmware[3] = {23, 0, 1};
         blacklistRead(NULL, NULL, false, 0, firmware, &unread);
@@ -536,7 +534,7 @@ int main(int argc, char** argv) {
             .text = "From SeanHeuc/kaihen, 21.0 MB. \n"
                     "kaiHEN and hbmenu are backed up, then replaced. All plugins will be restarted.\n"
                     "If it has no hot reload, the console must be restarted too.\n"
-                    "Check first that your autoloader supports it."});
+                    UI_WARN "Check first that your autoloader supports this kaiHEN."});
         writeScreen("loader.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install kaiHEN 1.0.0", .button = "Download and install",
             .other = "Cancel", .note_count = uiSetNotes(notes),
@@ -544,7 +542,7 @@ int main(int argc, char** argv) {
                     "Ben216k/kaihen.\n"
                     "kaiHEN and hbmenu are backed up, then replaced. All plugins will be restarted.\n"
                     "If it has no hot reload, the console must be restarted too.\n"
-                    "Check first that your autoloader supports it."});
+                    UI_WARN "Check first that your autoloader supports this kaiHEN."});
         // The text at its longest, and the notes' end. First with the longest names on GitHub.
         writeScreen("update3.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install kaiHEN 20261201.1.sysprog-with-more", .button = "Download and install",
@@ -554,7 +552,7 @@ int main(int argc, char** argv) {
                     "b-name-with-the-39-characters-of-github/another-repository-with-a-long-name.\n"
                     "kaiHEN and hbmenu are backed up, then replaced. All plugins will be restarted.\n"
                     "If it has no hot reload, the console must be restarted too.\n"
-                    "Check first that your autoloader supports it."});
+                    UI_WARN "Check first that your autoloader supports this kaiHEN."});
         const unsigned lines = uiSetNotes(notes);
         writeScreen("update2.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install kaiHEN 20261201.1.sysprog", .button = "Download and install",
@@ -564,7 +562,7 @@ int main(int argc, char** argv) {
                     "20261227.chlorine from another-one-with-a-long-name/kaihen.\n"
                     "kaiHEN and hbmenu are backed up, then replaced. All plugins will be restarted.\n"
                     "If it has no hot reload, the console must be restarted too.\n"
-                    "Check first that your autoloader supports it."});
+                    UI_WARN "Check first that your autoloader supports this kaiHEN."});
         writeScreen("blacklist.ppm", (UiView){.screen = UiScreen_Result, .blacklist = &blocked,
             .title = "Nintendo's blacklist 13", .text = details, .button = "OK"});
         writeScreen("app.ppm", (UiView){.screen = UiScreen_Offer,
@@ -585,7 +583,7 @@ int main(int argc, char** argv) {
                     "SeanHeuc/kaihen.\n"
                     "kaiHEN and hbmenu are backed up, then replaced. All plugins will be restarted.\n"
                     "If it has no hot reload, the console must be restarted too.\n"
-                    "Check first that your autoloader supports it."});
+                    UI_WARN "Check first that your autoloader supports this kaiHEN."});
         #define SOURCE .controls = 1u << UiControl_Choose | 1u << UiControl_Info
         static const UiRow sources[4] = {
             {"ouncebrew/kaihen", "", "", "The official kaiHEN", SOURCE},
@@ -703,20 +701,21 @@ int main(int argc, char** argv) {
         writeScreen("discord.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install Discord Activity 1.1.10-s2.2?", .text = "Shows your game as your "
             "Discord status, by Pyro1992. 1.6 MB.\n"
-            "It gets game names and icons from Nintendo's web store, also when your DNS blocks "
+            UI_WARN "It gets game names and icons from Nintendo's web store, also when your DNS blocks "
             "Nintendo, and can upload icons to a public image site.",
             .button = "Download and install", .other = "Not now", .selected = 1,
             .note_count = uiSetNotes(other_notes)});
         writeScreen("transfer.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install SW2Transfer 2.2.2?", .text = "File transfer with your web browser, by "
-            "Rodpad. 22.4 MB.\nSet a password in it. Without one, anyone on your network can change "
+            "Rodpad. 22.4 MB.\n" UI_WARN "Set a password in it. Without one, anyone on your network can change "
             "and delete the files on your SD card while it is open.",
             .button = "Download and install", .other = "Not now", .selected = 1,
             .note_count = uiSetNotes(other_notes)});
         writeScreen("civ.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install Civ-Autoloader 1.7.8-beta?", .text = "Updates your Civ VII loader, by "
-            "SeanHeuc. 3.2 MB.\nIt only updates a loader that you have: open the app to do it. First check in its notes that the new "
-            "loader supports your kaiHEN, or you may need a computer to start it again. Its page warns of a small risk of a brick.",
+            "SeanHeuc. 3.2 MB.\n" UI_WARN "Check in its notes that the new loader supports your "
+            "kaiHEN, or you may need a computer to start it again. Its page warns of a small risk "
+            "of a brick.",
             .button = "Download and install", .other = "Not now", .selected = 1,
             .note_count = uiSetNotes(other_notes)});
         static const UiRow civ[1] = {{"Civ-Autoloader", "", "1.7.8 beta",
@@ -789,8 +788,9 @@ int main(int argc, char** argv) {
             .selected = 1});
         writeScreen("version_old.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install Discord Activity 1.1.10-s2.2?", .text = "It replaces only the plugin's "
-            "own files. 1.6 MB.\nIt is older than the installed version.\nIt asks Nintendo's web "
-            "store for names and icons, also when your DNS blocks Nintendo.",
+            "own files. 1.6 MB.\nIt is older than the installed version.\n" UI_WARN "It gets game "
+            "names and icons from Nintendo's web store, also when your DNS blocks Nintendo, and can "
+            "upload icons to a public image site.",
             .button = "Download and install", .other = "Cancel",
             .note_count = uiSetNotes(other_notes)});
         writeScreen("discord_delete.ppm", (UiView){.screen = UiScreen_Offer, .danger = true,
@@ -884,21 +884,22 @@ int main(int argc, char** argv) {
             .title = "Install kaiHEN 20261130", .button = "Keep zip and install",
             .other = "Delete zip and install",
             .text = "This is older than the installed version.\nIt cannot be reloaded into: the "
-                    "console must be restarted.\nCheck first that your autoloader supports it.\n"
-                    "Keep the zip after installing, or delete it?"});
+                    "console must be restarted.\nKeep the zip after installing, or delete it?\n"
+                    UI_WARN "Check first that your autoloader supports this kaiHEN."});
         writeScreen("done.ppm", (UiView){.screen = UiScreen_Result, .good = true,
             .title = "kaiHEN reload complete", .button = "Close", .closes = true,
-            .text = "kaiHEN 1.0.1 was installed.\nBefore you restart the console, check that your autoloader supports it. "
-                    "Otherwise kaiHEN or its plugins may not start.\n"
-                    "Plugins: 4 started, 1 failed.\n"
-                    "Mods are off until the console restarts."});
+            .text = "kaiHEN 1.0.1 was installed.\nPlugins: 4 started, 1 failed.\n"
+                    "Mods are off until the console restarts.\n"
+                    UI_WARN "Before you restart the console, check that your autoloader supports this "
+                    "kaiHEN. Otherwise it or its plugins may not start."});
         writeScreen("offline.ppm", (UiView){.screen = UiScreen_Result, .blacklist = &blocked,
             .title = "The check failed", .button = "OK",
             .text = "api.github.com was not found. Is the console online?" HTTP_BEFORE_ONLINE});
         writeScreen("failed.ppm", (UiView){.screen = UiScreen_Result, .title = "Restart needed",
-            .button = "OK", .text = "kaiHEN 1.0.1 was installed.\nBefore you restart the console, check that your autoloader supports it. "
-                    "Otherwise kaiHEN or its plugins may not start.\nThe running kaiHEN cannot "
-                                    "reload itself. Restart the console once."});
+            .button = "OK", .text = "kaiHEN 1.0.1 was installed.\nThe running kaiHEN cannot "
+                    "reload itself. Restart the console once.\n"
+                    UI_WARN "Before you restart the console, check that your autoloader supports this "
+                    "kaiHEN. Otherwise it or its plugins may not start."});
         return 0;
     }
     return 2;

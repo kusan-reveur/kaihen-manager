@@ -217,7 +217,14 @@ static size_t fittingPart(const char* word, size_t length, int width, int size) 
 static int drawLines(int x, int y, int step, int width, int size, uint32_t color,
                      bool centered, const char* text) {
     char line[256] = "";
+    const uint32_t usual = color;
+    const int top = y;
     while (*text) {
+        if (*text == UI_WARN[0]) {
+            text++;
+            if (color) color = UI_YELLOW;
+            if (y > top) y += step / 2;
+        }
         const size_t word = fittingPart(text, strcspn(text, " \n"), width, size);
         char longer[sizeof(line)];
         const size_t used = strlen(line);
@@ -241,6 +248,7 @@ static int drawLines(int x, int y, int step, int width, int size, uint32_t color
                 drawText((float)x - (centered ? textWidth(line, size) / 2 : 0), y, size, color, line);
             y += step;
             line[0] = '\0';
+            color = usual;
         }
         if (*text == ' ' || *text == '\n') text++;
     }

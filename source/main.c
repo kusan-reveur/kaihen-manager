@@ -37,7 +37,7 @@ u32 __nx_applet_exit_mode = 0;
 /// What the worker thread tells the screen. Under g_lock.
 typedef struct {
     char title[64];
-    char text[640];
+    char text[640 + 160]; ///< The longest one, and LOADER_NOTE.
     float fraction;
     bool locked;      ///< Block the HOME Button, and stay open.
     bool lock_done;   ///< The screen has done that.
@@ -156,12 +156,21 @@ static void lockHome(void) {
     }
 }
 
+/// Whatever starts kaiHEN after a console restart is another program, which can be too old for
+/// a new kaiHEN. Then it is too late to update it from the console.
+#define LOADER_QUESTION UI_WARN "Check first that your autoloader supports this kaiHEN."
+#define LOADER_NOTE UI_WARN "Before you restart the console, check that your autoloader supports " \
+    "this kaiHEN. Otherwise it or its plugins may not start."
+/// finish adds the second one, whatever came of the reload.
+static bool g_loader_note;
+
 static void finish(bool good, bool exit_home, const char* title, const char* text) {
     mutexLock(&g_lock);
     // The screen has already given up on a reload that took too long.
     if (!g_worker.finished) {
         snprintf(g_worker.title, sizeof(g_worker.title), "%s", title);
-        snprintf(g_worker.text, sizeof(g_worker.text), "%s", text);
+        snprintf(g_worker.text, sizeof(g_worker.text), "%s%s", text,
+                 g_loader_note ? "\n" LOADER_NOTE : "");
         g_worker.good = good;
         g_worker.exit_home = exit_home;
         g_worker.finished = true;
@@ -609,28 +618,21 @@ static void deletePlugin(void) {
                "Some of its files are still there. The SD card may be write-protected or damaged.");
 }
 
-/// Whatever starts kaiHEN after a console restart is another program, which can be too old for
-/// a new kaiHEN. Then it is too late to update it from the console.
-#define LOADER_QUESTION "Check first that your autoloader supports it."
-#define LOADER_NOTE "Before you restart the console, check that your autoloader supports it. " \
-    "Otherwise kaiHEN or its plugins may not start.\n"
-
 /// After an installation: reloads into it, or asks for a restart.
 static void finishInstalled(void) {
     char text[640];
     const char* done = g_job == Job_Restore ? "restored" : "installed";
     const char* menu = g_info.other_menu ? "Your own menu, " HBMENU_FILE ", stays as it was.\n" : "";
     // A backup is of a kaiHEN that did start.
-    const char* loader = g_job == Job_Restore ? "" : LOADER_NOTE;
+    g_loader_note = g_job != Job_Restore;
     if (g_info.no_reload) {
-        snprintf(text, sizeof(text), "kaiHEN %s was %s.\n%s%s%s%s", g_info.version, done, menu,
-                 g_info.zip_left ? "The zip could not be deleted.\n" : "", loader,
-                 restartAdvice());
+        snprintf(text, sizeof(text), "kaiHEN %s was %s.\n%s%s%s", g_info.version, done, menu,
+                 g_info.zip_left ? "The zip could not be deleted.\n" : "", restartAdvice());
         finish(true, false, "Restart needed", text);
         return;
     }
-    snprintf(text, sizeof(text), "kaiHEN %s was %s.\n%s%s%s", g_info.version, done, menu,
-             g_info.zip_left ? "The zip could not be deleted.\n" : "", loader);
+    snprintf(text, sizeof(text), "kaiHEN %s was %s.\n%s%s", g_info.version, done, menu,
+             g_info.zip_left ? "The zip could not be deleted.\n" : "");
     reload(text);
 }
 
@@ -811,8 +813,8 @@ static bool describeKnown(char* text, size_t size) {
         : "\nIt is older than the installed version.";
     snprintf(text, size, "%s %.1f MB%s.%s%s%s", update ? plugin->stays : what,
              (double)g_known_release.file.size / 1e6,
-             g_known_release.prerelease ? ", a prerelease" : "", change, *warning ? "\n" : "",
-             warning);
+             g_known_release.prerelease ? ", a prerelease" : "", change,
+             *warning ? "\n" UI_WARN : "", warning);
     return fits;
 }
 
@@ -1058,6 +1060,7 @@ static void workerMain(void* argument) {
 static bool startWorker(Thread* thread, int job) {
     memset(&g_worker, 0, sizeof(g_worker));
     g_worker.fraction = -1;
+    g_loader_note = false;
     g_job = job;
     if (R_FAILED(threadCreate(thread, workerMain, NULL, NULL, 0x20000, 0x2c, -2))) return false;
     if (R_SUCCEEDED(threadStart(thread))) return true;
@@ -1608,8 +1611,8 @@ static void askAboutZip(UiView* view, bool delete) {
     g_zip = view->selected;
     const UpdateZip* zip = &g_zips[g_zip];
     snprintf(title, sizeof(title), "Install kaiHEN %s", zip->version);
-    snprintf(text, sizeof(text), "%s%s\n" LOADER_QUESTION
-             "\nKeep the zip after installing, or delete it?",
+    snprintf(text, sizeof(text), "%s%s\nKeep the zip after installing, or delete it?\n"
+             LOADER_QUESTION,
              zip->older ? "This is older than the installed version.\n" : "",
              zip->no_reload ? "It cannot be reloaded into: the console must be restarted."
                             : "Any running plugin process will be restarted.");
@@ -2034,7 +2037,9 @@ static void runScreen(Framebuffer* framebuffer) {
             if (!g_worker.finished && start &&
                 armGetSystemTick() - start > armNsToTicks(RELOAD_SECONDS * 1000000000ull)) {
                 strcpy(g_worker.title, "The reload is stuck");
-                strcpy(g_worker.text, "kaiHEN did not finish. Restart the console.");
+                snprintf(g_worker.text, sizeof(g_worker.text), "%s%s",
+                         "kaiHEN did not finish. Restart the console.",
+                         g_loader_note ? "\n" LOADER_NOTE : "");
                 g_worker.exit_home = g_worker.finished = true;
                 g_worker.good = false;
                 worker = g_worker;

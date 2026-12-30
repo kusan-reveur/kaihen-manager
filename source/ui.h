@@ -18,6 +18,9 @@
 #define UI_NOTE_STEP 26 ///< The height of one of these rows.
 #define UI_RGB(r, g, b) (0xff000000u | (uint32_t)(b) << 16 | (uint32_t)(g) << 8 | (uint32_t)(r))
 
+/// Begins a line of UiView.text that must not be missed: in another color, below a gap.
+#define UI_WARN "\x01"
+
 /// The buttons' symbols, for texts.
 #define UI_A "\xee\x83\xa0"
 #define UI_B "\xee\x83\xa1"
@@ -103,7 +106,7 @@ typedef struct {
     unsigned control;      ///< The selected UiControl of a row that has some.
     const char* hint;      ///< UiScreen_List: what the buttons do, or null for A and B.
     const char* title;     ///< The other screens' heading and text. In a list, of its first part.
-    const char* text;      ///< Lines end with '\n'.
+    const char* text;      ///< Lines end with '\n', and can begin with UI_WARN.
     float fraction;        ///< UiScreen_Busy: 0 to 1, or negative when unknown.
     bool locked;           ///< UiScreen_Busy: the HOME Button is blocked.
     bool good;             ///< UiScreen_Result
