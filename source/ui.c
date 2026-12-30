@@ -783,8 +783,9 @@ static void drawBlacklist(const Blacklist* blacklist, float width) {
 /// Draws the text at the bottom left, in two lines if it is wider than the space
 /// beside the hints. The console's font is wider than those of most computers.
 static void drawFooter(const char* text, int width) {
-    if (textWidth(text, 21) <= (float)width) {
-        drawText(MARGIN, 688, 21, UI_SOFT, text);
+    const int size = fittingSize(text, 21, 18, width);
+    if (textWidth(text, size) <= (float)width) {
+        drawText(MARGIN, 688, size, UI_SOFT, text);
         return;
     }
     drawLines(MARGIN, 676, 26, width, 20, UI_SOFT, false, text);
@@ -830,12 +831,12 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
         break;
     case UiScreen_List:
         drawList(view);
-        hint = view->hint ? view->hint : UI_A " Select    " UI_B " Back";
+        hint = view->hint ? view->hint : UI_A " Select    " UI_LEAVE;
         break;
     case UiScreen_Offer:
         hint = view->note_count > UI_NOTE_ROWS
-            ? "Up/Down Scroll    " UI_A " Select    " UI_B " Back"
-            : UI_A " Select    " UI_B " Back";
+            ? "Up/Down Scroll    " UI_A " Select    " UI_LEAVE
+            : UI_A " Select    " UI_LEAVE;
         if (view->note_count) {
             drawQuestion(view);
             break;
@@ -847,11 +848,11 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
     case UiScreen_Result:
         drawMessage(view, view->good ? Icon_Good : Icon_Bad, view->good ? UI_GREEN : UI_RED);
         drawButton(CloseButton, true, false, 30, view->button);
-        hint = UI_A " Select";
+        hint = UI_A " Select    " UI_PLUS " Exit";
         break;
     case UiScreen_Info:
         drawInfo(view);
-        hint = view->note_count > UI_NOTE_ROWS ? "Up/Down Scroll    " UI_B " Back" : UI_B " Back";
+        hint = view->note_count > UI_NOTE_ROWS ? "Up/Down Scroll    " UI_LEAVE : UI_LEAVE;
         break;
     }
     const float hint_x = UI_WIDTH - MARGIN - textWidth(hint, 25);

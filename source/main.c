@@ -1543,6 +1543,12 @@ static void runScreen(Framebuffer* framebuffer) {
         touched = touch.count != 0;
         const bool pressed = (down & HidNpadButton_A) || tapped >= 0;
 
+        // Not while the worker thread runs: it may be replacing files.
+        if ((down & HidNpadButton_Plus) && view.screen != UiScreen_Busy) {
+            // As the button of that screen does it.
+            if (view.screen == UiScreen_Result && worker.exit_home) __nx_applet_exit_mode = 1;
+            break;
+        }
         if (view.screen == UiScreen_Offer || view.screen == UiScreen_Info) {
             if (scroll & HidNpadButton_AnyUp) scrollNotes(&view, (int)view.first_note - 1);
             if (scroll & HidNpadButton_AnyDown) scrollNotes(&view, (int)view.first_note + 1);
@@ -1569,7 +1575,6 @@ static void runScreen(Framebuffer* framebuffer) {
                 }
             }
             check = false;
-            if (down & HidNpadButton_Plus) break;
             view.selected = uiMenuMove(
                 view.selected, !!(down & HidNpadButton_AnyRight) - !!(down & HidNpadButton_AnyLeft),
                 !!(down & HidNpadButton_AnyDown) - !!(down & HidNpadButton_AnyUp));
@@ -1836,7 +1841,7 @@ static void runScreen(Framebuffer* framebuffer) {
         }
 
         view.hint = list == List_Zips || (list == List_Backups && view.selected)
-            ? UI_X " Delete    " UI_A " Select    " UI_B " Back" : NULL;
+            ? UI_X " Delete    " UI_A " Select    " UI_LEAVE : NULL;
         view.danger = view.screen == UiScreen_Offer &&
             (offered == Job_DeleteBackup || offered == Job_DeleteZip ||
              offered == Job_DeletePlugin);

@@ -475,6 +475,9 @@ On 2026-12-29, before showing the app to others:
 - 3.2.0 installs apps of the catalog, with SW2Transfer as the first, and shows the list in two parts.
   It was released on 2026-12-30. The owner had builds of it to test, and asked for the release
   without saying how the test went: ask before you rely on it.
+- 3.2.1 exits with + from every screen, as the owner asked on 2026-12-30, but not while the worker
+  thread runs, as it may be replacing files. After a reload that leads to the HOME Menu, as the
+  button there does. It is not released yet: the owner has a build to test, called 3.2.1-test.
 - On a computer, the real zips of 20261219.1 and 1.0.0 were installed over each other and went back,
   and GitHub's real lists of all three sources and of Ultrahand were read correctly. The host test
   itself only has made-up files.

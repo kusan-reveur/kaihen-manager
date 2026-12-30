@@ -23,6 +23,8 @@
 #define UI_X "\xee\x83\xa2"
 #define UI_Y "\xee\x83\xa3"
 #define UI_PLUS "\xee\x83\xaf"
+/// The end of the hints on most screens.
+#define UI_LEAVE UI_B " Back    " UI_PLUS " Exit"
 
 /// The logo's colors, and what goes with them.
 #define UI_NIGHT_TOP UI_RGB(29, 44, 77)

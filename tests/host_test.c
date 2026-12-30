@@ -520,7 +520,7 @@ int main(int argc, char** argv) {
              "Not installed by this app, in 0001-kaiHEN-20261201.1"}};
         writeScreen("backups.ppm", (UiView){.screen = UiScreen_List, .rows = backups,
             .blacklist = &blocked, .row_count = 3, .title = "Choose a backup to restore",
-            .selected = 1, .hint = UI_X " Delete    " UI_A " Select    " UI_B " Back",
+            .selected = 1, .hint = UI_X " Delete    " UI_A " Select    " UI_LEAVE,
             .footer = "If kaiHEN no longer starts, use a computer: see README.txt in "
                 BACKUPS_FOLDER});
         writeScreen("delete.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
@@ -695,7 +695,7 @@ int main(int argc, char** argv) {
             {"kaiHEN 20261129", "", "Needs a restart    20.1 MB", "older.zip"}};
         writeScreen("list.ppm", (UiView){.screen = UiScreen_List, .rows = rows, .row_count = 7,
             .title = "Choose a version to install", .selected = 1,
-            .hint = UI_X " Delete    " UI_A " Select    " UI_B " Back"});
+            .hint = UI_X " Delete    " UI_A " Select    " UI_LEAVE});
         writeScreen("zip_delete.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Delete this zip?", .button = "Delete", .other = "Cancel", .danger = true,
             .selected = 1,
