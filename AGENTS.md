@@ -523,9 +523,11 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 ## State
 
 - `main` is 3.4.0, which is not released. It adds the screen behind Info with tips, the look for
-  updates of apps and plugins when their list opens, and apps that are one file in /switch (`nro` in the catalog), which Civ-Autoloader needs: older versions do not show
-  it. With the release, put Civ-Autoloader, Info and that look into the README's list of what the app does, and
-  take over the new `screenshots/menu.png`.
+  updates of apps and plugins when their list opens, and apps that are one file in /switch (`nro` in
+  the catalog), which Civ-Autoloader needs: older versions do not show it. All but that look was
+  tried on a console.
+- With the release, put Civ-Autoloader, Info and that look into the README's list of what the app
+  does, and take over the new `screenshots/menu.png`.
 - The latest release is 3.3.0. It has the Open button for apps, and the note about the autoloader.
   Whether Open works on a console is not known yet.
 - 3.2.1 exits with + from every screen, but not while the worker thread runs, as it may be replacing
