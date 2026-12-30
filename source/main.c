@@ -738,7 +738,7 @@ static bool ultrahandFits(char* text, size_t size) {
     return false;
 }
 
-/// Puts an app that the user has copied to the SD card into its own folder.
+/// Puts an app into /switch, or into its own folder there.
 static void moveKnown(void) {
     char title[96];
     showProgress("Moving", knownPlugin(g_known)->title, -1);
@@ -1162,13 +1162,9 @@ static void fillKnown(UiRow* rows, unsigned at, Known known, bool installed, con
     snprintf(row->text, sizeof(row->text), "%s", installed ? plugin->hint : plugin->about);
     snprintf(row->button, sizeof(row->button), installed ? "Update" : "Install");
     row->controls = 1u << UiControl_Info | 1u << UiControl_Update;
-    char path[MAX_PATH_LENGTH];
-    if (knownElsewhere(known, path)) {
-        snprintf(row->text, sizeof(row->text), "To update it here, move it to its own folder");
-        snprintf(row->button, sizeof(row->button), "Move");
-    } else if (installed && plugin->app) {
-        row->controls |= 1u << UiControl_Delete;
-    }
+    if (installed && plugin->app) row->controls |= 1u << UiControl_Delete;
+    row->options = installed && knownMoves(known);
+    if (row->options) row->controls |= 1u << UiControl_Restart;
     row->opens = installed && plugin->app && envHasNextLoad();
     if (row->opens) row->controls |= 1u << UiControl_Run;
     if (installed && known == KNOWN_SPHAIRA) {
@@ -1413,25 +1409,27 @@ static bool askAboutBackup(UiView* view, bool delete) {
     return true;
 }
 
-/// Asks before the plugin in the selected row is deleted.
-static void askAboutMove(UiView* view) {
-    static char title[96], text[MAX_PATH_LENGTH + 256], path[MAX_PATH_LENGTH];
-    const KnownPlugin* plugin = knownPlugin(g_known);
-    if (!knownElsewhere(g_known, path)) return;
-    snprintf(title, sizeof(title), "Move %s?", plugin->title);
-    snprintf(text, sizeof(text), "It is at %s. KaiHEN Manager does not change it there.\n"
-             "This moves it to /%s, where it can be updated and deleted. Nothing else changes.",
-             path + strlen(SD_ROOT), plugin->plugin);
-    view->title = title;
+/// Shows where an app is, and asks whether to move it.
+static void askAboutPlace(UiView* view) {
+    static char text[2 * MAX_PATH_LENGTH + 128];
+    char path[MAX_PATH_LENGTH], other[MAX_PATH_LENGTH];
+    knownProgram(g_known, path);
+    knownOtherPlace(g_known, other);
+    snprintf(text, sizeof(text), "It is at %s.\nIt can move to %s.\n"
+             "Its settings stay where they are, and updates go where the app is.",
+             path + strlen(SD_ROOT), other + strlen(SD_ROOT));
+    view->title = knownPlugin(g_known)->title;
     view->text = text;
-    view->button = "Move";
-    view->other = "Not now";
+    view->button = strchr(other + strlen(SD_ROOT "/switch/"), '/') ? "Move to its own folder"
+        : "Move to /switch";
+    view->other = "Back";
     showNotes(view, "");
-    view->selected = 0;
+    view->selected = 1;
     view->footer = NULL;
     view->screen = UiScreen_Offer;
 }
 
+/// Asks before the plugin in the selected row is deleted.
 static void askAboutPlugin(UiView* view) {
     static char title[96], text[512], what[256];
     const int state = g_row_states[view->selected];
@@ -1700,16 +1698,16 @@ static void runScreen(Framebuffer* framebuffer) {
                 } else if (view.control == UiControl_Info || view.control == UiControl_Update) {
                     const bool info = view.control == UiControl_Info;
                     g_known = (Known)g_row_known[row];
-                    char path[MAX_PATH_LENGTH];
                     if (info) chooseInfo(g_row_known[row], knownPlugin(g_known)->repository);
-                    if (!info && knownElsewhere(g_known, path)) {
-                        offered = Job_MoveKnown;
-                        askAboutMove(&view);
-                    } else if (startWorker(&thread, info ? Job_LoadInfo : Job_CheckKnown)) {
+                    if (startWorker(&thread, info ? Job_LoadInfo : Job_CheckKnown)) {
                         appletSetAutoSleepDisabled(true);
                         view.footer = NULL;
                         view.screen = UiScreen_Busy;
                     }
+                } else if (view.control == UiControl_Restart && g_rows[row].options) {
+                    g_known = (Known)g_row_known[row];
+                    offered = Job_MoveKnown;
+                    askAboutPlace(&view);
                 } else if (view.control == UiControl_Delete) {
                     choosePlugin(row);
                     offered = Job_DeletePlugin;

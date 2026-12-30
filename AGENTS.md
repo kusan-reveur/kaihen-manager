@@ -264,11 +264,13 @@ Write decisions and their reasons here, not who asked for them or when.
 - Its issue 520 says that it does not start with kaiHEN 1.0.0. Its developer said that it does after
   a hot reload, and asked about a fresh start. The real zip was not tried on a computer.
 
-- The user can have such an app already, under the name of the release's file: `/switch/FILE`,
-  `/switch/NAME/FILE`, or in a folder named like the file (`appElsewhere`). This app never changes a
-  file there. Its row has Move in the place of Update, and no Delete: that asks, then moves this one
-  file into its own folder (`appMove`), never over another file. With one in both places, the one in
-  its own folder counts. There is no choice of a path: that would be one more setting for little use.
+- The user can choose where such an app is: `/switch/NAME/NAME.nro`, where it is installed, or
+  `/switch/NAME.nro`. The user can also have copied it there with the name of the release's file, or
+  into a folder named like the file. `appFile` takes the first one of these that it finds, and updates,
+  opens and deletes it there. The row's Options button (`UiRow.options`, in the place of Restart)
+  shows the path and moves it to the other place (`appMove`): only the program, and never over
+  another file. Sphaira and plugins have no such button: kaiHEN and Sphaira's own updates expect
+  them where they are.
 
 ## Civ-Autoloader
 
@@ -493,7 +495,7 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 ## State
 
 - `main` is 3.3.1, which is not released. It finds apps that the user has copied to the SD card, and
-  can move them. Civ-Autoloader is in the catalog, so 3.2.0 and later show it already; before 3.3.1
+  has the Options button to move them. Civ-Autoloader is in the catalog, so 3.2.0 and later show it already; before 3.3.1
   they offer to install it also when it is elsewhere, as a second one.
 - The latest release is 3.3.0. It has the Open button for apps, and the note about the autoloader.
   Whether Open works on a console is not known yet.

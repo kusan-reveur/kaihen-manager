@@ -1687,42 +1687,52 @@ mkdir -p release/a/b
 python3 "$here/tests/sphaira.py" app release/a/b/a.nro Plain 1.1.0 2
 echo a.nro > release/a/b/1.1.0.release
 own=sd/switch/plain/plain.nro
-for place in a.nro plain/a.nro a/a.nro; do
-    mkdir -p "$(dirname sd/switch/$place)"
-    python3 "$here/tests/sphaira.py" app sd/switch/$place Plain 1.0.0 1
+top=sd/switch/plain.nro
+# is_only PATH: that one, and no other copy
+is_only() {
+    result=$(find sd/switch -name a.nro -o -name plain.nro | xargs echo)
+    [ "$result" = "$1" ] || { echo "FAILED: $result"; exit 1; }
+}
+for place in a.nro plain.nro plain/a.nro a/a.nro plain/plain.nro; do
+    at=sd/switch/$place
+    case $place in plain/*) other=$top ;; *) other=$own ;; esac
+    mkdir -p "$(dirname $at)"
+    python3 "$here/tests/sphaira.py" app $at Plain 1.0.0 1
     plain "does not take $place for Switch 1" 'none  result 2 version 1.1.0' $server_url
     plain "and does not move it" 'not moved' move
-    python3 "$here/tests/sphaira.py" app sd/switch/$place Plain 1.0.0 2
-    cp sd/switch/$place before.nro
+    python3 "$here/tests/sphaira.py" app $at Plain 1.0.0 2
     plain "finds an app at $place" 'has 1.0.0 result 2 version 1.1.0' $server_url
-    plain "opens it there" "sd/switch/$place there, elsewhere" program
-    plain "does not delete it there" deleted delete
-    cmp before.nro sd/switch/$place
+    plain "opens it there" "$at there" program
+    plain "updates it there" 'has 1.0.0 result 3 version 1.1.0 numbered 1 now has 1.1.0 locked 1 error ""' $server_url install
+    cmp release/a/b/a.nro $at
+    is_only $at
     mkdir -p sd/switch/plain
-    echo other > $own
-    plain "does not move it over another file" 'not moved' move
-    [ "$(cat $own)" = other ] && cmp before.nro sd/switch/$place
-    rm $own
-    [ $place = a/a.nro ] && echo mine > sd/switch/a/settings.json
-    plain "moves it to its own folder" moved move
-    cmp before.nro $own
-    [ ! -e sd/switch/$place ] && [ -d sd/switch ] || { echo "FAILED: $(ls -R sd/switch)"; exit 1; }
-    plain "then opens that one" "$own there" program
-    plain "and updates it" 'has 1.0.0 result 3 version 1.1.0 numbered 1 now has 1.1.0 locked 1 error ""' $server_url install
-    plain "and deletes it" deleted delete
-    [ ! -e sd/switch/plain ] || { echo "FAILED: $(ls -R sd/switch)"; exit 1; }
+    echo other > $other
+    plain "does not move it over another file" "not moved to $other" move
+    [ "$(cat $other)" = other ] && cmp release/a/b/a.nro $at
+    rm $other
+    echo mine > "$(dirname $at)/settings.json"
+    plain "moves it to its other place" "moved to $other" move
+    is_only $other
+    cmp release/a/b/a.nro $other
+    [ "$(cat "$(dirname $at)/settings.json")" = mine ]
+    plain "opens it at its new place" "$other there" program
+    rm "$(dirname $at)/settings.json"
+    plain "moves it again" moved move
+    plain "and again" moved move
+    is_only $other
+    plain "deletes it there" deleted delete
+    is_only ""
+    [ -d sd/switch ] || { echo "FAILED: no folder"; exit 1; }
+    rm -rf sd/switch/plain sd/switch/a
 done
-[ "$(cat sd/switch/a/settings.json)" = mine ]
-echo "ok: moves nothing else"
-rm sd/switch/a/settings.json
+mkdir -p sd/switch/a
 python3 "$here/tests/sphaira.py" app sd/switch/a/a.nro Plain 1.0.0 2
-plain "moves one with its empty folder" moved move
+plain "moves one with its empty folder" "moved to $own" move
 [ ! -e sd/switch/a ] || { echo "FAILED: $(ls -R sd/switch)"; exit 1; }
 python3 "$here/tests/sphaira.py" app sd/switch/a.nro Plain 1.0.0 2
-result=$(./test known switch/plain program)
-[ "$result" = "$own there" ] || { echo "FAILED: $result"; exit 1; }
-echo "ok: takes the one in its own folder first"
-rm -rf sd/switch/plain sd/switch/a.nro release/a before.nro
+plain "takes the one in its own folder first" "$own there" program
+rm -rf sd/switch/plain sd/switch/a.nro release/a
 
 # The plugins from it.
 cp catalog.good $folder/catalog.json

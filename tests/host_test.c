@@ -199,15 +199,16 @@ int main(int argc, char** argv) {
             return 0;
         }
         if (!strcmp(argv[3], "move")) {
-            puts(knownMove(known) ? "moved" : "not moved");
+            char path[MAX_PATH_LENGTH];
+            if (!knownMoves(known)) return 2;
+            knownOtherPlace(known, path);
+            printf("%s to %s\n", knownMove(known) ? "moved" : "not moved", path);
             return 0;
         }
         if (!strcmp(argv[3], "program")) {
             char path[MAX_PATH_LENGTH];
             knownProgram(known, path);
-            const bool there = fileExists(path);
-            printf("%s %s%s\n", path, there ? "there" : "missing",
-                   knownElsewhere(known, path) ? ", elsewhere" : "");
+            printf("%s %s\n", path, fileExists(path) ? "there" : "missing");
             return 0;
         }
         if (!strcmp(argv[3], "texts")) {
@@ -552,8 +553,8 @@ int main(int argc, char** argv) {
             {"Sphaira", "", "1.1.7", "The switch makes it your homebrew menu",
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN), "Update", .opens = true},
             {"SW2Transfer", "", "2.2.2", "Open it for the address. Uploads fail in Safari",
-             1u << UiControl_Info | 1u << UiControl_Update | RUN | 1u << UiControl_Delete, "Update",
-             .opens = true},
+             1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART | 1u << UiControl_Delete,
+             "Update", .opens = true, .options = true},
             {"Ultrahand", "Running", "2.7.0", "To open it: " ULTRAHAND_OPEN,
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update", .runs = true, .on = true},
             {"Discord Activity", "Running", "1.1.10-s2.2",
@@ -638,24 +639,16 @@ int main(int argc, char** argv) {
             .note_count = uiSetNotes(other_notes)});
         static const UiRow civ[1] = {{"Civ-Autoloader", "", "1.7.8 beta",
              "To install the loader: hold R on a game, open it",
-             1u << UiControl_Info | 1u << UiControl_Update | RUN | 1u << UiControl_Delete, "Update",
-             .opens = true}};
+             1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART | 1u << UiControl_Delete,
+             "Update", .opens = true, .options = true}};
         writeScreen("civ_row.ppm", (UiView){.screen = UiScreen_List, .rows = civ,
             .blacklist = &blocked, .row_count = 1, .title = "Apps and plugins managed by KaiHEN Manager",
             .control = UiControl_Run});
-        static UiRow move[1];
-        move[0] = civ[0];
-        strcpy(move[0].text, "To update it here, move it to its own folder");
-        strcpy(move[0].button, "Move");
-        move[0].controls &= ~(1u << UiControl_Delete);
-        writeScreen("move_row.ppm", (UiView){.screen = UiScreen_List, .rows = move,
-            .blacklist = &blocked, .row_count = 1, .title = "Apps and plugins managed by KaiHEN Manager",
-            .control = UiControl_Update});
-        writeScreen("move.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
-            .title = "Move Civ-Autoloader?", .text = "It is at /switch/Civ-Autoloader-S2/"
-            "Civ-Autoloader-S2.nro. KaiHEN Manager does not change it there.\n"
-            "This moves it to /switch/civ-autoloader, where it can be updated and deleted. "
-            "Nothing else changes.", .button = "Move", .other = "Not now"});
+        writeScreen("place.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
+            .title = "Civ-Autoloader", .text = "It is at /switch/Civ-Autoloader-S2.nro.\n"
+            "It can move to /switch/civ-autoloader/civ-autoloader.nro.\n"
+            "Its settings stay where they are, and updates go where the app is.",
+            .button = "Move to its own folder", .other = "Back", .selected = 1});
         writeScreen("discord_delete.ppm", (UiView){.screen = UiScreen_Offer, .danger = true,
             .blacklist = &blocked, .title = "Delete Discord Activity?", .text = LISTED_REMOVE
             "\nIt is stopped first.\nYou can install it again here.", .button = "Delete",

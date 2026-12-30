@@ -67,13 +67,16 @@ const KnownPlugin* knownPlugin(Known known) {
 
 void knownProgram(Known known, char path[MAX_PATH_LENGTH]) {
     const char* name = g_plugins[known].plugin;
-    if (knownElsewhere(known, path)) return;
-    snprintf(path, MAX_PATH_LENGTH, "%s/%s/%s.nro", SD_ROOT, name, name + strlen(APPS_FOLDER));
+    if (knownMoves(known)) appProgram(g_plugins[known].listed, path);
+    else snprintf(path, MAX_PATH_LENGTH, "%s/%s/%s.nro", SD_ROOT, name, name + strlen(APPS_FOLDER));
 }
 
-bool knownElsewhere(Known known, char path[MAX_PATH_LENGTH]) {
-    const KnownPlugin* plugin = &g_plugins[known];
-    return plugin->app && plugin->listed && appElsewhere(plugin->listed, path);
+bool knownMoves(Known known) {
+    return g_plugins[known].app && g_plugins[known].listed;
+}
+
+void knownOtherPlace(Known known, char path[MAX_PATH_LENGTH]) {
+    appOtherPlace(g_plugins[known].listed, path);
 }
 
 bool knownMove(Known known) {
@@ -92,7 +95,7 @@ bool knownDelete(Known known) {
     const KnownPlugin* plugin = &g_plugins[known];
     if (known == KNOWN_ULTRAHAND) return ultrahandDelete();
     if (known == KNOWN_SPHAIRA) return sphairaDelete();
-    return plugin->app ? appDelete(plugin->plugin) : listedDelete(plugin->plugin);
+    return plugin->app ? appDelete(plugin->listed) : listedDelete(plugin->plugin);
 }
 
 bool knownInstall(Known known, const KnownRelease* release, UpdateProgress progress,
