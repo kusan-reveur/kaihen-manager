@@ -361,16 +361,20 @@ int main(int argc, char** argv) {
         printf("count %u\n", count);
         return 0;
     }
-    // zip NAME keep|delete
     if (argc == 2 && !strcmp(argv[1], "reload")) {
         puts(updateCanReload() ? "yes" : "no");
         return 0;
     }
+    // zip NAME keep|delete, or zip NAME only-delete, which installs nothing
     if (argc == 4 && !strcmp(argv[1], "zip")) {
         unsigned count = 0;
         const UpdateZip* zips = updateFindZips(progress, &count);
         while (count && strcmp(zips->name, argv[2])) zips++, count--;
         if (!count) return 2;
+        if (!strcmp(argv[3], "only-delete")) {
+            puts(updateDeleteZip(zips) ? "deleted" : "not deleted");
+            return 0;
+        }
         UpdateInfo info;
         const UpdateResult result = updateInstallZip(zips, !strcmp(argv[3], "delete"), progress,
                                                      beforeInstall, &info);
@@ -629,7 +633,14 @@ int main(int argc, char** argv) {
             {"kaiHEN 20261130", "", "Needs a restart    20.1 MB", "old.zip"},
             {"kaiHEN 20261129", "", "Needs a restart    20.1 MB", "older.zip"}};
         writeScreen("list.ppm", (UiView){.screen = UiScreen_List, .rows = rows, .row_count = 7,
-            .title = "Choose a version to install", .selected = 1});
+            .title = "Choose a version to install", .selected = 1,
+            .hint = UI_X " Delete    " UI_A " Select    " UI_B " Back"});
+        writeScreen("zip_delete.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
+            .title = "Delete this zip?", .button = "Delete", .other = "Cancel", .danger = true,
+            .selected = 1,
+            .text = "kaiHEN-20261227.chlorine-a-copy-with-a-very-long-name-that-someone-gave-it (1).zip\n"
+                    "kaiHEN 20261227.chlorine, 21.0 MB.\n"
+                    "It cannot be brought back. The installed kaiHEN stays as it is."});
         writeScreen("keep.ppm", (UiView){.screen = UiScreen_Offer,
             .title = "Install kaiHEN 20261130", .button = "Keep zip and install",
             .other = "Delete zip and install",

@@ -401,7 +401,8 @@ On 2026-12-29, before showing the app to others:
   2.9.0, which never was released. They then said that it works on their console.
 - 3.0.1 has the catalog's plugins at the top of the list and the right words about autoloaders. It
   was released on 2026-12-30.
-- 3.0.2 keeps three backups instead of five. It is not released yet.
+- 3.0.2 keeps three backups instead of five, and X deletes a zip in the list of zips, as in that of
+  backups, which the owner missed. It is not released yet.
 - On a computer, the real zips of 20261219.1 and 1.0.0 were installed over each other and went back,
   and GitHub's real lists of all three sources and of Ultrahand were read correctly. The host test
   itself only has made-up files.

@@ -112,6 +112,9 @@ const UpdateZip* updateFindZips(UpdateProgress progress, unsigned* count);
 UpdateResult updateInstallZip(const UpdateZip* zip, bool delete_zip, UpdateProgress progress,
                               void (*before_install)(void), UpdateInfo* info);
 
+/// Deletes a zip that updateFindZips found. False when it is still there.
+bool updateDeleteZip(const UpdateZip* zip);
+
 /// Makes a backup of the installed kaiHEN.
 bool updateBackup(UpdateProgress progress, UpdateInfo* info);
 

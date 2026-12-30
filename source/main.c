@@ -57,7 +57,7 @@ static bool g_closing;
 static enum {
     Job_Check, Job_ListPlugins, Job_ListReleases, Job_ChooseSource, Job_FindZip, Job_ListBackups,
     Job_Reload, Job_CheckApp, Job_Install, Job_InstallZip, Job_Backup, Job_Restore,
-    Job_DeleteBackup, Job_InstallApp, Job_RunPlugin, Job_DeletePlugin, Job_CheckKnown,
+    Job_DeleteBackup, Job_DeleteZip, Job_InstallApp, Job_RunPlugin, Job_DeletePlugin, Job_CheckKnown,
     Job_InstallKnown, Job_LoadInfo
 } g_job;
 typedef enum {
@@ -582,6 +582,21 @@ static void installZip(void) {
         finish(false, false, "The installation failed", g_info.error);
 }
 
+/// Then the list is shown again, without it.
+static void deleteZip(void) {
+    showProgress("Deleting the zip", g_zips[g_zip].name, -1);
+    if (!updateDeleteZip(&g_zips[g_zip])) {
+        finish(false, false, "The zip was not deleted",
+               "The SD card may be write-protected or damaged.");
+        return;
+    }
+    g_zips = updateFindZips(showProgress, &g_zip_count);
+    if (g_zip_count)
+        offer(Job_DeleteZip, List_Zips, "", "");
+    else
+        finish(true, false, "The zip was deleted", "The SD card has no other kaiHEN zip.");
+}
+
 static void makeBackup(void) {
     char text[256];
     if (!updateBackup(showProgress, &g_info)) {
@@ -849,6 +864,10 @@ static void workerMain(void* argument) {
     }
     if (g_job == Job_DeleteBackup) {
         deleteBackup();
+        return;
+    }
+    if (g_job == Job_DeleteZip) {
+        deleteZip();
         return;
     }
     if (g_job == Job_RunPlugin) {
@@ -1328,8 +1347,9 @@ static void askAboutPlugin(UiView* view) {
     view->screen = UiScreen_Offer;
 }
 
-/// Asks what to do with the zip. Nothing is installed before the answer.
-static void askAboutZip(UiView* view) {
+/// Asks before the zip in the selected row is installed, and what to do with it then, or
+/// before it is only deleted.
+static void askAboutZip(UiView* view, bool delete) {
     static char title[96], text[512];
     g_zip = view->selected;
     const UpdateZip* zip = &g_zips[g_zip];
@@ -1339,12 +1359,19 @@ static void askAboutZip(UiView* view) {
              zip->no_reload ? "It cannot be reloaded into: the console must be restarted."
                             : "Any running plugin process will be restarted.",
              updateMayLosePlugins(zip->version) ? LOADER_NOTE : "");
+    if (delete) {
+        strcpy(title, "Delete this zip?");
+        snprintf(text, sizeof(text), "%s\nkaiHEN %s, %.1f MB.\n"
+                 "It cannot be brought back. The installed kaiHEN stays as it is.",
+                 zip->name, zip->version, zip->megabytes);
+    }
     view->title = title;
     view->text = text;
-    view->button = "Keep zip and install";
-    view->other = "Delete zip and install";
+    view->button = delete ? "Delete" : "Keep zip and install";
+    view->other = delete ? "Cancel" : "Delete zip and install";
     showNotes(view, "");
-    view->selected = 0;
+    // A second press of the button must not delete anything.
+    view->selected = delete;
     view->screen = UiScreen_Offer;
 }
 
@@ -1606,11 +1633,14 @@ static void runScreen(Framebuffer* framebuffer) {
                 list_row = view.selected;
                 offered = pressed ? Job_Restore : Job_DeleteBackup;
                 if (!askAboutBackup(&view, !pressed)) showList(&view, list);
+            } else if (list == List_Zips && (pressed || (down & HidNpadButton_X))) {
+                list_row = view.selected;
+                offered = pressed ? Job_InstallZip : Job_DeleteZip;
+                askAboutZip(&view, !pressed);
             } else if (pressed) {
                 list_row = view.selected;
                 offered = worker.offer;
-                if (list == List_Zips) askAboutZip(&view);
-                else askAboutRelease(&view);
+                askAboutRelease(&view);
             }
         } else if (view.screen == UiScreen_Info) {
             if (pressed || (down & HidNpadButton_B)) {
@@ -1622,7 +1652,7 @@ static void runScreen(Framebuffer* framebuffer) {
             if (down & HidNpadButton_AnyLeft) view.selected = 0;
             if (down & HidNpadButton_AnyRight) view.selected = 1;
             if (tapped >= 0) view.selected = (unsigned)tapped;
-            const bool zip = list == List_Zips;
+            const bool zip = offered == Job_InstallZip;
             g_delete_zip = view.selected == 1;
             const bool cancel = (down & HidNpadButton_B) || (pressed && !zip && view.selected);
             if (cancel && plugins) {
@@ -1714,14 +1744,15 @@ static void runScreen(Framebuffer* framebuffer) {
                 list = (List)worker.list;
                 if (list == List_Plugins) showPlugins(&view, list_row);
                 else if (list != List_None) showList(&view, list);
-                if (offered == Job_DeleteBackup) selectRow(&view, list_row);
+                if (offered == Job_DeleteBackup || offered == Job_DeleteZip) selectRow(&view, list_row);
             }
         }
 
-        view.hint = list == List_Backups && view.selected
+        view.hint = list == List_Zips || (list == List_Backups && view.selected)
             ? UI_X " Delete    " UI_A " Select    " UI_B " Back" : NULL;
         view.danger = view.screen == UiScreen_Offer &&
-            (offered == Job_DeleteBackup || offered == Job_DeletePlugin);
+            (offered == Job_DeleteBackup || offered == Job_DeleteZip ||
+             offered == Job_DeletePlugin);
         view.seconds = (double)armTicksToNs(armGetSystemTick()) / 1e9;
         u32 stride = 0;
         u32* pixels = framebufferBegin(framebuffer, &stride);

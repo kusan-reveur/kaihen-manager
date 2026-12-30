@@ -512,6 +512,13 @@ UpdateResult updateInstallZip(const UpdateZip* zip, bool delete_zip, UpdateProgr
     return ok ? UpdateResult_Installed : UpdateResult_Failed;
 }
 
+bool updateDeleteZip(const UpdateZip* zip) {
+    char path[MAX_PATH_LENGTH];
+    snprintf(path, sizeof(path), "%s/%s", SD_ROOT, zip->name);
+    unlink(path);
+    return !fileExists(path);
+}
+
 //-----------------------------------------------------------------------------
 // Installing from GitHub
 //-----------------------------------------------------------------------------

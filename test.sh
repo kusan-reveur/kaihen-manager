@@ -196,6 +196,24 @@ for name in kaiHEN-20261219.1.zip kaihen_1_1.zip kaihen110.zip mine.zip; do
 done
 result=$(./test list | grep '^\[' | sort | tr '\n' ' ')
 check "lists zips without system.json" "[kaiHEN-20261219.1.zip] 20261219.1 older restart [kaihen110.zip] unknown restart [kaihen_1_1.zip] 1.1 latest restart [mine.zip] unknown restart "
+# Only deleting one.
+cp sd/mine.zip sd/other.zip
+cp -r sd/kaihen before-zip
+result=$(./test zip other.zip only-delete)
+check "deletes a zip" deleted
+[ ! -e sd/other.zip ]
+result=$(./test list | grep '^\[' | sed 's/\].*/]/' | sort | tr '\n' ' ')
+check "and no other one" "[kaiHEN-20261219.1.zip] [kaihen110.zip] [kaihen_1_1.zip] [mine.zip] "
+diff -r before-zip sd/kaihen
+# Not for root, who may delete anything.
+if [ "$(id -u)" != 0 ]; then
+    chmod 555 sd
+    result=$(./test zip mine.zip only-delete)
+    check "says when it cannot delete one" "not deleted"
+    chmod 755 sd
+    [ -f sd/mine.zip ]
+fi
+rm -r before-zip
 expect_zip "installs one of an unknown version" mine.zip delete 'result 3 version unknown locked 1 error ""'
 grep -q '"version": "unknown"' sd/kaihen/system.json
 [ "$(./test reload)" = no ]
