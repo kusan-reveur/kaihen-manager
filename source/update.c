@@ -133,10 +133,6 @@ bool updateIsNumbered(void) {
     return isNumbered(version);
 }
 
-bool updateMayLosePlugins(const char* version) {
-    return isNumbered(version) && !updateIsNumbered();
-}
-
 static bool isTooOld(const char* tag) {
     Version version;
     return parseVersion(tag, &version) && !version.parts[0] && version.parts[1] < OLDEST_RELEASE;

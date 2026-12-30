@@ -70,9 +70,8 @@ int main(int argc, char** argv) {
         static UpdateRelease release;
         UpdateInfo info;
         const UpdateResult result = updateCheck(argv[2], progress, &release, &info);
-        printf("result %d source %s version %s%s%s error \"%s\"\n", result, release.source,
-               release.version, release.older ? " older" : "",
-               updateMayLosePlugins(release.version) ? " loader note" : "", info.error);
+        printf("result %d source %s version %s%s error \"%s\"\n", result, release.source,
+               release.version, release.older ? " older" : "", info.error);
         return 0;
     }
     if (argc == 3 && !strcmp(argv[1], "releases")) {
@@ -420,6 +419,8 @@ int main(int argc, char** argv) {
         if (!uiInitialize(readFont(argv[2]), readFont(argv[argc - 1]))) return 1;
         static Blacklist blocked, fine, unread;
         static char details[640], advice[640] = "kaiHEN 20261201.1 was installed.\n"
+            "Before you restart the console, check that your autoloader supports it. "
+            "Otherwise kaiHEN or its plugins may not start.\n"
                                                 "The zip could not be deleted.\n";
         const uint8_t firmware[3] = {23, 0, 1};
         blacklistRead(NULL, NULL, false, 0, firmware, &unread);
@@ -456,7 +457,8 @@ int main(int argc, char** argv) {
             .other = "Not now", .note_count = uiSetNotes(notes),
             .text = "From SeanHeuc/kaihen, 21.0 MB. \n"
                     "kaiHEN and hbmenu are backed up, then replaced. All plugins will be restarted.\n"
-                    "If it has no hot reload, the console must be restarted too."});
+                    "If it has no hot reload, the console must be restarted too.\n"
+                    "Check first that your autoloader supports it."});
         writeScreen("loader.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install kaiHEN 1.0.0", .button = "Download and install",
             .other = "Cancel", .note_count = uiSetNotes(notes),
@@ -464,7 +466,7 @@ int main(int argc, char** argv) {
                     "Ben216k/kaihen.\n"
                     "kaiHEN and hbmenu are backed up, then replaced. All plugins will be restarted.\n"
                     "If it has no hot reload, the console must be restarted too.\n"
-                    "With some autoloaders, plugins do not load after a console restart."});
+                    "Check first that your autoloader supports it."});
         // The text at its longest, and the notes' end. First with the longest names on GitHub.
         writeScreen("update3.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install kaiHEN 20261201.1.sysprog-with-more", .button = "Download and install",
@@ -474,7 +476,7 @@ int main(int argc, char** argv) {
                     "b-name-with-the-39-characters-of-github/another-repository-with-a-long-name.\n"
                     "kaiHEN and hbmenu are backed up, then replaced. All plugins will be restarted.\n"
                     "If it has no hot reload, the console must be restarted too.\n"
-                    "With some autoloaders, plugins do not load after a console restart."});
+                    "Check first that your autoloader supports it."});
         const unsigned lines = uiSetNotes(notes);
         writeScreen("update2.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install kaiHEN 20261201.1.sysprog", .button = "Download and install",
@@ -483,7 +485,8 @@ int main(int argc, char** argv) {
             .text = "From someone-with-a-long-name/kaihen-fork, 21.0 MB. It replaces kaiHEN "
                     "20261227.chlorine from another-one-with-a-long-name/kaihen.\n"
                     "kaiHEN and hbmenu are backed up, then replaced. All plugins will be restarted.\n"
-                    "If it has no hot reload, the console must be restarted too."});
+                    "If it has no hot reload, the console must be restarted too.\n"
+                    "Check first that your autoloader supports it."});
         writeScreen("blacklist.ppm", (UiView){.screen = UiScreen_Result, .blacklist = &blocked,
             .title = "Nintendo's blacklist 13", .text = details, .button = "OK"});
         writeScreen("app.ppm", (UiView){.screen = UiScreen_Offer,
@@ -503,7 +506,8 @@ int main(int argc, char** argv) {
             .text = "From Ben216k/kaihen, 21.0 MB. It replaces kaiHEN 20261208.1 from "
                     "SeanHeuc/kaihen.\n"
                     "kaiHEN and hbmenu are backed up, then replaced. All plugins will be restarted.\n"
-                    "If it has no hot reload, the console must be restarted too."});
+                    "If it has no hot reload, the console must be restarted too.\n"
+                    "Check first that your autoloader supports it."});
         #define SOURCE .controls = 1u << UiControl_Choose | 1u << UiControl_Info
         static const UiRow sources[4] = {
             {"ouncebrew/kaihen", "", "", "The official kaiHEN", SOURCE},
@@ -713,16 +717,20 @@ int main(int argc, char** argv) {
             .title = "Install kaiHEN 20261130", .button = "Keep zip and install",
             .other = "Delete zip and install",
             .text = "This is older than the installed version.\nIt cannot be reloaded into: the "
-                    "console must be restarted.\nKeep the zip after installing, or delete it?"});
+                    "console must be restarted.\nCheck first that your autoloader supports it.\n"
+                    "Keep the zip after installing, or delete it?"});
         writeScreen("done.ppm", (UiView){.screen = UiScreen_Result, .good = true,
             .title = "kaiHEN reload complete", .button = "Close",
-            .text = "kaiHEN 1.0.1 was installed.\nPlugins: 4 started, 1 failed.\n"
+            .text = "kaiHEN 1.0.1 was installed.\nBefore you restart the console, check that your autoloader supports it. "
+                    "Otherwise kaiHEN or its plugins may not start.\n"
+                    "Plugins: 4 started, 1 failed.\n"
                     "Mods are off until the console restarts."});
         writeScreen("offline.ppm", (UiView){.screen = UiScreen_Result, .blacklist = &blocked,
             .title = "The check failed", .button = "OK",
             .text = "api.github.com was not found. Is the console online?" HTTP_BEFORE_ONLINE});
         writeScreen("failed.ppm", (UiView){.screen = UiScreen_Result, .title = "Restart needed",
-            .button = "OK", .text = "kaiHEN 1.0.1 was installed.\nThe running kaiHEN cannot "
+            .button = "OK", .text = "kaiHEN 1.0.1 was installed.\nBefore you restart the console, check that your autoloader supports it. "
+                    "Otherwise kaiHEN or its plugins may not start.\nThe running kaiHEN cannot "
                                     "reload itself. Restart the console once."});
         return 0;
     }

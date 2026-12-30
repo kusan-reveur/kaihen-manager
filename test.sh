@@ -398,8 +398,8 @@ touch -t 202612290800 release/ouncebrew/kaihen/kaihen_1_0_1.zip
 rows
 check "finds the zip of 1.0.0 and not another version's in it" "[kaihen_1_0_0.zip] 1.0.0 latest [kaihen_1_0_1.zip] 1.0.1 [kaiHEN-20261201.1.zip] 20261201.1 older "
 rm release/ouncebrew/kaihen/1.0.0.also release/ouncebrew/kaihen/kaihen_1_0_1.zip
-run "says that some autoloaders do not load its plugins" \
-    'result 2 source ouncebrew/kaihen version 1.0.0 loader note error ""' check $server_url
+run "offers 1.0.0 over a version with a date" \
+    'result 2 source ouncebrew/kaihen version 1.0.0 error ""' check $server_url
 cp release/ouncebrew/kaihen/kaihen_1_0_0.zip sd/kaihen_1_0_0.zip
 result=$(./test list | grep '^\[' | tr '\n' '|')
 check "knows its version on the SD card too" '[kaihen_1_0_0.zip] 1.0.0 latest|'

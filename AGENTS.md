@@ -113,9 +113,10 @@ Write decisions and their reasons here, not who asked for them or when.
   that release.
 - After a console restart another program, the autoloader, starts kaiHEN. The notes of 1.0.0 say
   that most need an update for it. In use it started with all loaders, and only the plugins were not
-  loaded. With which loaders that happens is not known, so the app says "some".
-  `updateMayLosePlugins` adds `LOADER_NOTE` to the questions before 1.0.0 or newer is installed over
-  a version with a date.
+  loaded. With which loaders that happens is not known. So the app asks the user to check it, before
+  each installation (`LOADER_QUESTION`) and after it (`LOADER_NOTE`), but not for a backup, which did
+  start before. It says "check", not "update": of civ-autoloader, some users report that versions
+  after 1.6.1 start kaiHEN less often.
 - Unlike KaiHEN Updater, an online installation accepts a release without hot reload, and
   asks for a restart. The official 20261201.1 is one.
 - Not done: after an installation, files that only the previous fork had stay on the card,
@@ -441,13 +442,17 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 - The catalog has a few homebrew apps that people need. It is no store: hpak, which comes with
   kaiHEN, and Brewstore, which Sphaira shows, have them all.
 - A screen for `kaihen.ini`: few people change these settings.
+- Autoloaders, such as `SeanHeuc/civ-autoloader`. Its app for Switch 2 would fit into the catalog,
+  but its README warns of bricks, its issue 27 reports one, and our backups do not have the loader:
+  whoever updates to one that does not work cannot start kaiHEN again. Look at it again when it is
+  out of beta.
 - Not decided: a check and repair of kaiHEN's files, and plugins from repositories that the user
   adds.
 
 ## State
 
 - The latest release is 3.2.1. 3.3.0 is not released yet: a build called 3.3.0-test is being tried.
-- 3.3.0 has the Open button for apps. The README and the screenshots do not show it yet, as people
+- 3.3.0 has the Open button for apps, and the note about the autoloader. The README and the screenshots do not show the button yet, as people
   download 3.2.1: with the release, say there that the app opens Sphaira and SW2Transfer, and draw
   the screenshots again.
 - 3.2.1 exits with + from every screen, but not while the worker thread runs, as it may be replacing

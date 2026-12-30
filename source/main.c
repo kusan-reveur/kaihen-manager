@@ -561,19 +561,28 @@ static void deletePlugin(void) {
                "Some of its files are still there. The SD card may be write-protected or damaged.");
 }
 
+/// Whatever starts kaiHEN after a console restart is another program, which can be too old for
+/// a new kaiHEN. Then it is too late to update it from the console.
+#define LOADER_QUESTION "Check first that your autoloader supports it."
+#define LOADER_NOTE "Before you restart the console, check that your autoloader supports it. " \
+    "Otherwise kaiHEN or its plugins may not start.\n"
+
 /// After an installation: reloads into it, or asks for a restart.
 static void finishInstalled(void) {
     char text[640];
     const char* done = g_job == Job_Restore ? "restored" : "installed";
     const char* menu = g_info.other_menu ? "Your own menu, " HBMENU_FILE ", stays as it was.\n" : "";
+    // A backup is of a kaiHEN that did start.
+    const char* loader = g_job == Job_Restore ? "" : LOADER_NOTE;
     if (g_info.no_reload) {
-        snprintf(text, sizeof(text), "kaiHEN %s was %s.\n%s%s%s", g_info.version, done, menu,
-                 g_info.zip_left ? "The zip could not be deleted.\n" : "", restartAdvice());
+        snprintf(text, sizeof(text), "kaiHEN %s was %s.\n%s%s%s%s", g_info.version, done, menu,
+                 g_info.zip_left ? "The zip could not be deleted.\n" : "", loader,
+                 restartAdvice());
         finish(true, false, "Restart needed", text);
         return;
     }
-    snprintf(text, sizeof(text), "kaiHEN %s was %s.\n%s%s", g_info.version, done, menu,
-             g_info.zip_left ? "The zip could not be deleted.\n" : "");
+    snprintf(text, sizeof(text), "kaiHEN %s was %s.\n%s%s%s", g_info.version, done, menu,
+             g_info.zip_left ? "The zip could not be deleted.\n" : "", loader);
     reload(text);
 }
 
@@ -627,9 +636,6 @@ static void restoreBackup(void) {
         finish(false, false, "Nothing was restored", g_info.error);
 }
 
-/// For updateMayLosePlugins.
-#define LOADER_NOTE "\nWith some autoloaders, plugins do not load after a console restart."
-
 /// Says what an installation of g_release means, in the lines of a question.
 static void describeRelease(char* text, size_t size) {
     char installed[64], source[SOURCE_NAME_SIZE];
@@ -644,9 +650,8 @@ static void describeRelease(char* text, size_t size) {
         snprintf(change, sizeof(change), "This version is installed already.");
     snprintf(text, size, "From %s, %.1f MB. %s\n"
              "kaiHEN and hbmenu are backed up, then replaced. All plugins will be restarted.\n"
-             "If it has no hot reload, the console must be restarted too.%s",
-             g_release.source, g_release.megabytes, change,
-             updateMayLosePlugins(g_release.version) ? LOADER_NOTE : "");
+             "If it has no hot reload, the console must be restarted too.\n" LOADER_QUESTION,
+             g_release.source, g_release.megabytes, change);
 }
 
 static void checkForUpdate(void) {
@@ -1432,11 +1437,11 @@ static void askAboutZip(UiView* view, bool delete) {
     g_zip = view->selected;
     const UpdateZip* zip = &g_zips[g_zip];
     snprintf(title, sizeof(title), "Install kaiHEN %s", zip->version);
-    snprintf(text, sizeof(text), "%s%s%s\nKeep the zip after installing, or delete it?",
+    snprintf(text, sizeof(text), "%s%s\n" LOADER_QUESTION
+             "\nKeep the zip after installing, or delete it?",
              zip->older ? "This is older than the installed version.\n" : "",
              zip->no_reload ? "It cannot be reloaded into: the console must be restarted."
-                            : "Any running plugin process will be restarted.",
-             updateMayLosePlugins(zip->version) ? LOADER_NOTE : "");
+                            : "Any running plugin process will be restarted.");
     if (delete) {
         strcpy(title, "Delete this zip?");
         snprintf(text, sizeof(text), "%s\nkaiHEN %s, %.1f MB.\n"

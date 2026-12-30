@@ -29,7 +29,7 @@ You need a Switch 2 that already runs kaiHEN: this app does not hack the console
 
 ## What it does
 
-- **Updates kaiHEN** and hbmenu to the latest release, shows the release notes first, and reloads without a restart if both versions can. Another menu in place of hbmenu stays.
+- **Updates kaiHEN** and hbmenu to the latest release, shows the release notes first, and reloads without a restart if both versions can. Before you restart the console, check that your autoloader supports the new version. Another menu in place of hbmenu stays.
 - **Installs other versions**, also older ones, or a release zip from the root of the SD card, which works offline.
 - **Forks:** choose the official kaiHEN, [SeanHeuc's](https://github.com/SeanHeuc/kaihen) or [Ben216k's](https://github.com/Ben216k/kaihen). To add your own, write its `OWNER/NAME` into `/config/kaihen-manager/sources.txt`.
 - **Plugins:** installs, updates, starts, stops and deletes them.
