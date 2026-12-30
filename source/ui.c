@@ -584,9 +584,9 @@ static void drawList(const UiView* view) {
         const Rect r = rowRect(view, i);
         end = r.y + r.height;
         if (i && row->section) drawText(MARGIN, r.y - 16, 28, UI_TEXT, row->section);
-        // With controls, one of these is selected, and the row only has a frame.
+        // With controls, one of these is selected, and the row only has a frame. So has a still one.
         const bool current = view->first_row + i == view->selected;
-        const bool selected = current && !row->controls;
+        const bool selected = current && !row->controls && !row->still;
         const uint32_t soft = selected ? UI_SELECTED_SOFT : UI_SOFT;
         int right = r.x + r.width - 28 - (int)textWidth(row->note, 22);
         for (unsigned j = UiControl_Count; j-- > 0;)

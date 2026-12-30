@@ -15,6 +15,7 @@
 #define MAX_CATALOG_SOURCES 16
 /// With the apps.
 #define MAX_CATALOG_PLUGINS 32
+#define MAX_CATALOG_TIPS 48
 #define MAX_CATALOG_PLACES 8
 /// Below the SD card's root.
 #define APPS_FOLDER "switch/"
@@ -41,12 +42,22 @@ typedef struct {
     char warning[240]; ///< Before it is installed, or empty.
 } CatalogPlugin;
 
+/// A line about an app or a plugin for the user, such as where it has a setting.
+typedef struct {
+    char name[40];   ///< The title of what it is about: also Sphaira or Ultrahand.
+    char title[40];
+    char text[128];  ///< Without a period at the end.
+    char plugin[PLUGIN_NAME_SIZE]; ///< Also say whether this one is installed. Or empty.
+} CatalogTip;
+
 typedef struct {
     bool known; ///< Without it, the lists are empty.
     CatalogSource sources[MAX_CATALOG_SOURCES];
     unsigned source_count;
     CatalogPlugin plugins[MAX_CATALOG_PLUGINS]; ///< The apps first.
     unsigned plugin_count;
+    CatalogTip tips[MAX_CATALOG_TIPS];
+    unsigned tip_count;
 } Catalog;
 
 /// Only downloads it. text has CATALOG_SIZE.

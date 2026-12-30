@@ -8,7 +8,6 @@
 #include "install.h"
 #include "plugins.h"
 
-#define MENU_FILE "switch/.overlays/ovlmenu.ovl"
 #define RELOAD_FOLDER "switch/Ultrahand-Reload"
 #define PLUGIN_FOLDER "kaihen/plugins/" ULTRAHAND_PLUGIN "/"
 #define PLUGIN_FILE PLUGIN_FOLDER ULTRAHAND_PLUGIN ".nso"
@@ -28,8 +27,8 @@ static bool isMenu(const char* path) {
 
 bool ultrahandInstalled(char version[APP_VERSION_SIZE]) {
     version[0] = '\0';
-    if (!isMenu(SD_ROOT "/" MENU_FILE) || !pluginExists(ULTRAHAND_PLUGIN)) return false;
-    readAppVersion(SD_ROOT "/" MENU_FILE, version);
+    if (!isMenu(SD_ROOT "/" ULTRAHAND_MENU) || !pluginExists(ULTRAHAND_PLUGIN)) return false;
+    readAppVersion(SD_ROOT "/" ULTRAHAND_MENU, version);
     return true;
 }
 
@@ -37,8 +36,8 @@ bool ultrahandDelete(void) {
     if (!pluginDelete(ULTRAHAND_PLUGIN)) return false;
     unlink(SD_ROOT "/" RELOAD_FOLDER "/Ultrahand-Reload.nro");
     rmdir(SD_ROOT "/" RELOAD_FOLDER);
-    unlink(SD_ROOT "/" MENU_FILE);
-    return !fileExists(SD_ROOT "/" MENU_FILE);
+    unlink(SD_ROOT "/" ULTRAHAND_MENU);
+    return !fileExists(SD_ROOT "/" ULTRAHAND_MENU);
 }
 
 typedef struct {
@@ -62,7 +61,7 @@ static bool isIn(const char* name, const char* const* starts) {
 static const char* place(void* context, const char* name, const FileList* files) {
     static const char* const Own[] = {"config/ultrahand/assets/", "config/ultrahand/lang/",
         "config/ultrahand/themes/", "config/ultrahand/wallpapers/", "config/ultrahand/.sounds/",
-        SOUNDS_FOLDER, MENU_FILE, RELOAD_FOLDER "/", NULL};
+        SOUNDS_FOLDER, ULTRAHAND_MENU, RELOAD_FOLDER "/", NULL};
     static const char* const Shared[] = {"config/ultrahand/", "config/" ULTRAHAND_PLUGIN "/",
         "switch/.overlays/", "switch/.packages/", PLUGIN_FOLDER, NULL};
     Unpacking* unpacking = context;
@@ -118,13 +117,13 @@ bool ultrahandInstall(const KnownRelease* release, UpdateProgress progress,
             snprintf(error, error_size, "The release could not be unpacked. The SD card is full, or "
                      "the zip has files that this app does not know.");
     }
-    if (ok && (!isMenu(NEW_FOLDER "/" MENU_FILE) || !hasFile(&files, unpacking.plugin))) {
+    if (ok && (!isMenu(NEW_FOLDER "/" ULTRAHAND_MENU) || !hasFile(&files, unpacking.plugin))) {
         snprintf(error, error_size, "The zip is not Ultrahand for Switch 2.");
         ok = false;
     }
     if (ok) {
         // Its version counts: after a power cut the update is offered again.
-        installLast(&files, files.count, MENU_FILE);
+        installLast(&files, files.count, ULTRAHAND_MENU);
         before_install();
         ok = installFiles(&files, files.count, progress);
         if (!ok)

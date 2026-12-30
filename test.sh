@@ -1409,6 +1409,10 @@ make_sphaira app sd/hbmenu.nro nx-hbmenu 3.6.1 0
 cp sd/hbmenu.nro menu-before
 cp $app app-before
 run "is not the menu yet" 'other locked 0 error ""' menu which
+details() {
+    run "$1" "$2" known "$3" details
+}
+details "shows where it is" 'About: A homebrew menu with a file manager, by ITotalJustice and NaGaa95 []~Installed at: /switch/sphaira/sphaira.nro [1.1.10]~Homebrew menu: hbmenu opens. Press here to open Sphaira in its place [Off] menu off button~Release notes: Of the latest release, and a QR code for its page on GitHub [Open] notes button~' switch/sphaira
 run "becomes the menu" 'changed sphaira locked 1 error ""' menu on
 cmp $app sd/hbmenu.nro
 cmp menu-before sd/switch/hbmenu.nro
@@ -1418,6 +1422,10 @@ echo "ok: and makes no settings for it"
 mkdir -p sd/config/sphaira/themes
 echo mine > $settings
 run "knows that it was opened" 'sphaira opened locked 0' menu which
+details "shows that it is the menu" '[1.1.10]~Homebrew menu: Sphaira opens in place of hbmenu. Press here to put hbmenu back [On] menu on button~Release' switch/sphaira
+mv $app app-aside
+details "and when only that is there" "[]~Its app is missing: Only its copy that is your homebrew menu is there, /hbmenu.nro. Install puts the app back []~Homebrew menu: Sphaira opens in place of hbmenu. Press here to put hbmenu back [On] menu on button~Release" switch/sphaira
+mv app-aside $app
 run "knows that it is the menu" 'It is your homebrew menu | It is your homebrew menu | The app. hbmenu is' known switch/sphaira texts
 rm $sp/1.1.10.sphaira.zip
 make_sphaira zip $sp/1.1.11.sphaira.zip 1.1.11
@@ -1445,6 +1453,7 @@ run "deletes it" deleted known switch/sphaira delete
 cmp menu-before sd/hbmenu.nro
 [ "$(cat $settings) $(cat sd/switch/sphaira/mine)" = "mine mine" ]
 echo "ok: but nothing of the user's"
+details "shows where it would be" '[]~Not installed: It goes to /switch/sphaira/sphaira.nro []~Release' switch/sphaira
 run "cannot be the menu then" 'not changed other opened locked 0 error "Sphaira is not installed' menu on
 rm sd/switch/sphaira/mine
 sphaira "installs it again" 'none  result 3' install
@@ -1637,6 +1646,29 @@ EOF
 echo "ok: leaves out $n kinds of bad apps"
 cp catalog.apps $folder/catalog.json
 catalog "gets the apps again" 'known new plugins 4 sources 0' $server_url
+# Tips for the screen behind Info. The test has room for 8 rows.
+python3 - catalog.apps > $folder/catalog.json <<'EOF'
+import json, sys
+catalog = json.load(open(sys.argv[1]))
+tip = {"for": "good app", "title": "Tip", "text": "Do this"}
+catalog["tips"] = [tip, {**tip, "title": "Plugin", "plugin": "good"}, 5, {}, {**tip, "text": ""},
+                   {**tip, "title": "t" * 40}, {**tip, "text": "a\nb"}, {**tip, "plugin": 5},
+                   {**tip, "for": "Tool", "title": "Of Tool"}] + [{**tip, "for": "Plain"}] * 60
+print(json.dumps(catalog))
+EOF
+catalog "gets tips" 'known new plugins 4 sources 0' $server_url
+details "shows an app's tips" '[]~Not installed: It goes to /switch/good/good.nro []~Tip: Do this []~Plugin: Do this [Not installed]~Release notes: ' switch/good
+mkdir -p "$plugins/good"
+echo "NSO0 plugin" > "$plugins/good/good.nso"
+details "and whether its plugin is installed" 'Plugin: Do this [Installed]~Release notes: ' switch/good
+details "and where a plugin is" 'About: x, by A []~Installed at: /kaihen/plugins/good []~Release notes: ' good
+rm -r "$plugins/good"
+details "and those of one in /switch" '[]~Not installed: It goes to /switch/Tool-S2.nro []~Of Tool: Do this []~Release notes: ' switch/Tool-S2.nro
+result=$(./test known switch/plain details | tr '~' '\n' | grep -c .)
+[ "$result" = 8 ] || { echo "FAILED: $result rows"; exit 1; }
+details "and no more than fit" 'Tip: Do this []~Release notes: Of the latest release, and a QR code for its page on GitHub [Open] notes button~' switch/plain
+cp catalog.apps $folder/catalog.json
+catalog "gets a list without tips" 'known new plugins 4 sources 0' $server_url
 good=release/Someone/good
 app=sd/switch/good/good.nro
 mkdir -p $good

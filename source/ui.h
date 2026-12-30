@@ -47,7 +47,7 @@
 /// What a row of UiScreen_List can have at its right, in this order.
 typedef enum {
     UiControl_Choose,  ///< A button, only beside UiControl_Info.
-    UiControl_Info,    ///< A button for UiScreen_Info.
+    UiControl_Info,    ///< A button for what is known about it.
     UiControl_Update,  ///< A button that installs or updates.
     UiControl_Run,     ///< A button that starts or stops a plugin, or opens an app.
     UiControl_Restart,
@@ -67,6 +67,7 @@ typedef struct {
     bool runs;         ///< UiControl_Run stops it.
     bool opens;        ///< UiControl_Run opens it.
     bool on;           ///< UiControl_Switch
+    bool still;        ///< Without controls: nothing happens when it is pressed.
     const char* section; ///< The heading above it, when another part of the list begins, or null.
 } UiRow;
 

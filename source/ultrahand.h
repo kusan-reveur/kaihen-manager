@@ -6,6 +6,8 @@
 #include "known.h"
 
 #define ULTRAHAND_PLUGIN "nx-ovlloader"
+/// Below the SD card's root.
+#define ULTRAHAND_MENU "switch/.overlays/ovlmenu.ovl"
 /// How to open it, unless the user has changed that in its settings.
 #define ULTRAHAND_OPEN "ZL + ZR + Down, or hold the C button"
 

@@ -90,7 +90,7 @@ static bool readPlaces(json_object* entry, CatalogPlugin* plugin) {
 static bool readPlugin(json_object* entry, bool app, CatalogPlugin* plugin) {
     char name[PLUGIN_NAME_SIZE];
     const size_t size = sizeof(name) - (app ? strlen(APPS_FOLDER) : 0);
-    // An app that is one file in /switch. Versions of this app before 3.3.1 ignore these.
+    // An app that is one file in /switch. Versions of this app before 3.4.0 ignore these.
     const bool single = app && !json_object_object_get_ex(entry, "app", NULL);
     const char* key = single ? "nro" : app ? "app" : "plugin";
     if (!readLine(entry, key, false, name, size) || *name == '.' ||
@@ -140,6 +140,13 @@ static void readPlugins(json_object* array, bool app, Catalog* catalog) {
     }
 }
 
+static bool readTip(json_object* entry, CatalogTip* tip) {
+    return readLine(entry, "for", false, tip->name, sizeof(tip->name)) &&
+        readLine(entry, "title", false, tip->title, sizeof(tip->title)) &&
+        readLine(entry, "text", false, tip->text, sizeof(tip->text)) &&
+        readLine(entry, "plugin", true, tip->plugin, sizeof(tip->plugin));
+}
+
 /// Other keys can be for later versions of the app, or for other programs.
 static bool parse(const char* text, Catalog* catalog) {
     memset(catalog, 0, sizeof(*catalog));
@@ -157,6 +164,14 @@ static bool parse(const char* text, Catalog* catalog) {
     // Versions of this app before 3.2.0 ignore the apps.
     readPlugins(catalog->known ? getArray(root, "apps") : NULL, true, catalog);
     readPlugins(catalog->known ? getArray(root, "plugins") : NULL, false, catalog);
+    // Versions of this app before 3.4.0 ignore the tips.
+    json_object* tips = catalog->known ? getArray(root, "tips") : NULL;
+    const size_t tip_count = tips ? json_object_array_length(tips) : 0;
+    for (size_t i = 0; i < tip_count && catalog->tip_count < MAX_CATALOG_TIPS; i++) {
+        CatalogTip tip = {0};
+        if (readTip(json_object_array_get_idx(tips, i), &tip))
+            catalog->tips[catalog->tip_count++] = tip;
+    }
     if (root) json_object_put(root);
     return catalog->known;
 }

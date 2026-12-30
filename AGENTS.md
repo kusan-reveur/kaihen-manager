@@ -22,6 +22,7 @@ Write decisions and their reasons here, not who asked for them or when.
 - `source/listed.c`: installs and deletes the plugins of the catalog
 - `source/apps.c`: the same for its homebrew apps
 - `source/ultrahand.c`: what is special about Ultrahand
+- `source/details.c`: the rows of the screen behind Info
 - `source/qr.c`: makes QR codes for web addresses
 - `source/install.c`: unpacks a zip and puts files in place, for kaiHEN and these plugins
 - `source/files.c`, `source/paths.h`: files and paths that several of these use
@@ -231,7 +232,7 @@ Write decisions and their reasons here, not who asked for them or when.
   offered again and again. Versions of this app before 3.2.0 ignore `apps`; 3.1.0 was tried.
 - An entry with `nro` in the place of `app` is one file in /switch, `/switch/NRO`, and is called
   `switch/NRO` (`appFile`). That is for an app whose own instructions say so: then one that the user has
-  copied there is known, and there is no second one. Versions before 3.3.1 ignore such entries.
+  copied there is known, and there is no second one. Versions before 3.4.0 ignore such entries.
 - Each app and plugin has one place. Looking for apps in other places too, and a button that moves
   them, were tried and taken out again: too complicated for what they give.
 - Apps have an Open button where plugins have Start and Stop (`UiRow.opens`). hbmenu's loader opens
@@ -259,8 +260,9 @@ Write decisions and their reasons here, not who asked for them or when.
 - Without a menu that starts, no homebrew opens, not even this app. So the app asks before, only
   after the first installation and at the switch, and begins on "Not now" with a warning when Sphaira
   was never opened: it makes `/config/sphaira/themes` when it is. hbmenu must be there or put aside.
-- With only `/hbmenu.nro`, and `/switch/sphaira/` deleted by the user, the row says that it is not
-  installed, and has no switch. Install puts the app back and replaces the menu's copy too.
+- With only `/hbmenu.nro`, and `/switch/sphaira/` deleted by the user, it counts as not installed: the
+  row and the screen behind Info say that its app is missing. Install puts the app back and replaces
+  the menu's copy too.
 - An update replaces both copies. Deleting it puts hbmenu back first. Restoring a backup never
   changes from one menu to the other.
 - Its store shows the catalog of Brewstore (`HerXayah/brewstore-repo`). On 2026-12-30 that offered
@@ -349,6 +351,18 @@ Write decisions and their reasons here, not who asked for them or when.
 - It and SeedSwap's plugin `seedswap-sig` change the same code in the FS process, so only the one that
   starts first works. That stays until the console restarts, also after one of them is stopped or
   deleted. This was seen on a console.
+
+## The screen behind Info
+
+- For an app or a plugin, Info opens a list of rows (`List_Details`, `source/details.c`): what it is,
+  where it is, tips, and the release notes, which are the page below. Only rows without
+  `UiRow.still` do something. `showApps` goes back to this screen or to the list, whichever was open.
+- The tips are the catalog's `tips`, so that one can change without a release of this app. Versions
+  before 3.4.0 ignore them. They say where another app has a setting, by its own menu's words: look
+  these up in its source before you write one.
+- **No switches for other apps' settings**, such as Sphaira's NXlink or SW2Transfer's background
+  plugin: these would need code for each app, and break when that app changes its files. The one for
+  the homebrew menu only copies files, and works too when Sphaira's own app is gone.
 
 ## The Info page
 
@@ -494,10 +508,10 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 
 ## State
 
-- `main` is 3.3.1, which is not released. It adds apps that are one file in /switch (`nro` in the
-  catalog), which Civ-Autoloader needs: older versions do not show it. With the release, put
-  Civ-Autoloader into the README's list of what the app does, and take over the new
-  `screenshots/menu.png`.
+- `main` is 3.4.0, which is not released. It adds the screen behind Info with tips, and apps that are
+  one file in /switch (`nro` in the catalog), which Civ-Autoloader needs: older versions do not show
+  it. With the release, put Civ-Autoloader and Info into the README's list of what the app does, and
+  take over the new `screenshots/menu.png`.
 - The latest release is 3.3.0. It has the Open button for apps, and the note about the autoloader.
   Whether Open works on a console is not known yet.
 - 3.2.1 exits with + from every screen, but not while the worker thread runs, as it may be replacing

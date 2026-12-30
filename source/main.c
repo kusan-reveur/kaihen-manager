@@ -10,6 +10,7 @@
 #include <kaihen.h>
 #include "blacklist.h"
 #include "catalog.h"
+#include "details.h"
 #include "http.h"
 #include "known.h"
 #include "listed.h"
@@ -62,7 +63,7 @@ static enum {
     Job_InstallKnown, Job_LoadInfo, Job_SwitchMenu
 } g_job;
 typedef enum {
-    List_None, List_Releases, List_Sources, List_Zips, List_Backups, List_Plugins
+    List_None, List_Releases, List_Sources, List_Zips, List_Backups, List_Plugins, List_Details
 } List;
 static UpdateInfo g_info;
 /// The release to install: the latest one, or what the user chose.
@@ -1102,6 +1103,12 @@ static const Plugin* g_row_plugins[MAX_ROWS];
 static int g_row_states[MAX_ROWS];
 /// The plugin whose row was used last.
 static char g_list_plugin[PLUGIN_NAME_SIZE];
+/// The screen about g_known, which Info opens, and where the list was before.
+static struct {
+    bool open;
+    unsigned row, first_row;
+    Detail what[MAX_ROWS];
+} g_details;
 
 static void fillPlugin(UiRow* row, const Plugin* plugin, int state) {
     if (!row->title[0]) {
@@ -1143,7 +1150,9 @@ static void fillKnown(UiRow* rows, unsigned at, Known known, bool installed, con
     UiRow* row = &rows[at];
     snprintf(row->title, sizeof(row->title), "%s", plugin->title);
     snprintf(row->note, sizeof(row->note), "%s", version);
-    snprintf(row->text, sizeof(row->text), "%s", installed ? plugin->hint : plugin->about);
+    snprintf(row->text, sizeof(row->text), "%s", installed ? plugin->hint :
+             known == KNOWN_SPHAIRA && sphairaIsMenu() ? "It is your menu, but its app is missing"
+             : plugin->about);
     snprintf(row->button, sizeof(row->button), installed ? "Update" : "Install");
     row->controls = 1u << UiControl_Info | 1u << UiControl_Update;
     if (installed && plugin->app) row->controls |= 1u << UiControl_Delete;
@@ -1237,6 +1246,10 @@ static void showList(UiView* view, List list) {
         view->row_count = fillPlugins(rows);
         snprintf(title, sizeof(title), "Apps and plugins managed by KaiHEN Manager");
         view->footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card.";
+    } else if (list == List_Details) {
+        knownLoad(); // Sphaira may be the menu now, or no longer.
+        view->row_count = detailsFill(g_known, rows, g_details.what, MAX_ROWS);
+        snprintf(title, sizeof(title), "%s", knownPlugin(g_known)->title);
     } else {
         view->row_count = fillZips(rows);
         snprintf(title, sizeof(title), "Choose a version to install");
@@ -1274,6 +1287,17 @@ static void showAgain(UiView* view, List list, unsigned row) {
     showList(view, list);
     view->first_row = first_row;
     view->selected = row;
+}
+
+/// The list of apps and plugins again, or the screen that Info has opened from it.
+static List showApps(UiView* view, unsigned row) {
+    if (!g_details.open) {
+        showPlugins(view, row);
+        return List_Plugins;
+    }
+    showList(view, List_Details);
+    selectRow(view, g_details.row);
+    return List_Details;
 }
 
 /// Moves between the controls of the selected row. Returns whether one was pressed: a
@@ -1493,6 +1517,18 @@ static void openNext(const char* path) {
     if (envHasNextLoad()) envSetNextLoad(path, argument);
 }
 
+/// Makes Sphaira the homebrew menu, after a question, or puts hbmenu back.
+static void pressMenuSwitch(UiView* view, Thread* thread, bool on) {
+    g_sphaira_menu = on;
+    if (on) {
+        askAboutMenu(view);
+    } else if (startWorker(thread, Job_SwitchMenu)) {
+        appletSetAutoSleepDisabled(true);
+        view->footer = NULL;
+        view->screen = UiScreen_Busy;
+    }
+}
+
 static void runScreen(Framebuffer* framebuffer) {
     static char installed[96];
     static WorkerState worker;
@@ -1644,7 +1680,11 @@ static void runScreen(Framebuffer* framebuffer) {
             if (view.selected < view.first_row) view.first_row = view.selected;
             if (view.selected >= view.first_row + UI_LIST_ROWS)
                 view.first_row = view.selected - UI_LIST_ROWS + 1;
-            if (down & HidNpadButton_B) {
+            if ((down & HidNpadButton_B) && list == List_Details) {
+                g_details.open = false;
+                view.first_row = g_details.first_row;
+                list = showApps(&view, list_row);
+            } else if (down & HidNpadButton_B) {
                 showMenu(&view, list == List_Zips ? Job_FindZip :
                          list == List_Sources ? Job_ChooseSource :
                          list == List_Plugins ? Job_ListPlugins :
@@ -1658,10 +1698,14 @@ static void runScreen(Framebuffer* framebuffer) {
                 if (!pressControl(&view, down, tapped_control)) {
                     // Nothing to do.
                 } else if (view.control == UiControl_Info || view.control == UiControl_Update) {
-                    const bool info = view.control == UiControl_Info;
                     g_known = (Known)g_row_known[row];
-                    if (info) chooseInfo(g_row_known[row], knownPlugin(g_known)->repository);
-                    if (startWorker(&thread, info ? Job_LoadInfo : Job_CheckKnown)) {
+                    if (view.control == UiControl_Info) {
+                        g_details.open = true;
+                        g_details.row = 0;
+                        g_details.first_row = view.first_row;
+                        list = List_Details;
+                        showList(&view, list);
+                    } else if (startWorker(&thread, Job_CheckKnown)) {
                         appletSetAutoSleepDisabled(true);
                         view.footer = NULL;
                         view.screen = UiScreen_Busy;
@@ -1671,15 +1715,8 @@ static void runScreen(Framebuffer* framebuffer) {
                     offered = Job_DeletePlugin;
                     askAboutPlugin(&view);
                 } else if (view.control == UiControl_Switch && !g_row_plugins[row]) {
-                    g_sphaira_menu = !g_rows[row].on;
-                    if (g_sphaira_menu) {
-                        offered = Job_SwitchMenu;
-                        askAboutMenu(&view);
-                    } else if (startWorker(&thread, Job_SwitchMenu)) {
-                        appletSetAutoSleepDisabled(true);
-                        view.footer = NULL;
-                        view.screen = UiScreen_Busy;
-                    }
+                    offered = Job_SwitchMenu;
+                    pressMenuSwitch(&view, &thread, !g_rows[row].on);
                 } else if (view.control == UiControl_Switch) {
                     if (pluginSetAutomatic(g_row_plugins[row]->name,
                                            !g_row_plugins[row]->automatic, error,
@@ -1710,6 +1747,19 @@ static void runScreen(Framebuffer* framebuffer) {
                         staying.hint = "Please wait.";
                         stays = true;
                         view.footer = NULL;
+                        view.screen = UiScreen_Busy;
+                    }
+                }
+            } else if (list == List_Details) {
+                g_details.row = view.selected;
+                const Detail what = pressed ? g_details.what[view.selected] : Detail_None;
+                if (what == Detail_Menu) {
+                    offered = Job_SwitchMenu;
+                    pressMenuSwitch(&view, &thread, !g_rows[view.selected].on);
+                } else if (what == Detail_Notes) {
+                    chooseInfo((int)g_known, knownPlugin(g_known)->repository);
+                    if (startWorker(&thread, Job_LoadInfo)) {
+                        appletSetAutoSleepDisabled(true);
                         view.screen = UiScreen_Busy;
                     }
                 }
@@ -1762,9 +1812,8 @@ static void runScreen(Framebuffer* framebuffer) {
             }
         } else if (view.screen == UiScreen_Info) {
             if (pressed || (down & HidNpadButton_B)) {
-                list = plugins ? List_Plugins : List_Sources;
-                if (plugins) showPlugins(&view, list_row);
-                else showAgain(&view, list, list_row);
+                list = plugins ? showApps(&view, list_row) : List_Sources;
+                if (!plugins) showAgain(&view, list, list_row);
             }
         } else if (view.screen == UiScreen_Offer) {
             if (down & HidNpadButton_AnyLeft) view.selected = 0;
@@ -1774,8 +1823,7 @@ static void runScreen(Framebuffer* framebuffer) {
             g_delete_zip = view.selected == 1;
             const bool cancel = (down & HidNpadButton_B) || (pressed && !zip && view.selected);
             if (cancel && plugins) {
-                list = List_Plugins;
-                showPlugins(&view, list_row);
+                list = showApps(&view, list_row);
             } else if (cancel && list != List_None) {
                 showAgain(&view, list, list_row);
             } else if (cancel) {
@@ -1796,8 +1844,7 @@ static void runScreen(Framebuffer* framebuffer) {
                 break;
             }
             if (plugins) {
-                list = List_Plugins;
-                showPlugins(&view, list_row);
+                list = showApps(&view, list_row);
             } else {
                 readInstalled(installed, sizeof(installed));
                 showMenu(&view, 0);
@@ -1858,7 +1905,7 @@ static void runScreen(Framebuffer* framebuffer) {
                           offered == Job_LoadInfo ? g_info_page.notes :
                           offered == Job_Install ? g_release.notes : "");
                 list = (List)worker.list;
-                if (list == List_Plugins) showPlugins(&view, list_row);
+                if (list == List_Plugins) list = showApps(&view, list_row);
                 else if (list != List_None) showList(&view, list);
                 if (offered == Job_DeleteBackup || offered == Job_DeleteZip) selectRow(&view, list_row);
             }
