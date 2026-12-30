@@ -244,6 +244,9 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   source of 2.2.2 and kaiHEN 1.0.0, it looks for `/kaihen/plugins/sw2transfer.nso`, which kaiHEN
   moves into a folder: it then takes its plugin for not installed, and cannot delete it. The row of
   the plugin in this app can.
+- The owner used it on 2026-12-30 after the release of 3.2.0: uploads work in Chrome, but in Safari
+  they stop after 1 to 2 seconds. That is not from this app. The page of 2.2.2 worked in WebKit against
+  a made-up server here, also with 400 MB, so it needs the real console. Nobody had reported it.
 - `ItsNerisma/sw2-webfile-manager` was looked at first, and not taken: a plugin that is always on,
   without a password, two days old then, and it changes code of the FS process, as Home Tiles did.
   Sphaira has FTP and MTP too, in its menu under Network, both off at first.
