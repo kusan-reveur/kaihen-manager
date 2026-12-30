@@ -33,8 +33,8 @@ You need a Switch 2 that already runs kaiHEN: this app does not hack the console
 - **Installs other versions**, also older ones, or a release zip from the root of the SD card, which works offline.
 - **Forks:** choose the official kaiHEN, [SeanHeuc's](https://github.com/SeanHeuc/kaihen) or [Ben216k's](https://github.com/Ben216k/kaihen). To add your own, write its `OWNER/NAME` into `/config/kaihen-manager/sources.txt`.
 - **Plugins:** installs, updates, starts, stops and deletes them.
-- **[Sphaira](https://github.com/NaGaa95/sphaira):** installs and updates this homebrew menu. A switch makes it your menu, or puts hbmenu back.
-- **[SW2Transfer](https://github.com/Rodpad/SW2Transfer):** installs and updates this app, which sends files to and from a web browser on your network. Set a password in it. Uploads from Safari [stop after a few seconds](https://github.com/Rodpad/SW2Transfer/issues/5): use another browser.
+- **[Sphaira](https://github.com/NaGaa95/sphaira):** installs, updates and opens this homebrew menu. A switch makes it your menu, or puts hbmenu back.
+- **[SW2Transfer](https://github.com/Rodpad/SW2Transfer):** installs, updates and opens this app, which sends files to and from a web browser on your network. Set a password in it. Uploads from Safari [stop after a few seconds](https://github.com/Rodpad/SW2Transfer/issues/5): use another browser.
 - **Backups:** keeps your last three kaiHENs.
 - **Blacklist:** shows whether Nintendo's list on your console blocks the games that can start kaiHEN: SmileBASIC, Civ 7, Seedsow and Minecraft. If yours is blocked, do not restart the console.
 - **Updates itself.**
