@@ -337,14 +337,13 @@ Write decisions and their reasons here, not who asked for them or when.
 - On a console, v1.1.10-s2.3 started and ended again by itself soon after, and its log spoke of
   gaming-sdk.com, Discord's address for all its requests. Going back to v1.1.10-s2.2 with this app fixed
   that.
-- The likely cause is the stack. Since 1.0.0, kaiHEN starts a plugin as the `bsdsocket` program, with a main
-  stack of 8 KiB, if it was built with that libkaihen. One that needs more must call `pluginRunWithStack`
-  (kaiHEN's `libkaihen/PLUGINS.md`), and this one does not. In the file of s2.2, any request takes at least
-  9.7 KB: 3.7 KB up to `sendRequest`, and 6 KB for curl's own printf. s2.2 has no code for that start, so
-  kaiHEN falls back to the old one. That s2.3 has it is not proven, as its file was not looked at, but 1.0.0
-  came out between the two, and their sources differ only in how they read the docked state. Any other
-  plugin that is built again for 1.0.0 can fail in the same way.
-- It writes `/switchrpc_log.txt` anew at each start. Its repository takes no issues.
+- The cause is the stack. Since 1.0.0, kaiHEN starts a plugin as the `bsdsocket` program, with a main stack
+  of 8 KiB, if it was built with that libkaihen. One that needs more must call `pluginRunWithStack`
+  (kaiHEN's `libkaihen/PLUGINS.md`), and this one does not. By the files of both versions, a request takes
+  at least 9.5 KB: 3.7 KB up to `sendRequest`, and most of the rest for curl's own printf. s2.3 has the code
+  for that start (the command 0x4b480002). s2.2 has not, so kaiHEN falls back to the old one. No crash
+  report was looked at. Any other plugin that is built again for 1.0.0 can fail in the same way.
+- It writes `/switchrpc_log.txt` anew at each start. Its repository has its issues turned off.
 - It keeps settings and its login in `/config/switchrpc.ini` and `/config/switchrpc_token`. This app
   leaves them alone.
 
