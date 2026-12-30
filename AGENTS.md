@@ -19,6 +19,7 @@ Write decisions and their reasons here, not who asked for them or when.
 - `source/catalog.c`: gets, checks and keeps the catalog of forks, plugins and apps
 - `source/known.c`: the plugins that the app installs and updates, with their texts, and the
   check of their releases
+- `source/latest.c`: which of the installed ones have an update, for their list
 - `source/listed.c`: installs and deletes the plugins of the catalog
 - `source/apps.c`: the same for its homebrew apps
 - `source/ultrahand.c`: what is special about Ultrahand
@@ -398,6 +399,14 @@ Write decisions and their reasons here, not who asked for them or when.
   off as 90DNS's guide says for Switch 2. On 2026-12-29 both of its servers resolved GitHub's
   names and blocked Nintendo's.
 - Each start costs two of the 60 questions per hour that GitHub allows an address.
+- The list of apps and plugins has such a look of its own, `lookAppsMain` with `source/latest.c`, in
+  the same thread's place. It begins when the list opens, asks once about each installed one that
+  says its version, and keeps the answers until the app closes: one question each. Those without an
+  answer are asked about when the list opens again, or once a job that has stopped the look is done.
+- `latestAsk` works on copies, because the screen's thread can load the catalog and the rows again
+  meanwhile. It ends after two failures, so that an offline console does not wait for each.
+- A row with an update keeps its buttons where they are: whoever presses one just then must not hit
+  another. So the Update button stays without an update too, and asks again.
 - `notesRead` turns the Markdown into plain lines, with a mark before headings. `uiSetNotes`
   breaks them to the screen's width, and keeps pointers into the text. The notes are other
   people's text: nothing in them may reach the screen as a control character.
@@ -513,9 +522,9 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 
 ## State
 
-- `main` is 3.4.0, which is not released. It adds the screen behind Info with tips, and apps that are
-  one file in /switch (`nro` in the catalog), which Civ-Autoloader needs: older versions do not show
-  it. With the release, put Civ-Autoloader and Info into the README's list of what the app does, and
+- `main` is 3.4.0, which is not released. It adds the screen behind Info with tips, the look for
+  updates of apps and plugins when their list opens, and apps that are one file in /switch (`nro` in the catalog), which Civ-Autoloader needs: older versions do not show
+  it. With the release, put Civ-Autoloader, Info and that look into the README's list of what the app does, and
   take over the new `screenshots/menu.png`.
 - The latest release is 3.3.0. It has the Open button for apps, and the note about the autoloader.
   Whether Open works on a console is not known yet.

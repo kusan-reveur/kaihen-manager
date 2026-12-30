@@ -10,6 +10,7 @@
 #include "../source/details.h"
 #include "../source/files.h"
 #include "../source/http.h"
+#include "../source/latest.h"
 #include "../source/listed.h"
 #include "../source/manager.h"
 #include "../source/notes.h"
@@ -54,6 +55,12 @@ static void writeScreen(const char* path, UiView view) {
     fprintf(file, "P6 %d %d 255\n", UI_WIDTH, UI_HEIGHT);
     for (size_t i = 0; i < UI_WIDTH * UI_HEIGHT; i++) fwrite(&pixels[i], 1, 3, file);
     fclose(file);
+}
+
+static unsigned g_asks;
+
+static bool enoughAsked(void) {
+    return !g_asks || !g_asks--;
 }
 
 int main(int argc, char** argv) {
@@ -236,6 +243,25 @@ int main(int argc, char** argv) {
                before ? "has" : "none", old, result, release.version,
                release.prerelease ? " pre" : "", updateIsNumbered(),
                after ? "has" : "none", installed, g_before, error);
+        return 0;
+    }
+    // updates SERVER [COUNT]: which installed ones have an update, asked about COUNT at most
+    if ((argc == 3 || argc == 4) && !strcmp(argv[1], "updates")) {
+        const unsigned count = knownLoad();
+        g_asks = argc == 4 ? (unsigned)atoi(argv[3]) : count;
+        printf("asks %u", latestPrepare(count));
+        latestAsk(argv[2], enoughAsked);
+        latestFinish();
+        for (Known known = 0; known < count; known++) {
+            char installed[KNOWN_VERSION_SIZE];
+            const char* version = "";
+            if (!knownInstalled(known, installed)) continue;
+            const UpdateResult result = latestResult(known, installed, &version);
+            printf(" | %s %s %s %s", knownPlugin(known)->title, installed,
+                   result == UpdateResult_Available ? "<" : result == UpdateResult_Current ? ">="
+                   : "?", version);
+        }
+        printf(" | then %u\n", latestPrepare(count));
         return 0;
     }
     // menu on|off|which: Sphaira as the homebrew menu
@@ -590,6 +616,19 @@ int main(int argc, char** argv) {
             .blacklist = &blocked, .row_count = 10, .title = "Apps and plugins managed by KaiHEN Manager", .selected = 8, .first_row = 5,
             .control = UiControl_Delete, .hint = "Please wait.",
             .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
+        static UiRow updates[5];
+        memcpy(updates, plugins, sizeof(updates));
+        updates[0].update = updates[2].update = true;
+        strcpy(updates[0].text, "1.1.10 is available");
+        strcpy(updates[2].text, "2.7.1 is available");
+        writeScreen("updates.ppm", (UiView){.screen = UiScreen_List, .rows = updates,
+            .blacklist = &blocked, .row_count = 5, .title = "Apps and plugins managed by KaiHEN Manager",
+            .control = UiControl_Info,
+            .footer = "2 updates are available. Put other plugins into " PLUGINS_FOLDER " on the SD card."});
+        writeScreen("updates2.ppm", (UiView){.screen = UiScreen_List, .rows = updates,
+            .blacklist = &blocked, .row_count = 5, .title = "Apps and plugins managed by KaiHEN Manager",
+            .selected = 2, .control = UiControl_Update,
+            .footer = "Checking for updates. Put other plugins into " PLUGINS_FOLDER " on the SD card."});
         static UiRow others[5] = {{"Sphaira", "", "", "",
              1u << UiControl_Info | 1u << UiControl_Update, "Install"},
             {"SW2Transfer", "", "", "File transfer with your web browser",

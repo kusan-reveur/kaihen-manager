@@ -113,12 +113,12 @@ bool listedInstalled(const char* plugin, char version[KNOWN_VERSION_SIZE]) {
     return true;
 }
 
-bool listedIsNewer(const char* plugin, const KnownRelease* release) {
+bool listedIsNewer(const char* plugin, const char* published, const char* sha256) {
     if (!pluginExists(plugin) || !readRecord(plugin, &g_record) || !isCurrent(plugin, &g_record))
         return true;
     // Versions have no rule. Its authors can also have replaced a release's file.
-    const int order = strcmp(release->published, g_record.published);
-    return order > 0 || (!order && strcmp(release->file.sha256, g_record.file_sha256));
+    const int order = strcmp(published, g_record.published);
+    return order > 0 || (!order && strcmp(sha256, g_record.file_sha256));
 }
 
 bool listedByThisApp(const char* plugin) {

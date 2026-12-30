@@ -119,14 +119,14 @@ static bool isNewer(const char* latest, const char* installed) {
     return false;
 }
 
-static bool readRelease(json_object* object, Known known, KnownRelease* release) {
+static bool readRelease(json_object* object, const char* file, KnownRelease* release) {
     json_object* files = githubFiles(object);
     const char* tag = githubText(object, "tag_name");
     if (tag[0] == 'v' && tag[1] >= '0' && tag[1] <= '9') tag++;
     if (!files || !*tag) return false;
     for (size_t i = 0; i < json_object_array_length(files); i++) {
         json_object* asset = json_object_array_get_idx(files, i);
-        if (!fits(g_plugins[known].file, githubText(asset, "name")) ||
+        if (!fits(file, githubText(asset, "name")) ||
             !githubReadFile(asset, MAX_FILE, &release->file)) continue;
         snprintf(release->version, sizeof(release->version), "%s", tag);
         snprintf(release->published, sizeof(release->published), "%s",
@@ -137,17 +137,13 @@ static bool readRelease(json_object* object, Known known, KnownRelease* release)
     return false;
 }
 
-UpdateResult knownCheck(const char* server, Known known, UpdateProgress progress,
-                        KnownRelease* release, char* error, size_t error_size) {
+bool knownFind(const char* server, const char* repository, const char* file,
+               KnownRelease* release, char* error, size_t error_size) {
     static KnownRelease found;
-    const char* repository = g_plugins[known].repository;
-    char installed[KNOWN_VERSION_SIZE], title[64];
     memset(release, 0, sizeof(*release));
-    snprintf(title, sizeof(title), "Looking for %s", g_plugins[known].title);
-    progress(title, repository, -1);
     // Not only the latest one: that can be for Switch 1 alone.
     json_object* root = githubAsk(server, repository, "releases?per_page=20", error, error_size);
-    if (!root) return UpdateResult_Failed;
+    if (!root) return false;
     const size_t count = json_object_is_type(root, json_type_array)
         ? json_object_array_length(root) : 0;
     for (size_t i = 0; i < count; i++) {
@@ -158,18 +154,31 @@ UpdateResult knownCheck(const char* server, Known known, UpdateProgress progress
             json_object_get_boolean(value);
         const bool better = !release->version[0] || (found.prerelease == release->prerelease
             ? strcmp(date, release->published) > 0 : release->prerelease);
-        if (!better || !readRelease(object, known, &found)) continue;
+        if (!better || !readRelease(object, file, &found)) continue;
         *release = found;
     }
     json_object_put(root);
-    if (!release->version[0]) {
+    if (!release->version[0])
         snprintf(error, error_size, "No release of %s has files for Switch 2 that can be "
                  "installed.", repository);
-        return UpdateResult_Failed;
-    }
+    return release->version[0] != '\0';
+}
+
+bool knownIsNewer(Known known, const char* version, const char* published, const char* sha256) {
     const KnownPlugin* plugin = &g_plugins[known];
-    const bool newer = plugin->listed && !plugin->app ? listedIsNewer(plugin->plugin, release)
-        : !knownInstalled(known, installed) || !installed[0] ||
-          isNewer(release->version, installed);
-    return newer ? UpdateResult_Available : UpdateResult_Current;
+    char installed[KNOWN_VERSION_SIZE];
+    if (plugin->listed && !plugin->app) return listedIsNewer(plugin->plugin, published, sha256);
+    return !knownInstalled(known, installed) || !installed[0] || isNewer(version, installed);
+}
+
+UpdateResult knownCheck(const char* server, Known known, UpdateProgress progress,
+                        KnownRelease* release, char* error, size_t error_size) {
+    const KnownPlugin* plugin = &g_plugins[known];
+    char title[64];
+    snprintf(title, sizeof(title), "Looking for %s", plugin->title);
+    progress(title, plugin->repository, -1);
+    if (!knownFind(server, plugin->repository, plugin->file, release, error, error_size))
+        return UpdateResult_Failed;
+    return knownIsNewer(known, release->version, release->published, release->file.sha256)
+        ? UpdateResult_Available : UpdateResult_Current;
 }

@@ -17,7 +17,9 @@ mkdir -p release sd/kaihen/bin/hen sd/kaihen/plugins sd/switch
 python3 "$here/tests/test_server.py" make-release "$official" 1.0.2 release > /dev/null
 python3 "$here/tests/test_server.py" serve release 18099 > /dev/null 2>&1 &
 server=$!
-trap 'kill $server; rm -rf "$work"' EXIT
+# An old shell ends with 0 when a variable is not set.
+finished=
+trap 'kill $server; rm -rf "$work"; [ "$finished" ] || exit 1' EXIT
 sleep 1
 
 reset() {
@@ -1738,6 +1740,23 @@ cmp release/t/tool/Tool-S2.nro sd/switch/Tool-S2.nro
 tool "opens it there" 'sd/switch/Tool-S2.nro there' program
 python3 "$here/tests/sphaira.py" app sd/switch/Tool-S2.nro Tool 1.0.0 2
 tool "knows one that the user has copied" 'has 1.0.0 result 2 version 1.1.0' $server_url
+# Those installed, all at once.
+good_app v2.2.10 2.2.10 2
+mkdir -p sd/switch/good
+cp $good/good-v2.2.10.nro $app
+updates() {
+    run "$1" "$2" updates "$3" ${4:+"$4"}
+}
+updates "looks for all updates at once" 'asks 2 | Good App 2.2.10 >= 2.2.10 | Tool 1.0.0 < 1.1.0 | then 0' $server_url
+mkdir sd/switch/plain
+python3 "$here/tests/sphaira.py" app sd/switch/plain/plain.nro Plain 1.0.0 2
+updates "also when one has no releases" 'asks 3 | Good App 2.2.10 >= 2.2.10 | Plain 1.0.0 ?  | Tool 1.0.0 < 1.1.0 | then 1' $server_url
+updates "stops when it shall, and asks for the rest later" 'asks 3 | Good App 2.2.10 >= 2.2.10 | Plain 1.0.0 ?  | Tool 1.0.0 ?  | then 2' $server_url 1
+mv $good good-aside
+updates "stops when two have no answer" 'asks 3 | Good App 2.2.10 ?  | Plain 1.0.0 ?  | Tool 1.0.0 ?  | then 3' $server_url
+mv good-aside $good
+updates "says nothing without a connection" 'asks 3 | Good App 2.2.10 ?  | Plain 1.0.0 ?  | Tool 1.0.0 ?  | then 3' http://127.0.0.1:1
+rm -r sd/switch/plain sd/switch/good
 tool "and updates it" 'has 1.0.0 result 3 version 1.1.0 numbered 1 now has 1.1.0 locked 1 error ""' $server_url install
 cmp release/t/tool/Tool-S2.nro sd/switch/Tool-S2.nro
 tool "and deletes it" deleted delete
@@ -1816,6 +1835,7 @@ known "installs a plugin of the catalog" 'none  result 3 version 1.1.10-s2.2 num
 result=$(card)
 check "with only the files that belong to it" "config/kaihen-manager/plugins/status.json kaihen/plugins/loose.nso kaihen/plugins/status/data/names.txt kaihen/plugins/status/status.nso kaihen/plugins/status/toolbox.json kaihen/plugins/zebra/zebra.nso switch/.overlays/status.ovl switch/status/old/help.txt switch/status/status.nro"
 known "knows that it is there" 'has 1.1.10-s2.2 result 1 version 1.1.10-s2.2' status
+updates "looks for updates of plugins too" 'asks 1 | Status 1.1.10-s2.2 >= 1.1.10-s2.2 | then 0' $server_url
 publish v1.1.9 202612280900
 known "does not go back to an older release" 'has 1.1.10-s2.2 result 1 version 1.1.10-s2.2' status
 touch -t 202612310900 $status/status-switch2-v1.1.9.zip
@@ -1829,6 +1849,11 @@ echo mine | tee "$plugins/status/toolbox.json" "$plugins/status/own.txt" sd/swit
     sd/switch/.overlays/other.ovl > /dev/null
 plugin "turns off its automatic start" done status off
 publish v1.1.10-s2.3 202612300900 kaihen/plugins/status/toolbox.json -switch/.overlays/status.ovl
+updates "and finds one" 'asks 1 | Status 1.1.10-s2.2 < 1.1.10-s2.3 | then 0' $server_url
+mkdir -p "$plugins/single"
+echo "NSO0 mine" > "$plugins/single/single.nso"
+updates "but asks for none whose version is unknown" 'asks 1 | Status 1.1.10-s2.2 < 1.1.10-s2.3 | Single  ?  | then 0' $server_url
+rm -r "$plugins/single"
 known "updates it, whatever its version is" 'has 1.1.10-s2.2 result 3 version 1.1.10-s2.3 numbered 1 now has 1.1.10-s2.3 locked 1 error ""' status install
 result=$(card)
 check "removes what the new one no longer has, and nothing of the user" "config/kaihen-manager/plugins/status.json kaihen/plugins/loose.nso kaihen/plugins/status/data/names.txt kaihen/plugins/status/flags/manual.flag kaihen/plugins/status/own.txt kaihen/plugins/status/status.nso kaihen/plugins/status/toolbox.json kaihen/plugins/zebra/zebra.nso switch/.overlays/other.ovl switch/status/own.txt switch/status/status.nro"
@@ -1887,4 +1912,5 @@ known "puts it where that one starts it" 'none  result 3 version 2.0 numbered 1 
 [ -f "$plugins/single.nso" ]
 flag_kaihen
 
+finished=1
 echo "All tests passed."

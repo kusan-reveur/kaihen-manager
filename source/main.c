@@ -13,6 +13,7 @@
 #include "details.h"
 #include "http.h"
 #include "known.h"
+#include "latest.h"
 #include "listed.h"
 #include "manager.h"
 #include "plugins.h"
@@ -117,6 +118,10 @@ static struct {
 static bool g_looking;
 /// It shall end soon. Under g_lock.
 static bool g_stop_looking;
+/// For the screen's thread: that thread asks about the apps and plugins, and nothing for the menu.
+static bool g_look_apps;
+/// And their list shall start that.
+static bool g_ask_apps;
 static Service g_hen;
 static Result g_hen_result;
 
@@ -215,6 +220,18 @@ static void lookMain(void* argument) {
     mutexUnlock(&g_lock);
 }
 
+/// The same for the list of apps and plugins.
+static void lookAppsMain(void* argument) {
+    (void)argument;
+    if (R_SUCCEEDED(socketInitializeDefault())) {
+        latestAsk(GITHUB_SERVER, mustStopLooking);
+        socketExit();
+    }
+    mutexLock(&g_lock);
+    g_looking = false;
+    mutexUnlock(&g_lock);
+}
+
 static Thread g_look_thread;
 static bool g_look_open;
 
@@ -226,14 +243,28 @@ static void closeLook(void) {
     g_look_open = false;
 }
 
-/// Closes the thread when it has ended, and takes over the catalog that it found. Only for
-/// the menu and the lists, while no worker thread runs. False when there was none.
+/// Closes the thread when it has ended, and takes over what it found. Only for the menu and the
+/// lists, while no worker thread runs. False when there was none.
 static bool finishLook(void) {
     if (!g_look_open || isLooking()) return false;
     closeLook();
     if (g_latest.catalog_new) catalogUpdate(g_latest.catalog);
     g_latest.catalog_new = false;
+    if (g_look_apps) {
+        latestFinish();
+        g_ask_apps = mustStopLooking(); // The rest.
+        g_look_apps = false;
+    }
     return true;
+}
+
+static void startLookThread(ThreadFunc entry) {
+    g_stop_looking = false;
+    g_looking = true;
+    g_look_open = R_SUCCEEDED(threadCreate(&g_look_thread, entry, NULL, NULL, 0x20000, 0x2c, -2));
+    if (g_look_open && R_SUCCEEDED(threadStart(&g_look_thread))) return;
+    if (g_look_open) threadClose(&g_look_thread);
+    g_look_open = g_looking = false;
 }
 
 /// Only after closeLook.
@@ -241,13 +272,15 @@ static void startLook(const char* source) {
     snprintf(g_latest.source, sizeof(g_latest.source), "%s", source);
     g_latest.release_known = false;
     g_latest.look_for_app = !g_latest.app_known;
-    g_stop_looking = false;
-    g_looking = true;
-    g_look_open = R_SUCCEEDED(threadCreate(&g_look_thread, lookMain, NULL, NULL, 0x20000, 0x2c,
-                                           -2));
-    if (g_look_open && R_SUCCEEDED(threadStart(&g_look_thread))) return;
-    if (g_look_open) threadClose(&g_look_thread);
-    g_look_open = g_looking = false;
+    startLookThread(lookMain);
+}
+
+/// The same for the installed apps and plugins that nothing is known about yet.
+static void startAppsLook(void) {
+    g_ask_apps = false;
+    if (!latestPrepare(knownLoad())) return;
+    startLookThread(lookAppsMain);
+    g_look_apps = g_look_open;
 }
 
 /// Before the program ends. hbmenu takes its memory back, so when the thread takes
@@ -739,11 +772,17 @@ static bool ultrahandFits(char* text, size_t size) {
     return false;
 }
 
+static UpdateResult checkKnown(Known known, char* error, size_t error_size) {
+    const UpdateResult result = knownCheck(GITHUB_SERVER, known, showProgress, &g_known_release,
+                                           error, error_size);
+    if (result != UpdateResult_Failed) latestRemember(known, &g_known_release);
+    return result;
+}
+
 static void checkForKnown(void) {
     const KnownPlugin* plugin = knownPlugin(g_known);
     char installed[KNOWN_VERSION_SIZE], title[96], text[640], warning[240];
-    switch (knownCheck(GITHUB_SERVER, g_known, showProgress, &g_known_release, text,
-                       sizeof(text))) {
+    switch (checkKnown(g_known, text, sizeof(text))) {
     case UpdateResult_Available: {
         const bool update = knownInstalled(g_known, installed);
         snprintf(warning, sizeof(warning), "%s", plugin->warning);
@@ -784,8 +823,7 @@ static void loadInfo(void) {
     char text[256], error[512] = "";
     bool found;
     if (known >= 0) {
-        found = knownCheck(GITHUB_SERVER, (Known)known, showProgress, &g_known_release, error,
-                           sizeof(error)) != UpdateResult_Failed;
+        found = checkKnown((Known)known, error, sizeof(error)) != UpdateResult_Failed;
         version = g_known_release.version;
         notes = g_known_release.notes;
     } else {
@@ -1101,6 +1139,8 @@ static UiRow g_rows[MAX_ROWS];
 static int g_row_known[MAX_ROWS];
 static const Plugin* g_row_plugins[MAX_ROWS];
 static int g_row_states[MAX_ROWS];
+/// How many of the installed ones that this app knows are asked about, and how many are not.
+static unsigned g_answered, g_unanswered;
 /// The plugin whose row was used last.
 static char g_list_plugin[PLUGIN_NAME_SIZE];
 /// The screen about g_known, which Info opens, and where the list was before.
@@ -1155,6 +1195,12 @@ static void fillKnown(UiRow* rows, unsigned at, Known known, bool installed, con
              : plugin->about);
     snprintf(row->button, sizeof(row->button), installed ? "Update" : "Install");
     row->controls = 1u << UiControl_Info | 1u << UiControl_Update;
+    const char* latest = "";
+    const UpdateResult result = latestResult(known, version, &latest);
+    if (installed && result == UpdateResult_Failed) g_unanswered++;
+    else if (installed) g_answered++;
+    row->update = installed && result == UpdateResult_Available;
+    if (row->update) snprintf(row->text, sizeof(row->text), "%s is available", latest);
     if (installed && plugin->app) row->controls |= 1u << UiControl_Delete;
     row->opens = installed && plugin->app && envHasNextLoad();
     if (row->opens) row->controls |= 1u << UiControl_Run;
@@ -1175,6 +1221,7 @@ static unsigned fillPlugins(UiRow* rows) {
     const unsigned known_count = knownLoad();
     unsigned count = 0;
     bool installed[MAX_KNOWN] = {false}; // In the rows' order.
+    g_answered = g_unanswered = 0;
     for (unsigned i = 0; i < 2 * known_count; i++) {
         const Known known = i % known_count;
         if (knownPlugin(known)->app != (i < known_count)) continue;
@@ -1201,6 +1248,21 @@ static unsigned fillPlugins(UiRow* rows) {
         fillPlugin(&rows[row], &plugins[i], g_row_states[row]);
     }
     return count;
+}
+
+/// What is known about updates, and what the list is not for. A failure is no news.
+static const char* pluginsFooter(const UiRow* rows, unsigned count) {
+    static char text[160];
+    char news[48] = "";
+    unsigned updates = 0;
+    for (unsigned i = 0; i < count; i++) updates += rows[i].update;
+    if (g_look_apps && isLooking()) strcpy(news, "Checking for updates. ");
+    else if (updates == 1) strcpy(news, "1 update is available. ");
+    else if (updates) snprintf(news, sizeof(news), "%u updates are available. ", updates);
+    else if (g_answered && !g_unanswered) strcpy(news, "No updates. ");
+    snprintf(text, sizeof(text), "%sPut other plugins into " PLUGINS_FOLDER " on the SD card.",
+             news);
+    return text;
 }
 
 /// The plugin that the next question and job are about. For an app it has no name.
@@ -1246,7 +1308,7 @@ static void showList(UiView* view, List list) {
     } else if (list == List_Plugins) {
         view->row_count = fillPlugins(rows);
         snprintf(title, sizeof(title), "Apps and plugins managed by KaiHEN Manager");
-        view->footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card.";
+        view->footer = pluginsFooter(rows, view->row_count);
     } else if (list == List_Details) {
         knownLoad(); // Sphaira may be the menu now, or no longer.
         detailsFill(g_known, &g_details.shown);
@@ -1318,7 +1380,7 @@ static void showLatest(UiView* view) {
     static char update[128], app[96];
     view->update = view->app_update = NULL;
     view->update_ready = view->app_update_ready = false;
-    if (isLooking()) {
+    if (isLooking() && !g_look_apps) {
         view->update = "Checking for an update";
         if (g_latest.look_for_app) view->app_update = view->update;
         return;
@@ -1655,7 +1717,7 @@ static void runScreen(Framebuffer* framebuffer) {
                 view.good = worker.exit_home = worker.new_app = false;
                 view.screen = UiScreen_Result;
             } else if (pressed && view.selected == Job_ListPlugins) {
-                plugins = true;
+                plugins = g_ask_apps = true;
                 list = List_Plugins;
                 view.control = UiControl_Run;
                 showList(&view, list);
@@ -1673,8 +1735,11 @@ static void runScreen(Framebuffer* framebuffer) {
             }
         } else if (view.screen == UiScreen_List) {
             // Whoever is quick opens the list before the catalog has come.
-            if (list == List_Plugins && finishLook()) {
+            if (list == List_Plugins && !isLooking() && (g_look_open || g_ask_apps) &&
+                !opening[0]) {
                 snprintf(g_list_plugin, sizeof(g_list_plugin), "%s", rowPlugin(view.selected));
+                finishLook();
+                if (g_ask_apps) startAppsLook();
                 showPlugins(&view, view.selected);
             }
             if ((down & HidNpadButton_AnyUp) && view.selected) view.selected--;
@@ -1793,7 +1858,7 @@ static void runScreen(Framebuffer* framebuffer) {
                     view.screen = UiScreen_Result;
                 } else {
                     showMenu(&view, Job_Check);
-                    look = isLooking() || !latestKnown(&view);
+                    look = (isLooking() && !g_look_apps) || !latestKnown(&view);
                 }
             } else if (pressed && list == List_Backups && !view.selected) {
                 if (startWorker(&thread, Job_Backup)) {

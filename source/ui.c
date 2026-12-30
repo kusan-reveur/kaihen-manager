@@ -600,7 +600,8 @@ static void drawControls(Rect r, const UiRow* row, unsigned selected) {
         if (i == selected)
             fillRect(button, 14, i == UiControl_Delete ? UI_DANGER : UI_SELECTED, 255);
         else if (i != UiControl_Switch)
-            fillRect(button, 14, UI_WHITE, 26);
+            fillRect(button, 14, i == UiControl_Update && row->update ? UI_GREEN : UI_WHITE,
+                     i == UiControl_Update && row->update ? 110 : 26);
         if (i == UiControl_Switch) {
             drawSwitch(middle - SWITCH_WIDTH / 2, button.y + 9, row->on);
         } else if (i == UiControl_Delete) {

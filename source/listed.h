@@ -12,7 +12,7 @@
 /// has replaced it since.
 bool listedInstalled(const char* plugin, char version[KNOWN_VERSION_SIZE]);
 /// Whether the release is not the installed one, or an older one.
-bool listedIsNewer(const char* plugin, const KnownRelease* release);
+bool listedIsNewer(const char* plugin, const char* published, const char* sha256);
 /// As knownInstall.
 bool listedInstall(const CatalogPlugin* plugin, const KnownRelease* release,
                    UpdateProgress progress, void (*before_install)(void), char* error,

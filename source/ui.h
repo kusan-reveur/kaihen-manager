@@ -69,6 +69,7 @@ typedef struct {
     bool opens;        ///< UiControl_Run opens it.
     bool on;           ///< UiControl_Switch
     bool toggles;      ///< Without controls: it is a switch, which shows `on`, not the note.
+    bool update;       ///< There is one: UiControl_Update stands out.
     const char* section; ///< The heading above it, when another part of the list begins, or null.
 } UiRow;
 

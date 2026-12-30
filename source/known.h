@@ -54,8 +54,13 @@ void knownProgram(Known known, char* path, size_t size);
 /// Whether all that it needs is there. The version is empty when nothing says it.
 bool knownInstalled(Known known, char version[KNOWN_VERSION_SIZE]);
 
-/// Asks for the newest release with the file: a prerelease only when no other one has
-/// it. Never UpdateResult_Installed.
+/// Asks for the newest release with the file: a prerelease only when no other one has it. Only
+/// asks, and needs nothing that knownLoad changes. False when there is none: error says why.
+bool knownFind(const char* server, const char* repository, const char* file,
+               KnownRelease* release, char* error, size_t error_size);
+/// Whether a release is newer than what is installed, or nothing is.
+bool knownIsNewer(Known known, const char* version, const char* published, const char* sha256);
+/// Both for one of them. Never UpdateResult_Installed.
 UpdateResult knownCheck(const char* server, Known known, UpdateProgress progress,
                         KnownRelease* release, char* error, size_t error_size);
 
