@@ -1436,6 +1436,10 @@ rm $sp/1.1.7.sphaira.zip
 make_sphaira zip $sp/1.1.10.sphaira.zip 1.1.10 without=config/sphaira/plugins/video.plugin
 sphaira "updates it, also without the video plugin" 'has 1.1.7 result 3 version 1.1.10 numbered 1 now has 1.1.10' install
 [ "$(cat sd/config/sphaira/config.ini) $(cat $video)" = "mine video 1.1.7" ]
+make_sphaira zip $sp/1.0.9.sphaira.zip 1.0.9
+touch -t 202612010900 $sp/1.0.9.sphaira.zip
+sphaira "lists no version from before the one for Switch 2" 'versions 1 [1.1.10 latest installed] error ""' versions
+rm $sp/1.0.9.sphaira.zip
 make_sphaira app $app sphaira 1.2.0 2
 sphaira "does not go back to an older one" 'has 1.2.0 result 1 version 1.1.10'
 for console in 0 1; do
@@ -1454,7 +1458,7 @@ run "is not the menu yet" 'other locked 0 error ""' menu which
 details() {
     run "$1" "$2" known "$3" details
 }
-details "shows where it is" 'About: A homebrew menu with a file manager, by ITotalJustice and NaGaa95~Version: 1.1.10~Installed at: /switch/sphaira/sphaira.nro~[Release notes: And a QR code for its GitHub page] notes~[Homebrew menu: Open Sphaira in place of hbmenu, off] menu~' switch/sphaira
+details "shows where it is" 'About: A homebrew menu with a file manager, by ITotalJustice and NaGaa95~Version: 1.1.10~Installed at: /switch/sphaira/sphaira.nro~[Release notes: And a QR code for its GitHub page] notes~[Choose a version: Also an older one] versions~[Homebrew menu: Open Sphaira in place of hbmenu, off] menu~' switch/sphaira
 run "becomes the menu" 'changed sphaira locked 1 error ""' menu on
 cmp $app sd/hbmenu.nro
 cmp menu-before sd/switch/hbmenu.nro
@@ -1464,9 +1468,9 @@ echo "ok: and makes no settings for it"
 mkdir -p sd/config/sphaira/themes
 echo mine > $settings
 run "knows that it was opened" 'sphaira opened locked 0' menu which
-details "shows that it is the menu" 'Version: 1.1.10~Installed at: /switch/sphaira/sphaira.nro~[Release notes: And a QR code for its GitHub page] notes~[Homebrew menu: Open Sphaira in place of hbmenu, on] menu~' switch/sphaira
+details "shows that it is the menu" 'Version: 1.1.10~Installed at: /switch/sphaira/sphaira.nro~[Release notes: And a QR code for its GitHub page] notes~[Choose a version: Also an older one] versions~[Homebrew menu: Open Sphaira in place of hbmenu, on] menu~' switch/sphaira
 mv $app app-aside
-details "and when only that is there" 'NaGaa95~Its app is missing: Only the menu is left, /hbmenu.nro. Install puts the app back~[Release notes: And a QR code for its GitHub page] notes~[Homebrew menu: Open Sphaira in place of hbmenu, on] menu~' switch/sphaira
+details "and when only that is there" 'NaGaa95~Its app is missing: Only the menu is left, /hbmenu.nro. Install puts the app back~[Release notes: And a QR code for its GitHub page] notes~[Choose a version: Also an older one] versions~[Homebrew menu: Open Sphaira in place of hbmenu, on] menu~' switch/sphaira
 mv app-aside $app
 run "knows that it is the menu" 'Your homebrew menu |  | The app. hbmenu is' known switch/sphaira texts
 rm $sp/1.1.10.sphaira.zip
@@ -1495,7 +1499,7 @@ run "deletes it" deleted known switch/sphaira delete
 cmp menu-before sd/hbmenu.nro
 [ "$(cat $settings) $(cat sd/switch/sphaira/mine)" = "mine mine" ]
 echo "ok: but nothing of the user's"
-details "shows where it would be" 'NaGaa95~Not installed: It goes to /switch/sphaira/sphaira.nro~[Release notes: And a QR code for its GitHub page] notes~' switch/sphaira
+details "shows where it would be" 'NaGaa95~Not installed: It goes to /switch/sphaira/sphaira.nro~[Release notes: And a QR code for its GitHub page] notes~[Choose a version: Also an older one] versions~' switch/sphaira
 run "cannot be the menu then" 'not changed other opened locked 0 error "Sphaira is not installed' menu on
 rm sd/switch/sphaira/mine
 sphaira "installs it again" 'none  result 3' install
@@ -1707,8 +1711,8 @@ details "and where a plugin is" 'About: x, by A~Installed at: /kaihen/plugins/go
 rm -r "$plugins/good"
 details "and those of one in /switch" '~Not installed: It goes to /switch/Tool-S2.nro~Of Tool: Do this~[Release notes: ' switch/Tool-S2.nro
 result=$(./test known switch/plain details | tr '~' '\n' | grep -c .)
-[ "$result" = 9 ] || { echo "FAILED: $result lines"; exit 1; }
-details "and no more than fit" 'Tip: Do this~[Release notes: And a QR code for its GitHub page] notes~' switch/plain
+[ "$result" = 10 ] || { echo "FAILED: $result lines"; exit 1; }
+details "and no more than fit" 'Tip: Do this~[Release notes: And a QR code for its GitHub page] notes~[Choose a version: Also an older one] versions~' switch/plain
 cp catalog.apps $folder/catalog.json
 catalog "gets a list without tips" 'known new plugins 4 sources 0' $server_url
 good=release/Someone/good
@@ -1746,6 +1750,13 @@ echo mine > sd/switch/good/settings.json
 sleep 1
 good_app v2.2.10 2.2.10 2
 app "updates it" 'has 2.2.9 result 3 version 2.2.10 numbered 1 now has 2.2.10 locked 1 error ""' install
+app "lists its versions" 'versions 2 [2.2.10 latest installed] [2.2.9] error ""' versions
+app "goes back to an older one" 'has 2.2.10 result 3 version 2.2.9 numbered 1 now has 2.2.9 locked 1 error ""' install 2.2.9
+cmp $good/good-v2.2.9.nro $app
+[ "$(cat sd/switch/good/settings.json)" = mine ]
+app "and knows that it did" 'versions 2 [2.2.10 latest] [2.2.9 installed] error ""' versions
+python3 "$here/tests/sphaira.py" app $app "Good App" "2.2.10 beta" 2
+app "also one that writes its version in another way" 'versions 2 [2.2.10 latest installed] [2.2.9] error ""' versions
 python3 "$here/tests/sphaira.py" app $app "Good App" 2.3.0 2
 app "leaves one that has updated itself" 'has 2.3.0 result 1 version 2.2.10'
 python3 "$here/tests/sphaira.py" app $app "Good App" 2.2.10 1
@@ -1862,6 +1873,7 @@ rm -rf sd/switch
 mkdir -p sd/switch
 before=$(card)
 known "says that a plugin has no release" 'none  result 0 version ' status
+known "and has no versions then" 'versions 0 error "' status versions
 publish v1.1.10-s2.2 202612290900
 known "finds a release by a part of its file's name" 'none  result 2 version 1.1.10-s2.2 ' status
 echo other > $status/status-switch1-1.zip
@@ -1905,6 +1917,7 @@ known "does not go back to an older release" 'has 1.1.10-s2.2 result 1 version 1
 touch -t 202612310900 $status/status-switch2-v1.1.9.zip
 touch $status/v1.1.9.pre
 known "nor on to a prerelease" 'has 1.1.10-s2.2 result 1 version 1.1.10-s2.2' status
+known "but lists it" 'versions 2 [1.1.9 pre] [1.1.10-s2.2 latest installed] error ""' status versions
 rm $status/v1.1.9.*
 publish v1.1.10-s2.2 202612290900 README2.md
 known "sees that its authors replaced the file" 'has 1.1.10-s2.2 result 2 version 1.1.10-s2.2' status
@@ -1924,6 +1937,19 @@ check "removes what the new one no longer has, and nothing of the user" "config/
 [ "$(cat "$plugins/status/toolbox.json" sd/switch/status/own.txt sd/switch/.overlays/other.ovl | xargs echo)" = "mine mine mine" ]
 [ "$(cat "$plugins/status/status.nso")" = "NSO0 v1.1.10-s2.3 kaihen/plugins/status/status.nso" ]
 plugins_are "leaves its automatic start off" '[loose] on|[status] off|[zebra] on|count 3'
+
+# An older version again.
+now=$(card)
+known "lists the versions of a plugin" 'versions 2 [1.1.10-s2.3 latest installed] [1.1.10-s2.2] error ""' status versions
+known "goes back to an older one" 'has 1.1.10-s2.3 result 3 version 1.1.10-s2.2 numbered 1 now has 1.1.10-s2.2 locked 1 error ""' status install 1.1.10-s2.2
+[ "$(cat "$plugins/status/status.nso")" = "NSO0 v1.1.10-s2.2 kaihen/plugins/status/status.nso" ]
+[ -e sd/switch/.overlays/status.ovl ]
+[ "$(cat "$plugins/status/toolbox.json" sd/switch/status/own.txt sd/switch/.overlays/other.ovl | xargs echo)" = "mine mine mine" ]
+plugins_are "and leaves the automatic start as it is" '[loose] on|[status] off|[zebra] on|count 3'
+known "and knows that it did" 'versions 2 [1.1.10-s2.3 latest] [1.1.10-s2.2 installed] error ""' status versions
+updates "and that there is a newer one" 'asks 1 | Status 1.1.10-s2.2 < 1.1.10-s2.3 | then 0' $server_url
+known "which it can update to again" 'has 1.1.10-s2.2 result 3 version 1.1.10-s2.3 numbered 1 now has 1.1.10-s2.3 locked 1 error ""' status install
+[ "$(card)" = "$now" ] || { echo "FAILED: other files than before: $(card)"; exit 1; }
 
 # What it began with comes back when a file cannot be replaced.
 publish v1.1.10-s2.4 202612301000 switch/status/data/x

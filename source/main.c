@@ -61,10 +61,11 @@ static enum {
     Job_Check, Job_ListPlugins, Job_ListReleases, Job_ChooseSource, Job_FindZip, Job_ListBackups,
     Job_Reload, Job_CheckApp, Job_Install, Job_InstallZip, Job_Backup, Job_Restore,
     Job_DeleteBackup, Job_DeleteZip, Job_InstallApp, Job_RunPlugin, Job_DeletePlugin, Job_CheckKnown,
-    Job_InstallKnown, Job_LoadInfo, Job_SwitchMenu
+    Job_InstallKnown, Job_LoadInfo, Job_SwitchMenu, Job_ListKnown
 } g_job;
 typedef enum {
-    List_None, List_Releases, List_Sources, List_Zips, List_Backups, List_Plugins, List_Details
+    List_None, List_Releases, List_Sources, List_Zips, List_Backups, List_Plugins, List_Details,
+    List_Versions
 } List;
 static UpdateInfo g_info;
 /// The release to install: the latest one, or what the user chose.
@@ -101,6 +102,9 @@ static struct {
 /// The plugin that the app looks for or installs, and its release.
 static Known g_known;
 static KnownRelease g_known_release;
+/// What Job_ListKnown found about it.
+static const KnownRelease* g_known_releases;
+static unsigned g_known_count;
 /// The latest releases, for the menu. The thread that looks for them beside the
 /// menu writes this, then the worker thread, and the screen's thread reads it while
 /// neither runs.
@@ -791,23 +795,35 @@ static UpdateResult checkKnown(Known known, char* error, size_t error_size) {
     return result;
 }
 
+/// What the question about installing g_known_release says. Returns whether nothing speaks
+/// against it.
+static bool describeKnown(char* text, size_t size) {
+    const KnownPlugin* plugin = knownPlugin(g_known);
+    char installed[KNOWN_VERSION_SIZE], warning[240], what[160];
+    const bool update = knownInstalled(g_known, installed);
+    snprintf(warning, sizeof(warning), "%s", plugin->warning);
+    const bool fits = g_known == KNOWN_ULTRAHAND ? ultrahandFits(warning, sizeof(warning))
+        : update || !warning[0];
+    snprintf(what, sizeof(what), "%s, by %s.", plugin->about, plugin->author);
+    const char* change = knownIsNewer(g_known, g_known_release.version, g_known_release.published,
+                                      g_known_release.file.sha256) ? "" :
+        knownIsInstalled(g_known, &g_known_release) ? "\nThis version is installed already."
+        : "\nIt is older than the installed version.";
+    snprintf(text, size, "%s %.1f MB%s.%s%s%s", update ? plugin->stays : what,
+             (double)g_known_release.file.size / 1e6,
+             g_known_release.prerelease ? ", a prerelease" : "", change, *warning ? "\n" : "",
+             warning);
+    return fits;
+}
+
 static void checkForKnown(void) {
     const KnownPlugin* plugin = knownPlugin(g_known);
-    char installed[KNOWN_VERSION_SIZE], title[96], text[640], warning[240];
+    char installed[KNOWN_VERSION_SIZE], title[96], text[640];
     switch (checkKnown(g_known, text, sizeof(text))) {
     case UpdateResult_Available: {
-        const bool update = knownInstalled(g_known, installed);
-        snprintf(warning, sizeof(warning), "%s", plugin->warning);
-        const bool fits = g_known == KNOWN_ULTRAHAND ? ultrahandFits(warning, sizeof(warning))
-            : update || !warning[0];
-        snprintf(title, sizeof(title), update ? "%s %s is available" : "Install %s %s?",
-                 plugin->title, g_known_release.version);
-        char what[160];
-        snprintf(what, sizeof(what), "%s, by %s.", plugin->about, plugin->author);
-        snprintf(text, sizeof(text), "%s %.1f MB%s.%s%s", update ? plugin->stays : what,
-                 (double)g_known_release.file.size / 1e6,
-                 g_known_release.prerelease ? ", a prerelease" : "", *warning ? "\n" : "",
-                 warning);
+        snprintf(title, sizeof(title), knownInstalled(g_known, installed)
+                 ? "%s %s is available" : "Install %s %s?", plugin->title, g_known_release.version);
+        const bool fits = describeKnown(text, sizeof(text));
         mutexLock(&g_lock);
         g_worker.careful = !fits;
         mutexUnlock(&g_lock);
@@ -830,6 +846,19 @@ static void checkForKnown(void) {
 }
 
 /// The latest release's notes. Without them, the page still has the code.
+static void listKnown(void) {
+    char error[512];
+    g_known_releases = knownReleases(GITHUB_SERVER, g_known, showProgress, &g_known_count, error,
+                                     sizeof(error));
+    if (!g_known_releases) {
+        finish(false, false, "The check failed", error);
+        return;
+    }
+    for (unsigned i = 0; i < g_known_count; i++)
+        if (g_known_releases[i].latest) latestRemember(g_known, &g_known_releases[i]);
+    offer(Job_InstallKnown, List_Versions, "", "");
+}
+
 static void loadInfo(void) {
     const char* name = g_info_page.repository;
     const int known = g_info_page.known;
@@ -1015,6 +1044,8 @@ static void workerMain(void* argument) {
         installKnown();
     else if (g_job == Job_LoadInfo)
         loadInfo();
+    else if (g_job == Job_ListKnown)
+        listKnown();
     else
         checkForUpdate();
     socketExit();
@@ -1158,6 +1189,7 @@ static char g_list_plugin[PLUGIN_NAME_SIZE];
 static struct {
     bool open;
     unsigned row, first_row;
+    unsigned version; ///< The chosen one of List_Versions, which opens from it.
     Details shown;
 } g_details;
 
@@ -1259,6 +1291,29 @@ static unsigned fillPlugins(UiRow* rows) {
     return count;
 }
 
+/// A plugin can also end by itself, even a moment after it has started.
+static bool statesChanged(unsigned count) {
+    for (unsigned i = 0; i < count; i++)
+        if (g_row_plugins[i] && pluginState(g_row_plugins[i]->name) != g_row_states[i]) return true;
+    return false;
+}
+
+static unsigned fillVersions(UiRow* rows) {
+    for (unsigned i = 0; i < g_known_count; i++) {
+        const KnownRelease* release = &g_known_releases[i];
+        const bool installed = knownIsInstalled(g_known, release);
+        const char* kind = release->latest ? "Latest" : release->prerelease ? "Prerelease" : "";
+        snprintf(rows[i].title, sizeof(rows[i].title), "%.40s %.31s", knownPlugin(g_known)->title,
+                 release->version);
+        snprintf(rows[i].mark, sizeof(rows[i].mark), "%s%s%s", kind,
+                 *kind && installed ? ", " : "", installed ? "Installed" : "");
+        snprintf(rows[i].note, sizeof(rows[i].note), "%.1f MB    %.10s",
+                 (double)release->file.size / 1e6, release->published);
+        snprintf(rows[i].text, sizeof(rows[i].text), "%s", release->file.name);
+    }
+    return g_known_count;
+}
+
 /// What is known about updates, and what the list is not for. A failure is no news.
 static const char* pluginsFooter(const UiRow* rows, unsigned count) {
     static char text[160];
@@ -1324,6 +1379,9 @@ static void showList(UiView* view, List list) {
         view->rows = g_details.shown.rows;
         view->row_count = g_details.shown.row_count;
         snprintf(title, sizeof(title), "%s", knownPlugin(g_known)->title);
+    } else if (list == List_Versions) {
+        view->row_count = fillVersions(rows);
+        snprintf(title, sizeof(title), "Releases of %s", knownPlugin(g_known)->title);
     } else {
         view->row_count = fillZips(rows);
         snprintf(title, sizeof(title), "Choose a version to install");
@@ -1455,6 +1513,22 @@ static void askAboutRelease(UiView* view) {
     view->other = "Cancel";
     showNotes(view, g_release.notes);
     view->selected = 0;
+    view->screen = UiScreen_Offer;
+}
+
+/// About a version of an app or a plugin that the user chose.
+static void askAboutVersion(UiView* view) {
+    static char title[96], text[640];
+    g_known_release = g_known_releases[view->selected];
+    snprintf(title, sizeof(title), "Install %.40s %s?", knownPlugin(g_known)->title,
+             g_known_release.version);
+    const bool fits = describeKnown(text, sizeof(text));
+    view->title = title;
+    view->text = text;
+    view->button = "Download and install";
+    view->other = "Cancel";
+    showNotes(view, g_known_release.notes);
+    view->selected = !fits;
     view->screen = UiScreen_Offer;
 }
 
@@ -1613,6 +1687,8 @@ static void runScreen(Framebuffer* framebuffer) {
     unsigned list_row = 0;
     // The Plugins screen is open or behind this one, which leads back to it.
     bool plugins = false;
+    // When it was last asked which plugins run.
+    u64 states_read = 0;
     // It stays on the screen while HEN starts or stops one.
     bool stays = false;
     static UiView staying;
@@ -1749,6 +1825,15 @@ static void runScreen(Framebuffer* framebuffer) {
                 if (g_ask_apps) startAppsLook();
                 showPlugins(&view, view.selected);
             }
+            // Not while the user presses a button, which could be another one then.
+            if (list == List_Plugins && !down && !touched && !opening[0] &&
+                armGetSystemTick() - states_read > armNsToTicks(1000000000ull)) {
+                states_read = armGetSystemTick();
+                if (statesChanged(view.row_count)) {
+                    snprintf(g_list_plugin, sizeof(g_list_plugin), "%s", rowPlugin(view.selected));
+                    showPlugins(&view, view.selected);
+                }
+            }
             if ((down & HidNpadButton_AnyUp) && view.selected) view.selected--;
             if ((down & HidNpadButton_AnyDown) && view.selected + 1 < view.row_count)
                 view.selected++;
@@ -1759,6 +1844,8 @@ static void runScreen(Framebuffer* framebuffer) {
             if ((down & HidNpadButton_B) && list == List_Details) {
                 g_details.open = false;
                 view.first_row = g_details.first_row;
+                list = showApps(&view, list_row);
+            } else if ((down & HidNpadButton_B) && list == List_Versions) {
                 list = showApps(&view, list_row);
             } else if (down & HidNpadButton_B) {
                 showMenu(&view, list == List_Zips ? Job_FindZip :
@@ -1839,6 +1926,15 @@ static void runScreen(Framebuffer* framebuffer) {
                         appletSetAutoSleepDisabled(true);
                         view.screen = UiScreen_Busy;
                     }
+                } else if (what == Detail_Versions && startWorker(&thread, Job_ListKnown)) {
+                    appletSetAutoSleepDisabled(true);
+                    view.screen = UiScreen_Busy;
+                }
+            } else if (list == List_Versions) {
+                if (pressed) {
+                    g_details.version = view.selected;
+                    offered = Job_InstallKnown;
+                    askAboutVersion(&view);
                 }
             } else if (list == List_Sources) {
                 unsigned count = 0;
@@ -1899,7 +1995,9 @@ static void runScreen(Framebuffer* framebuffer) {
             const bool zip = offered == Job_InstallZip;
             g_delete_zip = view.selected == 1;
             const bool cancel = (down & HidNpadButton_B) || (pressed && !zip && view.selected);
-            if (cancel && plugins) {
+            if (cancel && list == List_Versions) {
+                showAgain(&view, list, g_details.version);
+            } else if (cancel && plugins) {
                 list = showApps(&view, list_row);
             } else if (cancel && list != List_None) {
                 showAgain(&view, list, list_row);

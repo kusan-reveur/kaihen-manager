@@ -19,7 +19,7 @@ static bool isPluginThere(const char* name) {
 
 /// The next of the facts, or null when no more fit on the screen.
 static UiFact* addFact(Details* details, const char* title) {
-    if (details->fact_count == UI_FACTS) return NULL;
+    if (details->fact_count == details->most_facts) return NULL;
     UiFact* fact = &details->facts[details->fact_count++];
     snprintf(fact->title, sizeof(fact->title), "%s", title);
     return fact;
@@ -48,6 +48,7 @@ void detailsFill(Known known, Details* details) {
     const bool menu = known == KNOWN_SPHAIRA && sphairaIsMenu();
     const bool installed = knownInstalled(known, version);
     memset(details, 0, sizeof(*details));
+    details->most_facts = known == KNOWN_SPHAIRA ? UI_FACTS - 1 : UI_FACTS; // It has a row more.
 
     UiFact* fact = addFact(details, "About");
     snprintf(fact->text, sizeof(fact->text), "%s, by %s", plugin->about, plugin->author);
@@ -70,6 +71,11 @@ void detailsFill(Known known, Details* details) {
     snprintf(row->text, sizeof(row->text), "And a QR code for its GitHub page");
     snprintf(row->note, sizeof(row->note), "Open");
     details->what[details->row_count++] = Detail_Notes;
+    row = &details->rows[details->row_count];
+    snprintf(row->title, sizeof(row->title), "Choose a version");
+    snprintf(row->text, sizeof(row->text), "Also an older one");
+    snprintf(row->note, sizeof(row->note), "Open");
+    details->what[details->row_count++] = Detail_Versions;
     if (known != KNOWN_SPHAIRA || (!menu && !installed)) return;
     row = &details->rows[details->row_count];
     snprintf(row->title, sizeof(row->title), "Homebrew menu");

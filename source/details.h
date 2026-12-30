@@ -10,14 +10,15 @@
 typedef enum {
     Detail_None,
     Detail_Menu, ///< Makes Sphaira the homebrew menu, or puts hbmenu back. See UiRow.on.
-    Detail_Notes ///< Opens UiScreen_Info.
+    Detail_Notes, ///< Opens UiScreen_Info.
+    Detail_Versions ///< Lists the releases.
 } Detail;
 
-#define MAX_DETAIL_ROWS 2
+#define MAX_DETAIL_ROWS 3
 
 typedef struct {
     UiFact facts[UI_FACTS];
-    unsigned fact_count;
+    unsigned fact_count, most_facts;
     UiRow rows[MAX_DETAIL_ROWS]; ///< Only what can be pressed.
     Detail what[MAX_DETAIL_ROWS];
     unsigned row_count;

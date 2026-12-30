@@ -22,6 +22,7 @@ typedef struct {
     char published[32]; ///< As GitHub writes it: 2026-12-19T02:19:29Z.
     GithubFile file;
     bool prerelease;
+    bool latest; ///< The newest that is not a prerelease, if there is one.
     char notes[NOTES_SIZE];
 } KnownRelease;
 
@@ -58,6 +59,12 @@ bool knownInstalled(Known known, char version[KNOWN_VERSION_SIZE]);
 /// asks, and needs nothing that knownLoad changes. False when there is none: error says why.
 bool knownFind(const char* server, const char* repository, const char* file,
                KnownRelease* release, char* error, size_t error_size);
+/// All of the last releases with the file that can be for Switch 2, the newest first. Null when there
+/// is none: error says why. They stay until the next question about any app or plugin.
+const KnownRelease* knownReleases(const char* server, Known known, UpdateProgress progress,
+                                  unsigned* count, char* error, size_t error_size);
+/// Whether it is this release that is installed, as far as that is known.
+bool knownIsInstalled(Known known, const KnownRelease* release);
 /// Whether a release is newer than what is installed, or nothing is.
 bool knownIsNewer(Known known, const char* version, const char* published, const char* sha256);
 /// Both for one of them. Never UpdateResult_Installed.

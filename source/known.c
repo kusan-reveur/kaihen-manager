@@ -133,31 +133,68 @@ static bool readRelease(json_object* object, const char* file, KnownRelease* rel
     return false;
 }
 
-bool knownFind(const char* server, const char* repository, const char* file,
-               KnownRelease* release, char* error, size_t error_size) {
+/// What the last question found, the newest first. Only one thread asks at a time.
+#define MAX_RELEASES 20
+static KnownRelease g_releases[MAX_RELEASES];
+static unsigned g_release_count;
+
+static bool askReleases(const char* server, const char* repository, const char* file, char* error,
+                        size_t error_size) {
     static KnownRelease found;
-    memset(release, 0, sizeof(*release));
+    g_release_count = 0;
     // Not only the latest one: that can be for Switch 1 alone.
     json_object* root = githubAsk(server, repository, "releases?per_page=20", error, error_size);
     if (!root) return false;
     const size_t count = json_object_is_type(root, json_type_array)
         ? json_object_array_length(root) : 0;
-    for (size_t i = 0; i < count; i++) {
+    for (size_t i = 0; i < count && g_release_count < MAX_RELEASES; i++) {
         json_object *object = json_object_array_get_idx(root, i), *value = NULL;
-        const char* date = githubText(object, "published_at");
         memset(&found, 0, sizeof(found));
+        if (!readRelease(object, file, &found)) continue;
         found.prerelease = json_object_object_get_ex(object, "prerelease", &value) &&
             json_object_get_boolean(value);
-        const bool better = !release->version[0] || (found.prerelease == release->prerelease
-            ? strcmp(date, release->published) > 0 : release->prerelease);
-        if (!better || !readRelease(object, file, &found)) continue;
-        *release = found;
+        unsigned place = g_release_count++;
+        for (; place && strcmp(found.published, g_releases[place - 1].published) > 0; place--)
+            g_releases[place] = g_releases[place - 1];
+        g_releases[place] = found;
     }
     json_object_put(root);
-    if (!release->version[0])
-        snprintf(error, error_size, "No release of %s has files for Switch 2 that can be "
-                 "installed.", repository);
-    return release->version[0] != '\0';
+    unsigned latest = 0;
+    while (latest < g_release_count && g_releases[latest].prerelease) latest++;
+    if (g_release_count) g_releases[latest < g_release_count ? latest : 0].latest = true;
+    else snprintf(error, error_size, "No release of %s has files for Switch 2 that can be "
+                  "installed.", repository);
+    return g_release_count;
+}
+
+bool knownFind(const char* server, const char* repository, const char* file,
+               KnownRelease* release, char* error, size_t error_size) {
+    memset(release, 0, sizeof(*release));
+    if (!askReleases(server, repository, file, error, error_size)) return false;
+    for (unsigned i = 0; i < g_release_count; i++)
+        if (g_releases[i].latest) *release = g_releases[i];
+    return true;
+}
+
+const KnownRelease* knownReleases(const char* server, Known known, UpdateProgress progress,
+                                  unsigned* count, char* error, size_t error_size) {
+    const KnownPlugin* plugin = &g_plugins[known];
+    progress("Looking for releases", plugin->repository, -1);
+    *count = 0;
+    if (!askReleases(server, plugin->repository, plugin->file, error, error_size)) return NULL;
+    // The same file was only for Switch 1 before that.
+    while (known == KNOWN_SPHAIRA && g_release_count > 1 &&
+           isNewer("1.1.0", g_releases[g_release_count - 1].version)) g_release_count--;
+    *count = g_release_count;
+    return g_releases;
+}
+
+bool knownIsInstalled(Known known, const KnownRelease* release) {
+    char installed[KNOWN_VERSION_SIZE];
+    if (!knownInstalled(known, installed) || !installed[0]) return false;
+    // An app can write its version in another way than the release, such as "1.7.8 beta".
+    return !strcmp(installed, release->version) || (g_plugins[known].app &&
+        !isNewer(installed, release->version) && !isNewer(release->version, installed));
 }
 
 bool knownIsNewer(Known known, const char* version, const char* published, const char* sha256) {

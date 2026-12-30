@@ -222,6 +222,14 @@ Write decisions and their reasons here, not who asked for them or when.
   then leaves out the plugin's own row; `g_row_known` and `g_row_plugins` say what a row has. The
   user only sees the name in the catalog (`pluginTitle`).
 - `knownCheck` looks through the releases for the newest one with the file.
+- Choose a version, behind Info, lists all of the last 20 releases with the file (`knownReleases`,
+  `List_Versions`), so that a user can go back when a new version does not work. It is the same installer,
+  so own files and the automatic start stay, and the list then offers the newer version as an update. There
+  is no backup of the old version: its release is still on GitHub. Sphaira's from before 1.1.0 are left
+  out, as they are for Switch 1 alone.
+- A plugin says that it is ready before it does its work, so one that ends right after that has started
+  well for HEN and this app. The list therefore asks once per second which ones run (`statesChanged`), but
+  not in the moment when a button is pressed.
 - `place` in `source/listed.c` says which files of a zip are installed: the plugin's folder, and what
   its entry has in `also`, which can only be below `switch/`. A zip with files elsewhere is refused,
   so a release that adds a place needs a change in the catalog. `toolbox.json`, if there is one,
@@ -325,6 +333,10 @@ Write decisions and their reasons here, not who asked for them or when.
 - Its README says that it looks up games in Nintendo's web store through 1.1.1.1 and 8.8.8.8, past
   90DNS, without data of the console or an account, and that it can upload a game's icon to a
   public site. That is why the entry has a warning.
+- On a console, v1.1.10-s2.3 started and ended again by itself soon after. Why is not known. By its source,
+  only one thing differs from s2.2: it opens the service `apm` for each look at whether the console is
+  docked. It writes `/switchrpc_log.txt` anew at each start. Its authors ask for a restart of the console
+  after an update; this app only restarts the plugin.
 - It keeps settings and its login in `/config/switchrpc.ini` and `/config/switchrpc_token`. This app
   leaves them alone.
 
@@ -363,12 +375,13 @@ Write decisions and their reasons here, not who asked for them or when.
 
 - For an app or a plugin, Info opens `List_Details` (`source/details.c`). Above are facts
   (`UiView.facts`): what it is, its version, where it is, and tips. Below are rows for what can be
-  pressed: the release notes, which are the page below, and for Sphaira the homebrew menu's switch.
+  pressed: the release notes, which are the page below, the list of versions, and for Sphaira the homebrew
+  menu's switch.
   `showApps` goes back to this screen or to the list, whichever was open.
 - Only what can be pressed has a box. Facts in the same boxes looked like buttons.
 - The release notes are the first row, and so the selected one: a press too much changes nothing.
-- At most `UI_FACTS` facts are shown, which leaves 5 tips for each app. The catalog's `check.py`
-  refuses more.
+- At most `UI_FACTS` facts are shown, which leaves 5 tips for each app, and 4 for Sphaira, which has a row
+  more. The catalog's `check.py` refuses more.
 - The tips are the catalog's `tips`, so that one can change without a release of this app. Versions
   before 3.4.0 ignore them. They say where another app has a setting, by its own menu's words: look
   these up in its source before you write one.
@@ -547,6 +560,9 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 
 ## State
 
+- `main` is 3.5.0, which is not released, nor tried on a console. It adds Choose a version for apps and
+  plugins, and the list notices when a plugin ends by itself. With the release, add the first to the
+  README's list of what the app does, and take over the new `screenshots/`.
 - The latest release is 3.4.1. It keeps GitHub's answers for 8 hours, and B also goes back from the
   screens with only a result, such as "No kaiHEN zip found". B does nothing where the button ends the app
   (`UiView.closes`): after a reload, and after an update of this app.

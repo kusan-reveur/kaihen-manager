@@ -210,8 +210,9 @@ int main(int argc, char** argv) {
         return 0;
     }
     // known PLUGIN SERVER [install]: what is installed, and the release to install.
+    // known PLUGIN SERVER install VERSION: that one, or known PLUGIN SERVER versions: all of them.
     // known PLUGIN delete, known PLUGIN texts, or known APP program
-    if ((argc == 4 || argc == 5) && !strcmp(argv[1], "known")) {
+    if (argc >= 4 && argc <= 6 && !strcmp(argv[1], "known")) {
         static KnownRelease release;
         const unsigned count = knownLoad();
         Known known = 0;
@@ -231,7 +232,8 @@ int main(int argc, char** argv) {
                 printf("[%s: %s%s]%s", row->title, row->text,
                        !row->toggles ? "" : row->on ? ", on" : ", off",
                        details.what[i] == Detail_Menu ? " menu~" :
-                       details.what[i] == Detail_Notes ? " notes~" : "~");
+                       details.what[i] == Detail_Notes ? " notes~" :
+                       details.what[i] == Detail_Versions ? " versions~" : "~");
             }
             puts("");
             return 0;
@@ -249,8 +251,27 @@ int main(int argc, char** argv) {
         }
         char old[KNOWN_VERSION_SIZE], installed[KNOWN_VERSION_SIZE], error[512] = "";
         const bool before = knownInstalled(known, old);
-        UpdateResult result = knownCheck(argv[3], known, progress, &release, error, sizeof(error));
-        if (argc == 5 && result != UpdateResult_Failed)
+        unsigned release_count = 0;
+        const KnownRelease* releases = argc == 6 || (argc == 5 && !strcmp(argv[4], "versions"))
+            ? knownReleases(argv[3], known, progress, &release_count, error, sizeof(error)) : NULL;
+        if (argc == 5 && !strcmp(argv[4], "versions")) {
+            printf("versions %u ", release_count);
+            for (unsigned i = 0; i < release_count; i++)
+                printf("[%s%s%s%s] ", releases[i].version, releases[i].latest ? " latest" : "",
+                       releases[i].prerelease ? " pre" : "",
+                       knownIsInstalled(known, &releases[i]) ? " installed" : "");
+            printf("error \"%s\"\n", error);
+            return 0;
+        }
+        UpdateResult result = UpdateResult_Failed;
+        for (unsigned i = 0; i < release_count; i++)
+            if (!strcmp(releases[i].version, argv[5])) {
+                release = releases[i];
+                result = UpdateResult_Available;
+            }
+        if (argc < 6)
+            result = knownCheck(argv[3], known, progress, &release, error, sizeof(error));
+        if (argc >= 5 && result != UpdateResult_Failed)
             result = knownInstall(known, &release, progress, beforeInstall, error, sizeof(error))
                 ? UpdateResult_Installed : UpdateResult_Failed;
         const bool after = knownInstalled(known, installed);
@@ -707,9 +728,11 @@ int main(int argc, char** argv) {
             .control = UiControl_Run});
         static const UiRow info_rows[] = {
             {.title = "Release notes", .text = "And a QR code for its GitHub page", .note = "Open"},
+            {.title = "Choose a version", .text = "Also an older one", .note = "Open"},
             {.title = "Homebrew menu", .text = "Open Sphaira in place of hbmenu", .toggles = true, .on = true}};
         static const UiRow info_off[] = {
             {.title = "Release notes", .text = "And a QR code for its GitHub page", .note = "Open"},
+            {.title = "Choose a version", .text = "Also an older one", .note = "Open"},
             {.title = "Homebrew menu", .text = "Open Sphaira in place of hbmenu", .toggles = true}};
         static const char nxlink[] = "Receives apps from a computer, on by default. Turn it off under Y, Network";
         static const UiFact info_sphaira[] = {
@@ -747,14 +770,29 @@ int main(int argc, char** argv) {
 #define INFO(name, about, items, count, buttons, number, which) \
         writeScreen(name, (UiView){.screen = UiScreen_List, .rows = buttons, .blacklist = &blocked, \
             .row_count = number, .title = about, .facts = items, .fact_count = count, .selected = which})
-        INFO("info_sphaira.ppm", "Sphaira", sphaira_facts, 4, info_rows, 2, 0);
-        INFO("info_off.ppm", "Sphaira", sphaira_facts, 4, info_off, 2, 1);
-        INFO("info_menu.ppm", "Sphaira", menu_facts, 3, info_rows, 2, 1);
-        INFO("info_civ.ppm", "Civ-Autoloader", info_civ, 4, info_rows, 1, 0);
-        INFO("info_sw2.ppm", "SW2Transfer", info_sw2, 5, info_rows, 1, 0);
-        INFO("info_ultra.ppm", "Ultrahand", info_ultra, 4, info_rows, 1, 0);
-        INFO("info_most.ppm", "Sphaira", info_most, UI_FACTS, info_rows, 2, 0);
+        INFO("info_sphaira.ppm", "Sphaira", sphaira_facts, 4, info_rows, 3, 0);
+        INFO("info_off.ppm", "Sphaira", sphaira_facts, 4, info_off, 3, 2);
+        INFO("info_menu.ppm", "Sphaira", menu_facts, 3, info_rows, 3, 1);
+        INFO("info_civ.ppm", "Civ-Autoloader", info_civ, 4, info_rows, 2, 0);
+        INFO("info_sw2.ppm", "SW2Transfer", info_sw2, 5, info_rows, 2, 0);
+        INFO("info_ultra.ppm", "Ultrahand", info_ultra, 4, info_rows, 2, 1);
+        INFO("info_most.ppm", "SW2Transfer", info_most, UI_FACTS, info_rows, 2, 0);
+        INFO("info_most3.ppm", "Sphaira", info_most, UI_FACTS - 1, info_rows, 3, 0);
 #undef INFO
+        static const UiRow versions[] = {
+            {"Discord Activity 1.1.10-s2.3", "Latest, Installed", "1.6 MB    2026-12-30",
+             "switch-discord-activity-switch2-v1.1.10-s2.3.zip"},
+            {"Discord Activity 1.1.10-s2.2", "", "1.6 MB    2026-12-29",
+             "switch-discord-activity-switch2-v1.1.10-s2.2.zip"}};
+        writeScreen("versions.ppm", (UiView){.screen = UiScreen_List, .rows = versions,
+            .blacklist = &blocked, .row_count = 2, .title = "Releases of Discord Activity",
+            .selected = 1});
+        writeScreen("version_old.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
+            .title = "Install Discord Activity 1.1.10-s2.2?", .text = "It replaces only the plugin's "
+            "own files. 1.6 MB.\nIt is older than the installed version.\nIt asks Nintendo's web "
+            "store for names and icons, also when your DNS blocks Nintendo.",
+            .button = "Download and install", .other = "Cancel",
+            .note_count = uiSetNotes(other_notes)});
         writeScreen("discord_delete.ppm", (UiView){.screen = UiScreen_Offer, .danger = true,
             .blacklist = &blocked, .title = "Delete Discord Activity?", .text = LISTED_REMOVE
             "\nIt is stopped first.", .button = "Delete",

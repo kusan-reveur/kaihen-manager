@@ -62,7 +62,7 @@ static const Rect FirstRow = {MARGIN, 160, FULL_WIDTH, 82};
 /// The facts above the rows: their titles, and what is on the right of these.
 #define FACT_TITLE_WIDTH 300
 #define FACT_X (MARGIN + FACT_TITLE_WIDTH + 24)
-#define FACT_SPACE 11 ///< Above and below each.
+#define FACT_SPACE(size) ((size) / 2) ///< Above and below each.
 #define LIST_END 650
 /// The controls of a row, below its top. The switch is in the middle of its place.
 static const Rect Controls[UiControl_Count] = {
@@ -532,7 +532,7 @@ static int measureFacts(const UiView* view, int* height) {
         size--;
         *height = 0;
         for (unsigned i = 0; i < view->fact_count; i++)
-            *height += 2 * FACT_SPACE + drawLines(0, 0, size + 6, UI_WIDTH - MARGIN - FACT_X, size,
+            *height += 2 * FACT_SPACE(size) + drawLines(0, 0, size + 6, UI_WIDTH - MARGIN - FACT_X, size,
                                                   0, false, view->facts[i].text);
     } while (*height > most && size > 12);
     return size;
@@ -545,11 +545,11 @@ static void drawFacts(const UiView* view) {
     for (unsigned i = 0; i < view->fact_count; i++) {
         const UiFact* fact = &view->facts[i];
         if (i) fillRect((Rect){MARGIN, y, FULL_WIDTH, 1}, 0, UI_WHITE, 34);
-        y += FACT_SPACE;
+        y += FACT_SPACE(size);
         drawShortened(MARGIN, y + size, FACT_TITLE_WIDTH,
                       fittingSize(fact->title, size, 14, FACT_TITLE_WIDTH), UI_SOFT, fact->title);
         y = drawLines(FACT_X, y + size, size + 6, UI_WIDTH - MARGIN - FACT_X, size, UI_TEXT, false,
-                      fact->text) - size + FACT_SPACE;
+                      fact->text) - size + FACT_SPACE(size);
     }
 }
 
