@@ -463,8 +463,9 @@ On 2026-12-29, before showing the app to others:
 - 3.1.0 installs Sphaira, and makes it the homebrew menu with a switch. It was released on
   2026-12-30. The owner had builds of it to test, and asked for the release without saying how the
   test went: ask before you rely on it.
-- 3.2.0 installs apps of the catalog, with SW2Transfer as the first. It is not released yet: the
-  owner has builds to test, called 3.2.0-test and 3.2.0-test2.
+- 3.2.0 installs apps of the catalog, with SW2Transfer as the first, and shows the list in two parts.
+  It was released on 2026-12-30. The owner had builds of it to test, and asked for the release
+  without saying how the test went: ask before you rely on it.
 - On a computer, the real zips of 20261219.1 and 1.0.0 were installed over each other and went back,
   and GitHub's real lists of all three sources and of Ultrahand were read correctly. The host test
   itself only has made-up files.
