@@ -250,6 +250,8 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   nothing, with no loss and with room at the console. The console closed them later, after 2 minutes by
   its source. Why Safari stops is not known. Its own server and page, built for the Mac, work with
   WebKit, but only without a real network between them.
+  The owner reported it as Rodpad/SW2Transfer issue 5, without these figures: they are here if its
+  developer asks.
 - `ItsNerisma/sw2-webfile-manager` was looked at first, and not taken: a plugin that is always on,
   without a password, two days old then, and it changes code of the FS process, as Home Tiles did.
   Sphaira has FTP and MTP too, in its menu under Network, both off at first.
