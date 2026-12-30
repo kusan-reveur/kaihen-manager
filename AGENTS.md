@@ -101,6 +101,12 @@ Write decisions and their reasons here, not who asked for them or when.
   one that cannot take over.
 - That zip has `bootstrap.bin` only beside `sdcard/`, not on the card as kaiHEN's source says.
   Loaders that read it from the card miss it after a copy by hand; this app puts it there.
+- Where loaders read `bootstrap.bin`: civ-autoloader first in `kaihen/bin/`, seedsow-semi-untethered
+  (`rushinz/seedsow-semi-untethered` on GitLab, 1.0.3) first in `kaihen/`, and each then in the other.
+  So a copy in either place must never be older than the installed kaiHEN.
+- seedsow-semi-untethered also needs `kaihen/bin/attach/subsdk`, and at each start it moves an unpacked
+  release over the installed kaiHEN: from `/sdcard`, `/bootstrap.bin`, `/kaihen/sdcard`, and from folders
+  `/kaihen…` with one of these in them. So this app must not leave such names on the SD card.
 - `third_party/libkaihen` has protocol 14, and 1.0.0 has 15, which only adds to it.
 - hbmenu is updated with kaiHEN, since 2.7.0. Every release's `sdcard/hbmenu.nro`
   goes to `/hbmenu.nro` (`HBMENU_FILE`), also an older one from a fork. `hasOtherMenu` keeps a
