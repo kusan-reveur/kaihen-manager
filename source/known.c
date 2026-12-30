@@ -26,18 +26,16 @@ static KnownPlugin g_plugins[MAX_KNOWN] = {
      .file = "sphaira.zip", .about = "A homebrew menu with a file manager", .warning = "",
      .stays = "Your settings stay."}};
 
-/// Sphaira itself takes hbmenu's place, when the user wants that. So it has started once
-/// before: without a menu that starts, nobody could open this app either.
 static void describeSphaira(void) {
+    char version[KNOWN_VERSION_SIZE];
     KnownPlugin* plugin = &g_plugins[KNOWN_SPHAIRA];
-    const bool menu = sphairaIsMenu();
-    plugin->hint = menu ? "It is your homebrew menu" : "Open it in hbmenu";
-    plugin->use = menu ? "As your menu, Sphaira updates itself when you leave it"
-        : "Open it in hbmenu. To make it your menu, turn on \"Replace hbmenu on exit\" in its "
-          "advanced options";
-    plugin->remove = menu ? "The app, but not the copy that is your homebrew menu. Your settings "
-                            "stay."
-        : "The app. Your settings stay.";
+    const bool installed = sphairaInstalled(version), menu = sphairaIsMenu();
+    plugin->hint = !installed ? "" : menu ? "It is your homebrew menu"
+        : "The switch makes it your homebrew menu";
+    plugin->use = menu ? "It is your homebrew menu"
+        : "Open it in hbmenu, or make it your homebrew menu with the switch in its row";
+    plugin->remove = installed && menu ? "The app. hbmenu is your menu again then. Your settings "
+        "stay." : "The app. Your settings stay.";
 }
 
 unsigned knownLoad(void) {

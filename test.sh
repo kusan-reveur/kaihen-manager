@@ -803,6 +803,19 @@ run "but nothing else in its place" 'locked 1 error "" other menu' \
 cmp other-menu sd/hbmenu.nro
 cmp other-menu sd/switch/hbmenu.nro
 rm sd/switch/hbmenu.nro
+# The user went back to hbmenu after this backup.
+cp -r sd sd-menu
+./test backup > /dev/null
+with_other=$(./test backups | sed -n '1s/^\[\(.*\)\].*/\1/p')
+cmp other-menu "$backups/$with_other/hbmenu.nro"
+cp old-menu sd/hbmenu.nro
+run "does not bring another menu back with a backup" 'locked 1 error ""' restore "$with_other"
+cmp old-menu sd/hbmenu.nro
+rm sd/hbmenu.nro
+run "but does when there is none" 'locked 1 error ""' restore "$with_other"
+cmp other-menu sd/hbmenu.nro
+rm -rf sd
+mv sd-menu sd
 rm sd/hbmenu.nro
 run "installs hbmenu when there is none" 'error ""' install $server_url kaiHEN-20261208.1.zip
 cmp $new_menu sd/hbmenu.nro
@@ -1372,7 +1385,7 @@ unzip -p $sp/1.1.7.sphaira.zip nx2/switch/sphaira/sphaira.nro | cmp - $app
 [ "$(cat $video)" = "video 1.1.7" ] && [ ! -e sd/nx2 ] && [ ! -e sd/kaihen/kaihen-manager ]
 cmp menu-before sd/hbmenu.nro
 echo "ok: the one for Switch 2, and leaves hbmenu alone"
-run "says how to make it the menu" 'Open it in hbmenu | Open it in hbmenu. To make it' known switch/sphaira texts
+run "says how to make it the menu" 'The switch makes it your homebrew menu | Open it in hbmenu, or' known switch/sphaira texts
 sphaira "is up to date" 'has 1.1.7 result 1 version 1.1.7'
 echo mine > sd/config/sphaira/config.ini
 echo mine > sd/switch/sphaira/mine
@@ -1387,18 +1400,79 @@ for console in 0 1; do
     sphaira "does not count the one for Switch 1 ($console)" 'none  result 2 version 1.1.10'
 done
 sphaira "and replaces it" 'none  result 3 version 1.1.10 numbered 1 now has 1.1.10' install
-cp $app sd/hbmenu.nro
-run "knows that it is the menu" 'It is your homebrew menu | As your menu' known switch/sphaira texts
+
+# As the homebrew menu.
+settings=sd/config/sphaira/config.ini
+settings_are() { printf "$2" | cmp - $settings; echo "ok: $1"; }
+mkdir -p sd/config/sphaira
+rm -f $settings
+make_sphaira app sd/hbmenu.nro nx-hbmenu 3.6.1 0
+cp sd/hbmenu.nro menu-before
+cp $app app-before
+run "is not the menu yet" 'other locked 0 error ""' menu which
+run "becomes the menu" 'changed sphaira locked 1 error ""' menu on
+cmp $app sd/hbmenu.nro
+cmp menu-before sd/switch/hbmenu.nro
+[ ! -e sd/kaihen/kaihen-manager ]
+settings_are "and says so in its settings" '[config]\nreplace_hbmenu=1\n'
+run "which does not mean that it was opened" 'sphaira locked 0' menu which
+mkdir sd/config/sphaira/themes
+run "but the folder that it makes does" 'sphaira opened locked 0' menu which
+run "knows that it is the menu" 'It is your homebrew menu | It is your homebrew menu | The app. hbmenu is' known switch/sphaira texts
+rm $sp/1.1.10.sphaira.zip
+make_sphaira zip $sp/1.1.11.sphaira.zip 1.1.11
+sphaira "updates the menu too" 'has 1.1.10 result 3 version 1.1.11 numbered 1 now has 1.1.11' install
+cmp $app sd/hbmenu.nro
+! cmp -s $app app-before
+cmp menu-before sd/switch/hbmenu.nro
+run "puts hbmenu back" 'changed other opened locked 1 error ""' menu off
+cmp menu-before sd/hbmenu.nro
+[ ! -e sd/switch/hbmenu.nro ] && [ -e $app ]
+settings_are "and does not replace it again" '[config]\nreplace_hbmenu=0\n'
+run "says when hbmenu is not there" 'not changed other opened locked 0 error "hbmenu is gone' menu off
+printf 'top=1\n[other]\nreplace_hbmenu=5\n[Config]\r\ntheme=x\r\n replace_hbmenu = 0 \r\nreplace_hbmenu_later=3\n[last]\na=b' > $settings
+./test menu on > /dev/null
+settings_are "changes nothing else in the settings" 'top=1\n[other]\nreplace_hbmenu=5\n[Config]\r\ntheme=x\r\nreplace_hbmenu=1\nreplace_hbmenu_later=3\n[last]\na=b'
+printf '[other]\na=b' > $settings
+./test menu off > /dev/null
+settings_are "nor when the setting is not there" '[other]\na=b'
+./test menu on > /dev/null
+settings_are "adds it to the end" '[other]\na=b\n[config]\nreplace_hbmenu=1\n'
+printf '[config]' > $settings
+./test menu on > /dev/null
+settings_are "and to its section" '[config]\nreplace_hbmenu=1\n'
+cmp menu-before sd/switch/hbmenu.nro
+# Too long to be changed.
+head -c 200000 /dev/zero | tr '\0' x > $settings
+run "changes nothing without the setting" 'not changed sphaira opened locked 0 error "Sphaira' menu off
+[ "$(wc -c < $settings)" -eq 200000 ]
+cmp $app sd/hbmenu.nro
+echo mine > $settings
+./test menu off > /dev/null
+cmp menu-before sd/hbmenu.nro
+mv sd/hbmenu.nro away
+run "is not the only menu" 'not changed other opened locked 0 error "There is no hbmenu to go back to' menu on
+[ ! -e sd/hbmenu.nro ]
+mv away sd/hbmenu.nro
+if [ "$(id -u)" != 0 ]; then
+    chmod 555 sd
+    run "changes nothing when a file cannot be replaced" 'not changed other opened locked 1 error "The SD card is full' menu on
+    chmod 755 sd
+    cmp menu-before sd/hbmenu.nro
+    [ ! -e sd/switch/hbmenu.nro ]
+fi
 run "deletes it" deleted known switch/sphaira delete
-[ ! -e $app ] && [ ! -e $video ] && [ -e sd/hbmenu.nro ]
-[ "$(cat sd/config/sphaira/config.ini) $(cat sd/switch/sphaira/mine)" = "mine mine" ]
-echo "ok: but not the menu, and nothing of the user's"
+[ ! -e $app ] && [ ! -e $video ]
+cmp menu-before sd/hbmenu.nro
+[ "$(cat $settings) $(cat sd/switch/sphaira/mine)" = "mine mine" ]
+echo "ok: but nothing of the user's"
+run "cannot be the menu then" 'not changed other opened locked 0 error "Sphaira is not installed' menu on
 rm sd/switch/sphaira/mine
 sphaira "installs it again" 'none  result 3' install
 run "deletes it with its folder" deleted known switch/sphaira delete
 [ ! -e sd/switch/sphaira ]
 echo "in the way" > sd/switch/sphaira
-sphaira "changes nothing when it cannot be installed" 'none  result 0 version 1.1.10 numbered 1 now none  locked 1 error "The files could not be replaced' install
+sphaira "changes nothing when it cannot be installed" 'none  result 0 version 1.1.11 numbered 1 now none  locked 1 error "The files could not be replaced' install
 [ "$(cat sd/switch/sphaira)" = "in the way" ] && [ ! -e $video ]
 rm -rf sd
 mv sd-before sd

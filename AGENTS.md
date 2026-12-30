@@ -177,9 +177,9 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 
 ## Plugins that the app installs
 
-- Ultrahand (`KNOWN_ULTRAHAND`) has code of its own and the first row. All others come from the
+- Ultrahand (`KNOWN_ULTRAHAND`) has code of its own and the second row, below Sphaira. All others come from the
   catalog and share `source/listed.c`: to add one, add it to the catalog, not here. `fillPlugins`
-  shows them below Ultrahand and Sphaira, installed or not, in the catalog's order, and then all others: the
+  shows them below Sphaira and Ultrahand, installed or not, in the catalog's order, and then all others: the
   owner wants them at the top.
 - Their row has the plugin's buttons too, as the owner missed them there in 2.4.0. `fillPlugins`
   then leaves out the plugin's own row; `g_row_known` and `g_row_plugins` say what a row has. The
@@ -202,16 +202,24 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 
 - A homebrew menu, `NaGaa95/sphaira`, before that `ITotalJustice/sphaira`. The owner asked for it on
   2026-12-30. It is GPL-3.0: none of its code can be copied here. `source/sphaira.c`, in the Plugins
-  screen as the second row, as an app (`KnownPlugin.app`) that kaiHEN does not start.
+  screen as the first row, as the owner wants, and an app (`KnownPlugin.app`) that kaiHEN does not
+  start.
 - `sphaira.zip` has the one for Switch 2 as `nx2/switch/sphaira/sphaira.nro` since 1.1.0. It goes to
   `/switch/sphaira/`, with the video plugin, as its own updater does it. `isSwitch2App` tells it from
   the one for Switch 1, which counts as not installed.
-- This app never puts it in hbmenu's place, and should not: without a menu that starts, no
-  homebrew opens, not even this app. Sphaira does it itself ("Replace hbmenu on exit"), so it has
-  started on that console before. It then keeps hbmenu as `/switch/hbmenu.nro`, and updates
-  `/hbmenu.nro` from `/switch/sphaira/` when that is newer. All of this is by its source.
+- The switch in its row copies it to `/hbmenu.nro`, or puts hbmenu back (`sphairaSetMenu`). The owner
+  found Sphaira's own setting for this, "Replace hbmenu on exit", too hidden. Both work in the same
+  way: hbmenu is put aside as `/switch/hbmenu.nro`, and Sphaira updates `/hbmenu.nro` from
+  `/switch/sphaira/` when that is newer. `setReplaces` keeps its setting (`replace_hbmenu` in
+  `/config/sphaira/config.ini`) in step, or Sphaira would replace hbmenu again. This is by its source.
+- Without a menu that starts, no homebrew opens, not even this app. So the app asks before, only
+  after the first installation and at the switch, and begins on "Not now" with a warning when Sphaira
+  was never opened: it makes `/config/sphaira/themes` when it is. hbmenu must be there or put aside.
+- An update replaces both copies. Deleting it puts hbmenu back first. Restoring a backup never
+  changes from one menu to the other.
 - On 2026-12-30 someone reported that it does not start with kaiHEN 1.0.0 (its issue 520). Its
-  developer said that it does after a hot reload. The real zip was not tried here: the owner tests it.
+  developer said that it does after a hot reload, and asked about a fresh start. The real zip was not
+  tried here: the owner tests it.
 
 ## Discord Activity
 

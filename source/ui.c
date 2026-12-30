@@ -471,7 +471,7 @@ static void drawMenu(const UiView* view) {
     snprintf(app, sizeof(app), "Now: KaiHEN Manager %.32s", view->app);
     const char* const texts[UI_MENU_BUTTONS][2] = {
         {"Check for update", view->update ? view->update : check},
-        {"Plugins and Sphaira", view->plugins ? "Install, start, stop or delete them"
+        {"Sphaira and plugins", view->plugins ? "Install, start, stop or delete them"
          : "They need a newer kaiHEN"},
         {"Choose a version", choose},
         {"Change where kaiHEN comes from", from},

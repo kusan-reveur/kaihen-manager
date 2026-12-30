@@ -11,8 +11,8 @@
 
 /// A number for knownPlugin. The plugins of the catalog follow.
 typedef unsigned Known;
-#define KNOWN_ULTRAHAND 0u
-#define KNOWN_SPHAIRA 1u
+#define KNOWN_SPHAIRA 0u
+#define KNOWN_ULTRAHAND 1u
 #define KNOWN_LISTED 2u ///< The first one of the catalog.
 #define MAX_KNOWN (KNOWN_LISTED + MAX_CATALOG_PLUGINS)
 #define KNOWN_VERSION_SIZE 32
@@ -42,7 +42,7 @@ typedef struct {
     const CatalogPlugin* listed; ///< Null for those that are not in the catalog.
 } KnownPlugin;
 
-/// Takes over the catalog, looks for Sphaira in hbmenu's place, and returns how many there
+/// Takes over the catalog, looks whether Sphaira is the menu, and returns how many there
 /// are. Only while no thread uses them.
 unsigned knownLoad(void);
 /// It stays as it is until the next knownLoad.

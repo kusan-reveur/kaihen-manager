@@ -13,6 +13,7 @@
 #include "../source/manager.h"
 #include "../source/notes.h"
 #include "../source/plugins.h"
+#include "../source/sphaira.h"
 #include "../source/ui.h"
 #include "../source/ultrahand.h"
 #include "../source/update.h"
@@ -214,6 +215,16 @@ int main(int argc, char** argv) {
                before ? "has" : "none", old, result, release.version,
                release.prerelease ? " pre" : "", updateIsNumbered(),
                after ? "has" : "none", installed, g_before, error);
+        return 0;
+    }
+    // menu on|off|which: Sphaira as the homebrew menu
+    if (argc == 3 && !strcmp(argv[1], "menu")) {
+        char error[512] = "";
+        if (strcmp(argv[2], "which"))
+            printf("%s ", sphairaSetMenu(!strcmp(argv[2], "on"), progress, beforeInstall, error,
+                                         sizeof(error)) ? "changed" : "not changed");
+        printf("%s%s locked %u error \"%s\"\n", sphairaIsMenu() ? "sphaira" : "other",
+               sphairaWasOpened() ? " opened" : "", g_before, error);
         return 0;
     }
     // blacklist SYSTEM DOWNLOAD LOADED FIRMWARE: files, or "none". A file that is
@@ -511,10 +522,10 @@ int main(int argc, char** argv) {
 #define RUN 1u << UiControl_Run
 #define RESTART 1u << UiControl_Restart
         static const UiRow plugins[9] = {
+            {"Sphaira", "", "1.1.7", "The switch makes it your homebrew menu",
+             PLUGIN(1u << UiControl_Info | 1u << UiControl_Update), "Update"},
             {"Ultrahand", "Running", "2.7.0", "To open it: " ULTRAHAND_OPEN,
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update", .runs = true, .on = true},
-            {"Sphaira", "", "1.1.7", "Open it in hbmenu", 1u << UiControl_Info |
-             1u << UiControl_Update | 1u << UiControl_Delete, "Update"},
             {"Discord Activity", "Running", "1.1.10-s2.2",
              "Open Discord Activity in hbmenu to log in",
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update",
@@ -532,23 +543,23 @@ int main(int argc, char** argv) {
             {"unpacked", "", "", "Not complete: there is no unpacked.nso in its folder",
              1u << UiControl_Delete, .runs = false, .on = false}};
         writeScreen("plugins.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
-            .blacklist = &blocked, .row_count = 5, .title = "Plugins and Sphaira", .selected = 0,
+            .blacklist = &blocked, .row_count = 5, .title = "Sphaira and plugins", .selected = 1,
             .control = UiControl_Restart,
             .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
         writeScreen("plugins2.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
-            .blacklist = &blocked, .row_count = 9, .title = "Plugins and Sphaira", .selected = 7, .first_row = 4,
+            .blacklist = &blocked, .row_count = 9, .title = "Sphaira and plugins", .selected = 7, .first_row = 4,
             .control = UiControl_Delete, .hint = "Please wait.",
             .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
-        static UiRow others[5] = {{"Ultrahand", "", "", "",
+        static UiRow others[5] = {{"Sphaira", "", "", "",
              1u << UiControl_Info | 1u << UiControl_Update, "Install"},
-            {"Sphaira", "", "", "", 1u << UiControl_Info | 1u << UiControl_Update, "Install"},
+            {"Ultrahand", "", "", "", 1u << UiControl_Info | 1u << UiControl_Update, "Install"},
             {"Discord Activity", "", "", "Shows your game as your Discord status",
              1u << UiControl_Info | 1u << UiControl_Update, "Install"}};
-        strcpy(others[0].text, knownPlugin(KNOWN_ULTRAHAND)->about);
-        strcpy(others[1].text, knownPlugin(KNOWN_SPHAIRA)->about);
+        strcpy(others[0].text, knownPlugin(KNOWN_SPHAIRA)->about);
+        strcpy(others[1].text, knownPlugin(KNOWN_ULTRAHAND)->about);
         memcpy(&others[3], &plugins[3], 2 * sizeof(*others));
         writeScreen("plugins3.ppm", (UiView){.screen = UiScreen_List, .rows = others,
-            .blacklist = &blocked, .row_count = 5, .title = "Plugins and Sphaira", .selected = 1,
+            .blacklist = &blocked, .row_count = 5, .title = "Sphaira and plugins", .selected = 0,
             .control = UiControl_Update, .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
         writeScreen("plugins_old.ppm", (UiView){.screen = UiScreen_Result, .button = "OK",
             .blacklist = &blocked, .title = "Plugins need a newer kaiHEN",
@@ -598,17 +609,20 @@ int main(int argc, char** argv) {
             .text = "Scan the code for the full page.", .code = &code,
             .address = "github.com/someone-with-a-very-long-name/kaihen-fork",
             .note_count = uiSetNotes(offline)});
-        writeScreen("sphaira_done.ppm", (UiView){.screen = UiScreen_Result, .good = true,
-            .blacklist = &blocked, .title = "Sphaira 1.1.7 was installed", .button = "OK",
-            .text = "Open it in hbmenu. To make it your menu, turn on \"Replace hbmenu on exit\" "
-            "in its advanced options."});
+        writeScreen("sphaira_done.ppm", (UiView){.screen = UiScreen_Offer,
+            .blacklist = &blocked, .title = "Sphaira 1.1.7 was installed",
+            .button = "Make it my menu", .other = "Not now", .selected = 1,
+            .text = "Make it your homebrew menu?\n"
+            "It then opens in place of hbmenu. You can go back with the switch in its row.\n"
+            "You have not opened it yet. Try it in hbmenu first: if it does not start on your "
+            "console, you need a computer to get hbmenu back."});
         writeScreen("sphaira_menu.ppm", (UiView){.screen = UiScreen_Result, .good = true,
-            .blacklist = &blocked, .title = "Sphaira is up to date", .button = "OK",
-            .text = "You have 1.1.7. The newest for Switch 2 is 1.1.7.\n"
-            "As your menu, Sphaira updates itself when you leave it."});
+            .blacklist = &blocked, .title = "Sphaira is your homebrew menu", .button = "OK",
+            .text = "It opens when you close this app.\n"
+            "To go back to hbmenu, use the switch in its row."});
         writeScreen("sphaira_delete.ppm", (UiView){.screen = UiScreen_Offer, .danger = true,
-            .blacklist = &blocked, .title = "Delete Sphaira?", .text = "The app, but not the copy "
-            "that is your homebrew menu. Your settings stay.\nYou can install it again here.",
+            .blacklist = &blocked, .title = "Delete Sphaira?", .text = "The app. hbmenu is your "
+            "menu again then. Your settings stay.\nYou can install it again here.",
             .button = "Delete", .other = "Cancel", .selected = 1});
         writeScreen("ultrahand_done.ppm", (UiView){.screen = UiScreen_Result, .good = true,
             .blacklist = &blocked, .title = "Ultrahand 2.7.0 was installed", .button = "OK",

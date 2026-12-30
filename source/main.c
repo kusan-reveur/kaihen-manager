@@ -15,6 +15,7 @@
 #include "listed.h"
 #include "manager.h"
 #include "plugins.h"
+#include "sphaira.h"
 #include "ui.h"
 #include "update.h"
 
@@ -58,7 +59,7 @@ static enum {
     Job_Check, Job_ListPlugins, Job_ListReleases, Job_ChooseSource, Job_FindZip, Job_ListBackups,
     Job_Reload, Job_CheckApp, Job_Install, Job_InstallZip, Job_Backup, Job_Restore,
     Job_DeleteBackup, Job_DeleteZip, Job_InstallApp, Job_RunPlugin, Job_DeletePlugin, Job_CheckKnown,
-    Job_InstallKnown, Job_LoadInfo
+    Job_InstallKnown, Job_LoadInfo, Job_SwitchMenu
 } g_job;
 typedef enum {
     List_None, List_Releases, List_Sources, List_Zips, List_Backups, List_Plugins
@@ -81,6 +82,8 @@ static Plugin g_plugin;
 /// Which Known it belongs to, whose name the user knows it by. Or -1.
 static int g_plugin_known = -1;
 static HenPluginAction g_plugin_action;
+/// Whether Job_SwitchMenu makes Sphaira the homebrew menu, or hbmenu.
+static bool g_sphaira_menu;
 /// This app's file, or empty, and the release that can replace it.
 static char g_app[MAX_PATH_LENGTH];
 static ManagerRelease g_app_release;
@@ -532,13 +535,19 @@ static void deletePlugin(void) {
     char title[96];
     showProgress("Deleting", pluginTitle(), -1);
     snprintf(title, sizeof(title), "%s was not deleted", pluginTitle());
+    char text[320];
+    if (g_plugin_known == (int)KNOWN_SPHAIRA && sphairaIsMenu() &&
+        !sphairaSetMenu(false, showProgress, lockHome, text, sizeof(text))) {
+        finish(false, false, title, text);
+        return;
+    }
     // An app has no plugin.
     const int state = g_plugin.name[0] ? pluginState(g_plugin.name) : -1;
     if (state == HenPluginState_Running || state == HenPluginState_Closing) {
         HenPluginActionStatus status;
         const Result rc = runPluginAction(HenPluginAction_Stop, &status);
         if (R_FAILED(rc) && rc != MAKERESULT(Module_Libnx, LibnxError_NotFound)) {
-            char reason[256], text[320];
+            char reason[256];
             describePluginError(rc, status.stage, reason, sizeof(reason));
             snprintf(text, sizeof(text), "It could not be stopped first.\n%s", reason);
             finish(false, false, title, text);
@@ -793,6 +802,28 @@ static void loadInfo(void) {
     offer(Job_LoadInfo, List_None, known >= 0 ? knownPlugin((Known)known)->title : name, text);
 }
 
+/// What it means that Sphaira becomes the homebrew menu. Without a menu that starts, nobody
+/// can open this app either.
+static const char* menuAdvice(void) {
+    return sphairaWasOpened()
+        ? "It then opens in place of hbmenu. You can go back with the switch in its row."
+        : "It then opens in place of hbmenu. You can go back with the switch in its row.\n"
+          "You have not opened it yet. Try it in hbmenu first: if it does not start on your "
+          "console, you need a computer to get hbmenu back.";
+}
+
+static void switchMenu(void) {
+    char text[320];
+    showProgress("Changing the homebrew menu", "", -1);
+    if (!sphairaSetMenu(g_sphaira_menu, showProgress, lockHome, text, sizeof(text)))
+        finish(false, false, "The menu was not changed", text);
+    else if (g_sphaira_menu)
+        finish(true, false, "Sphaira is your homebrew menu", "It opens when you close this app.\n"
+               "To go back to hbmenu, use the switch in its row.");
+    else
+        offer(Job_SwitchMenu, List_Plugins, "", "");
+}
+
 /// Then starts it, but not one that the user has stopped.
 static void installKnown(void) {
     const KnownPlugin* plugin = knownPlugin(g_known);
@@ -803,9 +834,18 @@ static void installKnown(void) {
         return;
     }
     snprintf(title, sizeof(title), "%s %s was installed", plugin->title, g_known_release.version);
-    if (plugin->app) {
+    if (plugin->app && (update || sphairaIsMenu())) {
         snprintf(text, sizeof(text), "%s.", plugin->use);
         finish(true, false, title, text);
+        return;
+    }
+    if (plugin->app) {
+        g_sphaira_menu = true;
+        mutexLock(&g_lock);
+        g_worker.careful = !sphairaWasOpened();
+        mutexUnlock(&g_lock);
+        snprintf(text, sizeof(text), "Make it your homebrew menu?\n%s", menuAdvice());
+        offer(Job_SwitchMenu, List_None, title, text);
         return;
     }
     const int state = pluginState(plugin->plugin);
@@ -876,6 +916,10 @@ static void workerMain(void* argument) {
     }
     if (g_job == Job_DeleteZip) {
         deleteZip();
+        return;
+    }
+    if (g_job == Job_SwitchMenu) {
+        switchMenu();
         return;
     }
     if (g_job == Job_RunPlugin) {
@@ -1097,13 +1141,14 @@ static void fillKnown(UiRow* rows, Known known, bool installed, const char* vers
     snprintf(row->text, sizeof(row->text), "%s", installed ? plugin->hint : plugin->about);
     snprintf(row->button, sizeof(row->button), installed ? "Update" : "Install");
     row->controls = 1u << UiControl_Info | 1u << UiControl_Update;
-    if (installed && plugin->app) row->controls |= 1u << UiControl_Delete;
+    if (installed && plugin->app) row->controls |= 1u << UiControl_Switch | 1u << UiControl_Delete;
+    row->on = plugin->app && sphairaIsMenu();
     g_row_known[known] = (int)known;
     g_row_plugins[known] = NULL;
     g_row_states[known] = -1;
 }
 
-/// First Ultrahand, Sphaira and those of the catalog. Their plugins have no other row then.
+/// First Sphaira, Ultrahand and those of the catalog. Their plugins have no other row then.
 static unsigned fillPlugins(UiRow* rows) {
     unsigned plugin_count = 0;
     const Plugin* plugins = pluginsLoad(&plugin_count);
@@ -1175,7 +1220,7 @@ static void showList(UiView* view, List list) {
             BACKUPS_FOLDER;
     } else if (list == List_Plugins) {
         view->row_count = fillPlugins(rows);
-        snprintf(title, sizeof(title), "Plugins and Sphaira");
+        snprintf(title, sizeof(title), "Sphaira and plugins");
         view->footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card.";
     } else {
         view->row_count = fillZips(rows);
@@ -1354,6 +1399,18 @@ static void askAboutPlugin(UiView* view) {
     view->other = "Cancel";
     showNotes(view, "");
     view->selected = 1;
+    view->footer = NULL;
+    view->screen = UiScreen_Offer;
+}
+
+/// Asks before Sphaira becomes the homebrew menu.
+static void askAboutMenu(UiView* view) {
+    view->title = "Make Sphaira your homebrew menu?";
+    view->text = menuAdvice();
+    view->button = "Make it my menu";
+    view->other = "Not now";
+    showNotes(view, "");
+    view->selected = !sphairaWasOpened();
     view->footer = NULL;
     view->screen = UiScreen_Offer;
 }
@@ -1577,6 +1634,16 @@ static void runScreen(Framebuffer* framebuffer) {
                     choosePlugin(row);
                     offered = Job_DeletePlugin;
                     askAboutPlugin(&view);
+                } else if (view.control == UiControl_Switch && !g_row_plugins[row]) {
+                    g_sphaira_menu = !g_rows[row].on;
+                    if (g_sphaira_menu) {
+                        offered = Job_SwitchMenu;
+                        askAboutMenu(&view);
+                    } else if (startWorker(&thread, Job_SwitchMenu)) {
+                        appletSetAutoSleepDisabled(true);
+                        view.footer = NULL;
+                        view.screen = UiScreen_Busy;
+                    }
                 } else if (view.control == UiControl_Switch) {
                     if (pluginSetAutomatic(g_row_plugins[row]->name,
                                            !g_row_plugins[row]->automatic, error,
@@ -1737,6 +1804,7 @@ static void runScreen(Framebuffer* framebuffer) {
             if (worker.finished) {
                 appletSetAutoSleepDisabled(false);
                 view.button = worker.offer == Job_RunPlugin ? "End it at once" :
+                    worker.offer == Job_SwitchMenu ? "Make it my menu" :
                     worker.offer == Job_LoadInfo ? "Back" :
                     worker.offer ? "Download and install" :
                     worker.exit_home ? "Close" : !worker.new_app ? "OK" :

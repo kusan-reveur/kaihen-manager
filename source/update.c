@@ -240,11 +240,16 @@ static bool isHbmenu(const char* name) {
     return length >= end && !strcasecmp(name + length - end, Menu);
 }
 
-/// Whether another menu is in hbmenu's place, such as Sphaira. A file without a name
-/// is damaged or no program.
-static bool hasOtherMenu(void) {
+/// Whether the file is another menu, such as Sphaira. One without a name is damaged or no
+/// program.
+static bool isOtherMenu(const char* path) {
     char name[APP_NAME_SIZE];
-    return readAppName(SD_ROOT "/" HBMENU_FILE, name) && !isHbmenu(name);
+    return readAppName(path, name) && !isHbmenu(name);
+}
+
+/// Whether one is in hbmenu's place.
+static bool hasOtherMenu(void) {
+    return isOtherMenu(SD_ROOT "/" HBMENU_FILE);
 }
 
 static bool hasSpareHbmenu(void) {
@@ -688,7 +693,10 @@ UpdateResult updateRestore(const Backup* chosen, UpdateProgress progress,
         snprintf(info->error, sizeof(info->error),
                  "The backup is damaged, or the SD card is full. Nothing was changed.");
     info->other_menu = hasOtherMenu();
-    if (ok && info->other_menu && hasFile(&files, HBMENU_FILE)) {
+    // Which menu the user wants does not depend on kaiHEN: another one that was the menu then
+    // does not come back either.
+    if (ok && hasFile(&files, HBMENU_FILE) && (info->other_menu ||
+        (isOtherMenu(NEW_FOLDER "/" HBMENU_FILE) && fileExists(SD_ROOT "/" HBMENU_FILE)))) {
         installLast(&files, files.count, HBMENU_FILE);
         files.count--;
     }

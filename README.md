@@ -29,7 +29,7 @@ Installs, updates and reloads [kaiHEN](https://github.com/ouncebrew/kaihen) and 
 - **Installs other versions**, also older ones, or a release zip from the root of the SD card, which works offline.
 - **Forks:** choose the official kaiHEN, [SeanHeuc's](https://github.com/SeanHeuc/kaihen) or [Ben216k's](https://github.com/Ben216k/kaihen). To add your own, write its `OWNER/NAME` into `/config/kaihen-manager/sources.txt`.
 - **Plugins:** installs, updates, starts, stops and deletes them.
-- **[Sphaira](https://github.com/NaGaa95/sphaira):** installs and updates this homebrew menu, next to hbmenu. To make it your menu, turn on "Replace hbmenu on exit" in its advanced options.
+- **[Sphaira](https://github.com/NaGaa95/sphaira):** installs and updates this homebrew menu. A switch makes it your menu, or puts hbmenu back.
 - **Backups:** keeps your last three kaiHENs.
 - **Blacklist:** shows whether Nintendo's list on your console blocks the games that can start kaiHEN: SmileBASIC, Civ 7, Seedsow and Minecraft. If yours is blocked, do not restart the console.
 - **Updates itself.**
