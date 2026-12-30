@@ -1585,11 +1585,13 @@ cat > $folder/catalog.json <<'EOF'
   {"app": "good", "name": "Good App", "author": "Someone", "repository": "Someone/good", "file": "good*.nro",
    "about": "Does good", "after": "Open it", "warning": "Mind it.", "also": ["ignored"]},
   {"app": "GOOD", "name": "Again", "author": "a", "repository": "a/b", "file": "a.nro", "about": "a"},
-  {"app": "plain", "name": "Plain", "author": "a", "repository": "a/b", "file": "a.nro", "about": "a"}]}
+  {"app": "plain", "name": "Plain", "author": "a", "repository": "a/b", "file": "a.nro", "about": "a"},
+  {"nro": "Tool-S2.nro", "name": "Tool", "author": "t", "repository": "t/tool", "file": "Tool-S2.nro", "about": "t"},
+  {"nro": "tool-s2.nro", "name": "Again", "author": "t", "repository": "t/tool", "file": "Tool-S2.nro", "about": "t"}]}
 EOF
-catalog "has apps too" 'known new plugins 3 sources 0' $server_url
+catalog "has apps too" 'known new plugins 4 sources 0' $server_url
 result=$(./test catalog | tr '\n' '~')
-check "before the plugins" '[switch/good] Good App by Someone from Someone/good, good*.nro: Does good|Open it|Mind it.~[switch/plain] Plain by a from a/b, a.nro: a||~[good] Plugin by A from a/b, a.zip: x||~known'
+check "before the plugins" '[switch/good] Good App by Someone from Someone/good, good*.nro: Does good|Open it|Mind it.~[switch/plain] Plain by a from a/b, a.nro: a||~[switch/Tool-S2.nro] Tool by t from t/tool, Tool-S2.nro: t||~[good] Plugin by A from a/b, a.zip: x||~known'
 cp $folder/catalog.json catalog.apps
 n=0
 while read -r key value; do
@@ -1599,6 +1601,8 @@ import json, sys
 def entry(name):
     return {"app": name, "name": "N", "author": "A", "repository": "a/b", "file": "a.nro", "about": "x"}
 bad = entry("bad")
+if sys.argv[1] == "nro":
+    del bad["app"]
 bad[sys.argv[1]] = json.loads(sys.argv[2])
 print(json.dumps({"format": 1, "apps": [bad, entry("good")]}))
 EOF
@@ -1614,6 +1618,14 @@ app "a/b"
 app "Sphaira"
 app "kaihen-manager"
 app "KaiHEN-Manager2"
+app "a.nro"
+nro ""
+nro 5
+nro "a"
+nro ".nro"
+nro "a/a.nro"
+nro "../a.nro"
+nro "kaihen-manager.nro"
 app "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
 file "a.zip"
 file "a.nso"
@@ -1624,7 +1636,7 @@ about ""
 EOF
 echo "ok: leaves out $n kinds of bad apps"
 cp catalog.apps $folder/catalog.json
-catalog "gets the apps again" 'known new plugins 3 sources 0' $server_url
+catalog "gets the apps again" 'known new plugins 4 sources 0' $server_url
 good=release/Someone/good
 app=sd/switch/good/good.nro
 mkdir -p $good
@@ -1677,62 +1689,28 @@ echo "in the way" > sd/switch/good
 app "changes nothing when it cannot be installed" 'now none  locked 1 error "The file could not be replaced' install
 [ "$(cat sd/switch/good)" = "in the way" ] && [ ! -e sd/kaihen/kaihen-manager ]
 rm -rf sd/switch/good "$plugins/good"
-# One that the user has put on the card, under the name of the release's file.
-plain() {
+# One that is a file in /switch: also one that the user has copied there.
+tool() {
     name=$1 text=$2
     shift 2
-    run "$name" "$text" known switch/plain "$@"
+    run "$name" "$text" known switch/Tool-S2.nro "$@"
 }
-mkdir -p release/a/b
-python3 "$here/tests/sphaira.py" app release/a/b/a.nro Plain 1.1.0 2
-echo a.nro > release/a/b/1.1.0.release
-own=sd/switch/plain/plain.nro
-top=sd/switch/plain.nro
-# is_only PATH: that one, and no other copy
-is_only() {
-    result=$(find sd/switch -name a.nro -o -name plain.nro | xargs echo)
-    [ "$result" = "$1" ] || { echo "FAILED: $result"; exit 1; }
-}
-for place in a.nro plain.nro plain/a.nro a/a.nro plain/plain.nro; do
-    at=sd/switch/$place
-    case $place in plain/*) other=$top ;; *) other=$own ;; esac
-    mkdir -p "$(dirname $at)"
-    python3 "$here/tests/sphaira.py" app $at Plain 1.0.0 1
-    plain "does not take $place for Switch 1" 'none  result 2 version 1.1.0' $server_url
-    plain "and does not move it" 'not moved' move
-    python3 "$here/tests/sphaira.py" app $at Plain 1.0.0 2
-    plain "finds an app at $place" 'has 1.0.0 result 2 version 1.1.0' $server_url
-    plain "opens it there" "$at there" program
-    plain "updates it there" 'has 1.0.0 result 3 version 1.1.0 numbered 1 now has 1.1.0 locked 1 error ""' $server_url install
-    cmp release/a/b/a.nro $at
-    is_only $at
-    mkdir -p sd/switch/plain
-    echo other > $other
-    plain "does not move it over another file" "not moved to $other" move
-    [ "$(cat $other)" = other ] && cmp release/a/b/a.nro $at
-    rm $other
-    echo mine > "$(dirname $at)/settings.json"
-    plain "moves it to its other place" "moved to $other" move
-    is_only $other
-    cmp release/a/b/a.nro $other
-    [ "$(cat "$(dirname $at)/settings.json")" = mine ]
-    plain "opens it at its new place" "$other there" program
-    rm "$(dirname $at)/settings.json"
-    plain "moves it again" moved move
-    plain "and again" moved move
-    is_only $other
-    plain "deletes it there" deleted delete
-    is_only ""
-    [ -d sd/switch ] || { echo "FAILED: no folder"; exit 1; }
-    rm -rf sd/switch/plain sd/switch/a
-done
-mkdir -p sd/switch/a
-python3 "$here/tests/sphaira.py" app sd/switch/a/a.nro Plain 1.0.0 2
-plain "moves one with its empty folder" "moved to $own" move
-[ ! -e sd/switch/a ] || { echo "FAILED: $(ls -R sd/switch)"; exit 1; }
-python3 "$here/tests/sphaira.py" app sd/switch/a.nro Plain 1.0.0 2
-plain "takes the one in its own folder first" "$own there" program
-rm -rf sd/switch/plain sd/switch/a.nro release/a
+mkdir -p release/t/tool
+python3 "$here/tests/sphaira.py" app release/t/tool/Tool-S2.nro Tool 1.1.0 2
+echo Tool-S2.nro > release/t/tool/1.1.0.release
+before=$(find sd/switch | sort)
+tool "finds an app for /switch" 'none  result 2 version 1.1.0' $server_url
+tool "installs it there" 'none  result 3 version 1.1.0 numbered 1 now has 1.1.0 locked 1 error ""' $server_url install
+cmp release/t/tool/Tool-S2.nro sd/switch/Tool-S2.nro
+[ "$(find sd/switch | sort)" = "$(printf '%s\nsd/switch/Tool-S2.nro\n' "$before" | sort)" ]
+tool "opens it there" 'sd/switch/Tool-S2.nro there' program
+python3 "$here/tests/sphaira.py" app sd/switch/Tool-S2.nro Tool 1.0.0 2
+tool "knows one that the user has copied" 'has 1.0.0 result 2 version 1.1.0' $server_url
+tool "and updates it" 'has 1.0.0 result 3 version 1.1.0 numbered 1 now has 1.1.0 locked 1 error ""' $server_url install
+cmp release/t/tool/Tool-S2.nro sd/switch/Tool-S2.nro
+tool "and deletes it" deleted delete
+[ -d sd/switch ] && [ "$(find sd/switch | sort)" = "$before" ] || { echo "FAILED: $(ls -R sd/switch)"; exit 1; }
+rm -r release/t
 
 # The plugins from it.
 cp catalog.good $folder/catalog.json

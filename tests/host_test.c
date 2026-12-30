@@ -187,7 +187,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     // known PLUGIN SERVER [install]: what is installed, and the release to install.
-    // known PLUGIN delete, known PLUGIN texts, or known APP program|move
+    // known PLUGIN delete, known PLUGIN texts, or known APP program
     if ((argc == 4 || argc == 5) && !strcmp(argv[1], "known")) {
         static KnownRelease release;
         const unsigned count = knownLoad();
@@ -198,16 +198,9 @@ int main(int argc, char** argv) {
             puts(knownDelete(known) ? "deleted" : "not deleted");
             return 0;
         }
-        if (!strcmp(argv[3], "move")) {
-            char path[MAX_PATH_LENGTH];
-            if (!knownMoves(known)) return 2;
-            knownOtherPlace(known, path);
-            printf("%s to %s\n", knownMove(known) ? "moved" : "not moved", path);
-            return 0;
-        }
         if (!strcmp(argv[3], "program")) {
             char path[MAX_PATH_LENGTH];
-            knownProgram(known, path);
+            knownProgram(known, path, sizeof(path));
             printf("%s %s\n", path, fileExists(path) ? "there" : "missing");
             return 0;
         }
@@ -553,8 +546,8 @@ int main(int argc, char** argv) {
             {"Sphaira", "", "1.1.7", "The switch makes it your homebrew menu",
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN), "Update", .opens = true},
             {"SW2Transfer", "", "2.2.2", "Open it for the address. Uploads fail in Safari",
-             1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART | 1u << UiControl_Delete,
-             "Update", .opens = true, .options = true},
+             1u << UiControl_Info | 1u << UiControl_Update | RUN | 1u << UiControl_Delete, "Update",
+             .opens = true},
             {"Ultrahand", "Running", "2.7.0", "To open it: " ULTRAHAND_OPEN,
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update", .runs = true, .on = true},
             {"Discord Activity", "Running", "1.1.10-s2.2",
@@ -639,16 +632,11 @@ int main(int argc, char** argv) {
             .note_count = uiSetNotes(other_notes)});
         static const UiRow civ[1] = {{"Civ-Autoloader", "", "1.7.8 beta",
              "To install the loader: hold R on a game, open it",
-             1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART | 1u << UiControl_Delete,
-             "Update", .opens = true, .options = true}};
+             1u << UiControl_Info | 1u << UiControl_Update | RUN | 1u << UiControl_Delete, "Update",
+             .opens = true}};
         writeScreen("civ_row.ppm", (UiView){.screen = UiScreen_List, .rows = civ,
             .blacklist = &blocked, .row_count = 1, .title = "Apps and plugins managed by KaiHEN Manager",
             .control = UiControl_Run});
-        writeScreen("place.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
-            .title = "Civ-Autoloader", .text = "It is at /switch/Civ-Autoloader-S2.nro.\n"
-            "It can move to /switch/civ-autoloader/civ-autoloader.nro.\n"
-            "Its settings stay where they are, and updates go where the app is.",
-            .button = "Move to its own folder", .other = "Back", .selected = 1});
         writeScreen("discord_delete.ppm", (UiView){.screen = UiScreen_Offer, .danger = true,
             .blacklist = &blocked, .title = "Delete Discord Activity?", .text = LISTED_REMOVE
             "\nIt is stopped first.\nYou can install it again here.", .button = "Delete",

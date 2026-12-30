@@ -27,7 +27,7 @@ typedef struct {
 /// All texts without a period at the end, except the warning.
 typedef struct {
     bool app;                      ///< A homebrew app, and no plugin.
-    char plugin[PLUGIN_NAME_SIZE]; ///< Its name for kaiHEN. That of an app is "switch/NAME".
+    char plugin[PLUGIN_NAME_SIZE]; ///< Its name for kaiHEN. For an app see apps.h.
     char name[40];
     char author[40];
     char repository[SOURCE_NAME_SIZE];

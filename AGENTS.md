@@ -264,17 +264,16 @@ Write decisions and their reasons here, not who asked for them or when.
 - Its issue 520 says that it does not start with kaiHEN 1.0.0. Its developer said that it does after
   a hot reload, and asked about a fresh start. The real zip was not tried on a computer.
 
-- The user can choose where such an app is: `/switch/NAME/NAME.nro`, where it is installed, or
-  `/switch/NAME.nro`. The user can also have copied it there with the name of the release's file, or
-  into a folder named like the file. `appFile` takes the first one of these that it finds, and updates,
-  opens and deletes it there. The row's Options button (`UiRow.options`, in the place of Restart)
-  shows the path and moves it to the other place (`appMove`): only the program, and never over
-  another file. Sphaira and plugins have no such button: kaiHEN and Sphaira's own updates expect
-  them where they are.
+- An entry with `nro` in the place of `app` is one file in /switch, `/switch/NRO`, and is called
+  `switch/NRO` (`appFile`). That is for an app whose own instructions say so: then one that the user has
+  copied there is known, and there is no second one. Versions before 3.3.1 ignore such entries.
+- Each app and plugin has one place. Looking for apps in other places too, and a button that moves
+  them, were tried and taken out again: too complicated for what they give.
 
 ## Civ-Autoloader
 
 - `SeanHeuc/civ-autoloader`: `Civ-Autoloader-S2.nro` writes an autoloader into the save of Civ VII.
+  It is `/switch/Civ-Autoloader-S2.nro`, as its README says.
   This app only installs that app: the loader itself changes when the user opens it. Its README says
   that it is for updates: the first installation needs an ESP32 or a Switch 1. By its source it
   writes nothing before the user chooses that, and only when it runs in the place of a game (hold R
@@ -494,10 +493,10 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 
 ## State
 
-- `main` is 3.3.1, which is not released. It finds apps that the user has copied to the SD card, and
-  has the Options button to move them. With the release, take over the new
-  `screenshots/menu.png` and `screenshots/plugins.png`. Civ-Autoloader is in the catalog, so 3.2.0 and later show it already; before 3.3.1
-  they offer to install it also when it is elsewhere, as a second one.
+- `main` is 3.3.1, which is not released. It adds apps that are one file in /switch (`nro` in the
+  catalog), which Civ-Autoloader needs: older versions do not show it. With the release, put
+  Civ-Autoloader into the README's list of what the app does, and take over the new
+  `screenshots/menu.png`.
 - The latest release is 3.3.0. It has the Open button for apps, and the note about the autoloader.
   Whether Open works on a console is not known yet.
 - 3.2.1 exits with + from every screen, but not while the worker thread runs, as it may be replacing

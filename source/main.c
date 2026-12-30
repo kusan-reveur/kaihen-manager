@@ -59,7 +59,7 @@ static enum {
     Job_Check, Job_ListPlugins, Job_ListReleases, Job_ChooseSource, Job_FindZip, Job_ListBackups,
     Job_Reload, Job_CheckApp, Job_Install, Job_InstallZip, Job_Backup, Job_Restore,
     Job_DeleteBackup, Job_DeleteZip, Job_InstallApp, Job_RunPlugin, Job_DeletePlugin, Job_CheckKnown,
-    Job_InstallKnown, Job_LoadInfo, Job_SwitchMenu, Job_MoveKnown
+    Job_InstallKnown, Job_LoadInfo, Job_SwitchMenu
 } g_job;
 typedef enum {
     List_None, List_Releases, List_Sources, List_Zips, List_Backups, List_Plugins
@@ -738,18 +738,6 @@ static bool ultrahandFits(char* text, size_t size) {
     return false;
 }
 
-/// Puts an app into /switch, or into its own folder there.
-static void moveKnown(void) {
-    char title[96];
-    showProgress("Moving", knownPlugin(g_known)->title, -1);
-    snprintf(title, sizeof(title), "%s was not moved", knownPlugin(g_known)->title);
-    if (knownMove(g_known))
-        offer(Job_MoveKnown, List_Plugins, "", "");
-    else
-        finish(false, false, title, "It is still where it was. Another file may be in its place, "
-               "or the SD card is write-protected.");
-}
-
 static void checkForKnown(void) {
     const KnownPlugin* plugin = knownPlugin(g_known);
     char installed[KNOWN_VERSION_SIZE], title[96], text[640], warning[240];
@@ -945,10 +933,6 @@ static void workerMain(void* argument) {
     }
     if (g_job == Job_DeletePlugin) {
         deletePlugin();
-        return;
-    }
-    if (g_job == Job_MoveKnown) {
-        moveKnown();
         return;
     }
     const Result rc = socketInitializeDefault();
@@ -1163,8 +1147,6 @@ static void fillKnown(UiRow* rows, unsigned at, Known known, bool installed, con
     snprintf(row->button, sizeof(row->button), installed ? "Update" : "Install");
     row->controls = 1u << UiControl_Info | 1u << UiControl_Update;
     if (installed && plugin->app) row->controls |= 1u << UiControl_Delete;
-    row->options = installed && knownMoves(known);
-    if (row->options) row->controls |= 1u << UiControl_Restart;
     row->opens = installed && plugin->app && envHasNextLoad();
     if (row->opens) row->controls |= 1u << UiControl_Run;
     if (installed && known == KNOWN_SPHAIRA) {
@@ -1407,26 +1389,6 @@ static bool askAboutBackup(UiView* view, bool delete) {
     view->footer = NULL;
     view->screen = UiScreen_Offer;
     return true;
-}
-
-/// Shows where an app is, and asks whether to move it.
-static void askAboutPlace(UiView* view) {
-    static char text[2 * MAX_PATH_LENGTH + 128];
-    char path[MAX_PATH_LENGTH], other[MAX_PATH_LENGTH];
-    knownProgram(g_known, path);
-    knownOtherPlace(g_known, other);
-    snprintf(text, sizeof(text), "It is at %s.\nIt can move to %s.\n"
-             "Its settings stay where they are, and updates go where the app is.",
-             path + strlen(SD_ROOT), other + strlen(SD_ROOT));
-    view->title = knownPlugin(g_known)->title;
-    view->text = text;
-    view->button = strchr(other + strlen(SD_ROOT "/switch/"), '/') ? "Move to its own folder"
-        : "Move to /switch";
-    view->other = "Back";
-    showNotes(view, "");
-    view->selected = 1;
-    view->footer = NULL;
-    view->screen = UiScreen_Offer;
 }
 
 /// Asks before the plugin in the selected row is deleted.
@@ -1704,10 +1666,6 @@ static void runScreen(Framebuffer* framebuffer) {
                         view.footer = NULL;
                         view.screen = UiScreen_Busy;
                     }
-                } else if (view.control == UiControl_Restart && g_rows[row].options) {
-                    g_known = (Known)g_row_known[row];
-                    offered = Job_MoveKnown;
-                    askAboutPlace(&view);
                 } else if (view.control == UiControl_Delete) {
                     choosePlugin(row);
                     offered = Job_DeletePlugin;
@@ -1736,7 +1694,7 @@ static void runScreen(Framebuffer* framebuffer) {
                         view.screen = UiScreen_Result;
                     }
                 } else if (g_rows[row].opens) {
-                    knownProgram((Known)g_row_known[row], opening);
+                    knownProgram((Known)g_row_known[row], opening, sizeof(opening));
                     strcpy(g_rows[row].mark, "Opening");
                     stopLooking();
                 } else {

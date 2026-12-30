@@ -90,7 +90,10 @@ static bool readPlaces(json_object* entry, CatalogPlugin* plugin) {
 static bool readPlugin(json_object* entry, bool app, CatalogPlugin* plugin) {
     char name[PLUGIN_NAME_SIZE];
     const size_t size = sizeof(name) - (app ? strlen(APPS_FOLDER) : 0);
-    if (!readLine(entry, app ? "app" : "plugin", false, name, size) || *name == '.' ||
+    // An app that is one file in /switch. Versions of this app before 3.3.1 ignore these.
+    const bool single = app && !json_object_object_get_ex(entry, "app", NULL);
+    const char* key = single ? "nro" : app ? "app" : "plugin";
+    if (!readLine(entry, key, false, name, size) || *name == '.' ||
         !readLine(entry, "name", false, plugin->name, sizeof(plugin->name)) ||
         !readLine(entry, "author", false, plugin->author, sizeof(plugin->author)) ||
         !readRepository(entry, plugin->repository) ||
@@ -108,6 +111,7 @@ static bool readPlugin(json_object* entry, bool app, CatalogPlugin* plugin) {
     // This app updates itself, and Sphaira's own installer is in sphaira.c.
     if (app)
         return catalogMayPlace(plugin->plugin) && strcasecmp(name, "sphaira") &&
+            endsWith(name, ".nro") == single &&
             endsWith(plugin->file, ".nro");
     // Ultrahand's own installer is in ultrahand.c, and kaiHEN has a LayeredFS.
     if (!strcasecmp(name, "nx-ovlloader") || !strcasecmp(name, "layeredfs")) return false;

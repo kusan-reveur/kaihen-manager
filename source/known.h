@@ -49,14 +49,7 @@ unsigned knownLoad(void);
 const KnownPlugin* knownPlugin(Known known);
 
 /// The file of an app, for hbmenu's loader.
-void knownProgram(Known known, char path[MAX_PATH_LENGTH]);
-
-/// Whether the user can choose where it is: an app of the catalog. Sphaira has one place, and
-/// kaiHEN has one for each plugin.
-bool knownMoves(Known known);
-/// For those: see appOtherPlace and appMove.
-void knownOtherPlace(Known known, char path[MAX_PATH_LENGTH]);
-bool knownMove(Known known);
+void knownProgram(Known known, char* path, size_t size);
 
 /// Whether all that it needs is there. The version is empty when nothing says it.
 bool knownInstalled(Known known, char version[KNOWN_VERSION_SIZE]);

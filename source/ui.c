@@ -564,8 +564,7 @@ static void drawControls(Rect r, const UiRow* row, unsigned selected) {
                      i == selected ? UI_WHITE : UI_RED, UI_WHITE);
         } else {
             const char* text = i == UiControl_Choose ? "Choose" : i == UiControl_Info ? "Info" :
-                i == UiControl_Update ? row->button :
-                i == UiControl_Restart ? row->options ? "Options" : "Restart" :
+                i == UiControl_Update ? row->button : i == UiControl_Restart ? "Restart" :
                 row->opens ? "Open" : row->runs ? "Stop" : "Start";
             const int size = fittingSize(text, 22, 14, button.width - 16);
             drawCentered(middle, button.y + 34, size, UI_TEXT, text);
