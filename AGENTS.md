@@ -207,11 +207,9 @@ Write decisions and their reasons here, not who asked for them or when.
 - Ultrahand (`KNOWN_ULTRAHAND`) has code of its own. All others come from the
   catalog and share `source/listed.c`: to add one, add it to the catalog, not here. `fillPlugins`
   shows them in the first part of the list, installed or not: Sphaira, the
-  catalog's apps, Ultrahand, the catalog's plugins. The second part, "kaiHEN loaders", has the
-  catalog's `loaders`, and the last one, "Other plugins", those that this app does not install.
-  `UiRow.section` is the heading of a part. When that is scrolled away, it stands in the place of the
-  title. Five rows and one heading fit on the screen. In a list with two of them, `rowRect` puts all
-  rows closer together (`CLOSER`), also where only one shows: nothing jumps while scrolling.
+  catalog's apps, Ultrahand, the catalog's plugins. The second part, "Other plugins", has those that
+  this app does not install. `UiRow.section` is the heading of a part. When that is scrolled away, it
+  stands in the place of the title. Five rows and one heading fit on the screen, not two headings.
 - Their row has the plugin's buttons too, since 2.4.1. `fillPlugins`
   then leaves out the plugin's own row; `g_row_known` and `g_row_plugins` say what a row has. The
   user only sees the name in the catalog (`pluginTitle`).
@@ -266,6 +264,27 @@ Write decisions and their reasons here, not who asked for them or when.
 - Its issue 520 says that it does not start with kaiHEN 1.0.0. Its developer said that it does after
   a hot reload, and asked about a fresh start. The real zip was not tried on a computer.
 
+- The user can have such an app already, under the name of the release's file: `/switch/FILE`,
+  `/switch/NAME/FILE`, or in a folder named like the file (`appElsewhere`). This app never changes a
+  file there. Its row has Move in the place of Update, and no Delete: that asks, then moves this one
+  file into its own folder (`appMove`), never over another file. With one in both places, the one in
+  its own folder counts. There is no choice of a path: that would be one more setting for little use.
+
+## Civ-Autoloader
+
+- `SeanHeuc/civ-autoloader`: `Civ-Autoloader-S2.nro` writes an autoloader into the save of Civ VII.
+  This app only installs that app: the loader itself changes when the user opens it. Its README says
+  that it is for updates: the first installation needs an ESP32 or a Switch 1. By its source it
+  writes nothing before the user chooses that, and only when it runs in the place of a game (hold R
+  on it): opened from this app, that is so if this app was. Its version is "1.7.8 beta" and the
+  release's 1.7.8-beta, which `isNewer` takes for the same.
+- Its `BRICK_RISKS.md` has a risk at each start of the loader, not only at an update, and its issue 27
+  reports a brick. Some users report more failed starts since 1.7.0 (issues 29, 40, 41). Backups do
+  not have the loader, and without a loader that works no app can put the old one back. It is in the
+  list with a warning about this, for those who use it already.
+- It is among the other apps: a part of the list for loaders alone was tried, and is not worth a
+  second heading for one entry.
+
 ## SW2Transfer
 
 - `Rodpad/SW2Transfer`, the first app in the catalog, for moving files. It is a web page and FTP,
@@ -297,21 +316,6 @@ Write decisions and their reasons here, not who asked for them or when.
   public site. That is why the entry has a warning.
 - It keeps settings and its login in `/config/switchrpc.ini` and `/config/switchrpc_token`. This app
   leaves them alone.
-
-## Loaders
-
-- The catalog's `loaders` are apps (`KnownPlugin.loader`) that put an autoloader on the console. Older
-  versions of this app ignore them, so nobody sees one without the texts here. This app only installs
-  the app: the loader itself changes when the user opens that, and the texts say so.
-- `SeanHeuc/civ-autoloader`: `Civ-Autoloader-S2.nro` writes the loader into the save of Civ VII. Its
-  README says that it is for updates: the first installation needs an ESP32 or a Switch 1. By its
-  source it writes nothing before the user chooses that, and only when it runs in the place of a game
-  (hold R on it): opened from this app, that is so if this app was. Its version is "1.7.8 beta" and
-  the release's 1.7.8-beta, which `isNewer` takes for the same.
-- Its `BRICK_RISKS.md` has a risk at each start of the loader, not only at an update, and its issue 27
-  reports a brick. Some users report more failed starts since 1.7.0 (issues 29, 40, 41). Backups do
-  not have the loader, and without a loader that works no app can put the old one back. It is in the
-  list with a warning about this, for those who use it already.
 
 ## Ultrahand
 
@@ -488,8 +492,9 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 
 ## State
 
-- `main` is 3.4.0, which is not released. It adds the loaders. With the release, the README's list of
-  what the app does needs a line about them, and `screenshots/menu.png` the new version.
+- `main` is 3.3.1, which is not released. It finds apps that the user has copied to the SD card, and
+  can move them. Civ-Autoloader is in the catalog, so 3.2.0 and later show it already; before 3.3.1
+  they offer to install it also when it is elsewhere, as a second one.
 - The latest release is 3.3.0. It has the Open button for apps, and the note about the autoloader.
   Whether Open works on a console is not known yet.
 - 3.2.1 exits with + from every screen, but not while the worker thread runs, as it may be replacing

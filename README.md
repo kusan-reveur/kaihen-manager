@@ -36,7 +36,8 @@ You need a Switch 2 that already runs kaiHEN: this app does not hack the console
 - **Plugins:** installs, updates, starts, stops and deletes them.
 - **[Sphaira](https://github.com/NaGaa95/sphaira):** installs, updates and opens this homebrew menu. A switch makes it your menu, or puts hbmenu back.
 - **[SW2Transfer](https://github.com/Rodpad/SW2Transfer):** installs, updates and opens this app, which sends files to and from a web browser on your network. Set a password in it. Uploads from Safari [stop after a few seconds](https://github.com/Rodpad/SW2Transfer/issues/5): use another browser.
-- **Backups:** keeps your last three kaiHENs.
+- **[Civ-Autoloader](https://github.com/SeanHeuc/civ-autoloader):** installs, updates and opens this app, only to update a Civ VII loader that you already have. Check first that the new loader supports your kaiHEN. Then open the app to install the loader: hold R on a game, and open it in hbmenu. It has a [small risk of a brick](https://github.com/SeanHeuc/civ-autoloader/blob/main/BRICK_RISKS.md).
+- **Backups:** keeps your last three kaiHENs. They do not have the loader.
 - **Blacklist:** shows whether Nintendo's list on your console blocks the games that can start kaiHEN: SmileBASIC, Civ 7, Seedsow and Minecraft. If yours is blocked, do not restart the console.
 - **Updates itself.**
 

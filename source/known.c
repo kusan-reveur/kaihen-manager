@@ -57,10 +57,6 @@ unsigned knownLoad(void) {
         if (!app->use[0]) app->use = "Open it in your homebrew menu";
         app->stays = "Its settings stay.";
         app->remove = "The app. Its settings and other files stay.";
-        if (!plugin->loader) continue;
-        app->loader = true;
-        app->stays = "This updates the app. Your loader changes only when you open it.";
-        app->remove = "The app. The loader stays on your console.";
     }
     return KNOWN_LISTED + catalog->plugin_count;
 }
@@ -69,16 +65,26 @@ const KnownPlugin* knownPlugin(Known known) {
     return &g_plugins[known];
 }
 
-void knownProgram(Known known, char* path, size_t size) {
+void knownProgram(Known known, char path[MAX_PATH_LENGTH]) {
     const char* name = g_plugins[known].plugin;
-    snprintf(path, size, "%s/%s/%s.nro", SD_ROOT, name, name + strlen(APPS_FOLDER));
+    if (knownElsewhere(known, path)) return;
+    snprintf(path, MAX_PATH_LENGTH, "%s/%s/%s.nro", SD_ROOT, name, name + strlen(APPS_FOLDER));
+}
+
+bool knownElsewhere(Known known, char path[MAX_PATH_LENGTH]) {
+    const KnownPlugin* plugin = &g_plugins[known];
+    return plugin->app && plugin->listed && appElsewhere(plugin->listed, path);
+}
+
+bool knownMove(Known known) {
+    return appMove(g_plugins[known].listed);
 }
 
 bool knownInstalled(Known known, char version[KNOWN_VERSION_SIZE]) {
     const KnownPlugin* plugin = &g_plugins[known];
     if (known == KNOWN_ULTRAHAND) return ultrahandInstalled(version);
     if (known == KNOWN_SPHAIRA) return sphairaInstalled(version);
-    return plugin->app ? appInstalled(plugin->plugin, version)
+    return plugin->app ? appInstalled(plugin->listed, version)
         : listedInstalled(plugin->plugin, version);
 }
 

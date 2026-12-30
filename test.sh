@@ -584,7 +584,7 @@ run_line 1 "survives odd lists and records" '20 | SmileBASIC: blocked | Civ 7: a
 
 # The menu: left, right, up and down from each button, then what a finger touches.
 run "moves through a row's buttons" \
-    '126:111 112 123 234 345 456 566 6:111 112 122 222 222 222 222 3:001 011 111 111 111 111 111 102:111 112 125 225 255 256 566 64:666 666 666 666 666 666 666 0:000 111 222 333 444 555 666 123456-1-16-101-1 2@160 -1@242 3@250 -1@332 4@384 -1@466 5@474 -1@556 6@564 -1@646  4@160 -1@242 5@250 -1@332 6@340 -1@422  0@160 -1@232 1@240 -1@312 2@364 -1@436 3@444 -1@516 4@568 -1@640 c6@568 c-1@640 ' \
+    '126:111 112 123 234 345 456 566 6:111 112 122 222 222 222 222 3:001 011 111 111 111 111 111 102:111 112 125 225 255 256 566 64:666 666 666 666 666 666 666 0:000 111 222 333 444 555 666 123456-1-16-101-1 2@160 -1@242 3@250 -1@332 4@384 -1@466 5@474 -1@556 6@564 -1@646  4@160 -1@242 5@250 -1@332 6@340 -1@422 ' \
     controls
 run "moves through the menu" '0102 0113 2304 2315 4526 4537 6746 6757 01234567-1-1-1-1' move
 
@@ -1585,15 +1585,11 @@ cat > $folder/catalog.json <<'EOF'
   {"app": "good", "name": "Good App", "author": "Someone", "repository": "Someone/good", "file": "good*.nro",
    "about": "Does good", "after": "Open it", "warning": "Mind it.", "also": ["ignored"]},
   {"app": "GOOD", "name": "Again", "author": "a", "repository": "a/b", "file": "a.nro", "about": "a"},
-  {"app": "plain", "name": "Plain", "author": "a", "repository": "a/b", "file": "a.nro", "about": "a"}],
- "loaders": [
-  {"app": "plain", "name": "Again", "author": "a", "repository": "a/b", "file": "a.nro", "about": "a"},
-  {"plugin": "none", "name": "No app", "author": "a", "repository": "a/b", "file": "a.nso", "about": "a"},
-  {"app": "load", "name": "Loader", "author": "B", "repository": "b/load", "file": "l.nro", "about": "Loads"}]}
+  {"app": "plain", "name": "Plain", "author": "a", "repository": "a/b", "file": "a.nro", "about": "a"}]}
 EOF
-catalog "has apps and loaders too" 'known new plugins 4 sources 0' $server_url
+catalog "has apps too" 'known new plugins 3 sources 0' $server_url
 result=$(./test catalog | tr '\n' '~')
-check "apps, plugins, loaders" '[switch/good] Good App by Someone from Someone/good, good*.nro: Does good|Open it|Mind it.~[switch/plain] Plain by a from a/b, a.nro: a||~[good] Plugin by A from a/b, a.zip: x||~loader [switch/load] Loader by B from b/load, l.nro: Loads||~known'
+check "before the plugins" '[switch/good] Good App by Someone from Someone/good, good*.nro: Does good|Open it|Mind it.~[switch/plain] Plain by a from a/b, a.nro: a||~[good] Plugin by A from a/b, a.zip: x||~known'
 cp $folder/catalog.json catalog.apps
 n=0
 while read -r key value; do
@@ -1628,7 +1624,7 @@ about ""
 EOF
 echo "ok: leaves out $n kinds of bad apps"
 cp catalog.apps $folder/catalog.json
-catalog "gets the apps again" 'known new plugins 4 sources 0' $server_url
+catalog "gets the apps again" 'known new plugins 3 sources 0' $server_url
 good=release/Someone/good
 app=sd/switch/good/good.nro
 mkdir -p $good
@@ -1681,6 +1677,52 @@ echo "in the way" > sd/switch/good
 app "changes nothing when it cannot be installed" 'now none  locked 1 error "The file could not be replaced' install
 [ "$(cat sd/switch/good)" = "in the way" ] && [ ! -e sd/kaihen/kaihen-manager ]
 rm -rf sd/switch/good "$plugins/good"
+# One that the user has put on the card, under the name of the release's file.
+plain() {
+    name=$1 text=$2
+    shift 2
+    run "$name" "$text" known switch/plain "$@"
+}
+mkdir -p release/a/b
+python3 "$here/tests/sphaira.py" app release/a/b/a.nro Plain 1.1.0 2
+echo a.nro > release/a/b/1.1.0.release
+own=sd/switch/plain/plain.nro
+for place in a.nro plain/a.nro a/a.nro; do
+    mkdir -p "$(dirname sd/switch/$place)"
+    python3 "$here/tests/sphaira.py" app sd/switch/$place Plain 1.0.0 1
+    plain "does not take $place for Switch 1" 'none  result 2 version 1.1.0' $server_url
+    plain "and does not move it" 'not moved' move
+    python3 "$here/tests/sphaira.py" app sd/switch/$place Plain 1.0.0 2
+    cp sd/switch/$place before.nro
+    plain "finds an app at $place" 'has 1.0.0 result 2 version 1.1.0' $server_url
+    plain "opens it there" "sd/switch/$place there, elsewhere" program
+    plain "does not delete it there" deleted delete
+    cmp before.nro sd/switch/$place
+    mkdir -p sd/switch/plain
+    echo other > $own
+    plain "does not move it over another file" 'not moved' move
+    [ "$(cat $own)" = other ] && cmp before.nro sd/switch/$place
+    rm $own
+    [ $place = a/a.nro ] && echo mine > sd/switch/a/settings.json
+    plain "moves it to its own folder" moved move
+    cmp before.nro $own
+    [ ! -e sd/switch/$place ] && [ -d sd/switch ] || { echo "FAILED: $(ls -R sd/switch)"; exit 1; }
+    plain "then opens that one" "$own there" program
+    plain "and updates it" 'has 1.0.0 result 3 version 1.1.0 numbered 1 now has 1.1.0 locked 1 error ""' $server_url install
+    plain "and deletes it" deleted delete
+    [ ! -e sd/switch/plain ] || { echo "FAILED: $(ls -R sd/switch)"; exit 1; }
+done
+[ "$(cat sd/switch/a/settings.json)" = mine ]
+echo "ok: moves nothing else"
+rm sd/switch/a/settings.json
+python3 "$here/tests/sphaira.py" app sd/switch/a/a.nro Plain 1.0.0 2
+plain "moves one with its empty folder" moved move
+[ ! -e sd/switch/a ] || { echo "FAILED: $(ls -R sd/switch)"; exit 1; }
+python3 "$here/tests/sphaira.py" app sd/switch/a.nro Plain 1.0.0 2
+result=$(./test known switch/plain program)
+[ "$result" = "$own there" ] || { echo "FAILED: $result"; exit 1; }
+echo "ok: takes the one in its own folder first"
+rm -rf sd/switch/plain sd/switch/a.nro release/a before.nro
 
 # The plugins from it.
 cp catalog.good $folder/catalog.json

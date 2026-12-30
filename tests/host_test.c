@@ -170,8 +170,8 @@ int main(int argc, char** argv) {
         const Catalog* catalog = catalogLoad();
         for (unsigned i = 0; i < catalog->plugin_count; i++) {
             const CatalogPlugin* plugin = &catalog->plugins[i];
-            printf("%s[%s] %s by %s from %s, %s: %s|%s|%s", plugin->loader ? "loader " : "",
-                   plugin->plugin, plugin->name, plugin->author, plugin->repository, plugin->file, plugin->about, plugin->after,
+            printf("[%s] %s by %s from %s, %s: %s|%s|%s", plugin->plugin, plugin->name,
+                   plugin->author, plugin->repository, plugin->file, plugin->about, plugin->after,
                    plugin->warning);
             for (unsigned j = 0; j < plugin->place_count; j++) printf(" +%s", plugin->places[j]);
             puts("");
@@ -187,7 +187,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     // known PLUGIN SERVER [install]: what is installed, and the release to install.
-    // known PLUGIN delete, known PLUGIN texts, or known APP program
+    // known PLUGIN delete, known PLUGIN texts, or known APP program|move
     if ((argc == 4 || argc == 5) && !strcmp(argv[1], "known")) {
         static KnownRelease release;
         const unsigned count = knownLoad();
@@ -198,10 +198,16 @@ int main(int argc, char** argv) {
             puts(knownDelete(known) ? "deleted" : "not deleted");
             return 0;
         }
+        if (!strcmp(argv[3], "move")) {
+            puts(knownMove(known) ? "moved" : "not moved");
+            return 0;
+        }
         if (!strcmp(argv[3], "program")) {
             char path[MAX_PATH_LENGTH];
-            knownProgram(known, path, sizeof(path));
-            printf("%s %s\n", path, fileExists(path) ? "there" : "missing");
+            knownProgram(known, path);
+            const bool there = fileExists(path);
+            printf("%s %s%s\n", path, there ? "there" : "missing",
+                   knownElsewhere(known, path) ? ", elsewhere" : "");
             return 0;
         }
         if (!strcmp(argv[3], "texts")) {
@@ -358,19 +364,6 @@ int main(int argc, char** argv) {
                 const int row = uiButtonAt(&list, 600, y);
                 if (row != uiButtonAt(&list, 600, y - 1)) printf("%d@%d ", row, y);
             }
-        }
-        // Two headings: all rows are closer together, and the last one ends no lower.
-        const UiRow three[7] = {[2] = {.section = "A"}, [4] = {.section = "B", .controls = 64}};
-        list = (UiView){.screen = UiScreen_List, .rows = three, .row_count = 7, .first_row = 0};
-        printf(" ");
-        for (int y = 150; y < 720; y++) {
-            const int row = uiButtonAt(&list, 600, y);
-            if (row != uiButtonAt(&list, 600, y - 1)) printf("%d@%d ", row, y);
-        }
-        for (int y = 560, last = -1; y < 660; y++) {
-            const int control = uiControlAt(&list, 1188, y);
-            if (control != last) printf("c%d@%d ", control, y);
-            last = control;
         }
         puts("");
         return 0;
@@ -601,20 +594,6 @@ int main(int argc, char** argv) {
             .blacklist = &blocked, .row_count = 10, .title = "Apps and plugins managed by KaiHEN Manager",
             .selected = 7, .first_row = 3, .control = UiControl_Run,
             .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
-        // With a loader, and with other plugins after it.
-        static UiRow loader[6];
-        memcpy(loader, plugins, 4 * sizeof(*loader));
-        loader[4] = (UiRow){"Civ-Autoloader", "", "1.7.8 beta",
-             "To update: hold R on a game, open it in hbmenu",
-             1u << UiControl_Info | 1u << UiControl_Update | RUN | 1u << UiControl_Delete, "Update",
-             .opens = true, .section = "kaiHEN loaders"};
-        memcpy(&loader[5], &plugins[4], sizeof(*loader));
-        for (int i = 0; i < 2; i++)
-            writeScreen(i ? "loader2.ppm" : "loader1.ppm", (UiView){.screen = UiScreen_List,
-                .rows = loader, .blacklist = &blocked, .row_count = 5 + (unsigned)i,
-                .title = "Apps and plugins managed by KaiHEN Manager", .selected = 4,
-                .first_row = (unsigned)i, .control = UiControl_Run,
-                .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
         writeScreen("plugins3.ppm", (UiView){.screen = UiScreen_List, .rows = others,
             .blacklist = &blocked, .row_count = 5, .title = "Apps and plugins managed by KaiHEN Manager", .selected = 0,
             .control = UiControl_Update, .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
@@ -650,14 +629,33 @@ int main(int argc, char** argv) {
             "Open it for the address. Uploads fail in Safari.",
             .button = "Download and install", .other = "Not now", .selected = 1,
             .note_count = uiSetNotes(other_notes)});
-        writeScreen("loader.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
+        writeScreen("civ.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install Civ-Autoloader 1.7.8-beta?", .text = "Only updates a Civ VII loader you have, by "
-            "SeanHeuc. 3.2 MB.\nIt cannot do a first installation. Check in the notes that the new loader supports your kaiHEN: otherwise you may need a computer to start it again. Its page warns of a small risk of a brick. Open the app then to install the loader.\nTo update: hold R on a game, open it in hbmenu.",
+            "SeanHeuc. 3.2 MB.\nIt cannot do a first installation. Check in the notes that the new loader supports your kaiHEN: "
+            "otherwise you may need a computer to start it again. Its page warns of a small risk of a brick. Open the app then to install the loader.\n"
+            "To install the loader: hold R on a game, open it.",
             .button = "Download and install", .other = "Not now", .selected = 1,
             .note_count = uiSetNotes(other_notes)});
-        writeScreen("loader_done.ppm", (UiView){.screen = UiScreen_Result, .button = "OK",
-            .blacklist = &blocked, .good = true, .title = "Civ-Autoloader 1.7.8-beta was installed",
-            .text = "Your loader has not changed yet: open the app to install the new one.\nTo update: hold R on a game, open it in hbmenu."});
+        static const UiRow civ[1] = {{"Civ-Autoloader", "", "1.7.8 beta",
+             "To install the loader: hold R on a game, open it",
+             1u << UiControl_Info | 1u << UiControl_Update | RUN | 1u << UiControl_Delete, "Update",
+             .opens = true}};
+        writeScreen("civ_row.ppm", (UiView){.screen = UiScreen_List, .rows = civ,
+            .blacklist = &blocked, .row_count = 1, .title = "Apps and plugins managed by KaiHEN Manager",
+            .control = UiControl_Run});
+        static UiRow move[1];
+        move[0] = civ[0];
+        strcpy(move[0].text, "To update it here, move it to its own folder");
+        strcpy(move[0].button, "Move");
+        move[0].controls &= ~(1u << UiControl_Delete);
+        writeScreen("move_row.ppm", (UiView){.screen = UiScreen_List, .rows = move,
+            .blacklist = &blocked, .row_count = 1, .title = "Apps and plugins managed by KaiHEN Manager",
+            .control = UiControl_Update});
+        writeScreen("move.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
+            .title = "Move Civ-Autoloader?", .text = "It is at /switch/Civ-Autoloader-S2/"
+            "Civ-Autoloader-S2.nro. KaiHEN Manager does not change it there.\n"
+            "This moves it to /switch/civ-autoloader, where it can be updated and deleted. "
+            "Nothing else changes.", .button = "Move", .other = "Not now"});
         writeScreen("discord_delete.ppm", (UiView){.screen = UiScreen_Offer, .danger = true,
             .blacklist = &blocked, .title = "Delete Discord Activity?", .text = LISTED_REMOVE
             "\nIt is stopped first.\nYou can install it again here.", .button = "Delete",

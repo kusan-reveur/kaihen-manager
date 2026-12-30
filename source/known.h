@@ -31,7 +31,6 @@ typedef struct {
     const char* repository;
     const char* plugin;  ///< Its name for kaiHEN. That of an app is no plugin's.
     bool app;            ///< An app for hbmenu: nothing that kaiHEN starts and stops.
-    bool loader;         ///< An app too. The loader itself changes only when the user opens it.
     const char* author;
     const char* file;    ///< Of a release. One * stands for any text.
     const char* about;   ///< What it is. Without a period, as the next one.
@@ -50,7 +49,11 @@ unsigned knownLoad(void);
 const KnownPlugin* knownPlugin(Known known);
 
 /// The file of an app, for hbmenu's loader.
-void knownProgram(Known known, char* path, size_t size);
+void knownProgram(Known known, char path[MAX_PATH_LENGTH]);
+
+/// Whether an app is not in its own place, see appElsewhere. Then it can only be opened or moved.
+bool knownElsewhere(Known known, char path[MAX_PATH_LENGTH]);
+bool knownMove(Known known);
 
 /// Whether all that it needs is there. The version is empty when nothing says it.
 bool knownInstalled(Known known, char version[KNOWN_VERSION_SIZE]);

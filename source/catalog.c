@@ -125,12 +125,11 @@ static json_object* getArray(json_object* root, const char* key) {
         json_object_is_type(array, json_type_array) ? array : NULL;
 }
 
-static void readPlugins(json_object* array, bool app, bool loader, Catalog* catalog) {
+static void readPlugins(json_object* array, bool app, Catalog* catalog) {
     const size_t count = array ? json_object_array_length(array) : 0;
     for (size_t i = 0; i < count && catalog->plugin_count < MAX_CATALOG_PLUGINS; i++) {
         CatalogPlugin plugin = {0};
         bool good = readPlugin(json_object_array_get_idx(array, i), app, &plugin);
-        plugin.loader = loader;
         for (unsigned j = 0; j < catalog->plugin_count; j++)
             if (!strcasecmp(catalog->plugins[j].plugin, plugin.plugin)) good = false;
         if (good) catalog->plugins[catalog->plugin_count++] = plugin;
@@ -151,10 +150,9 @@ static bool parse(const char* text, Catalog* catalog) {
         if (readSource(json_object_array_get_idx(sources, i), &source))
             catalog->sources[catalog->source_count++] = source;
     }
-    // Versions of this app before 3.2.0 ignore the apps, and those before 3.4.0 the loaders.
-    readPlugins(catalog->known ? getArray(root, "apps") : NULL, true, false, catalog);
-    readPlugins(catalog->known ? getArray(root, "plugins") : NULL, false, false, catalog);
-    readPlugins(catalog->known ? getArray(root, "loaders") : NULL, true, true, catalog);
+    // Versions of this app before 3.2.0 ignore the apps.
+    readPlugins(catalog->known ? getArray(root, "apps") : NULL, true, catalog);
+    readPlugins(catalog->known ? getArray(root, "plugins") : NULL, false, catalog);
     if (root) json_object_put(root);
     return catalog->known;
 }

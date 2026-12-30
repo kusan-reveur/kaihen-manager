@@ -6,8 +6,13 @@
 
 #include "known.h"
 
-/// Whether it is there, for Switch 2.
-bool appInstalled(const char* app, char version[APP_VERSION_SIZE]);
+/// Whether the user has it somewhere else, and not in its own place: with the name of the
+/// release's file in /switch, or in its folder there. Nothing here changes that file but appMove.
+bool appElsewhere(const CatalogPlugin* app, char path[MAX_PATH_LENGTH]);
+/// Moves that one to its own place, and nothing else. Never over another file.
+bool appMove(const CatalogPlugin* app);
+/// Whether it is there or elsewhere, for Switch 2.
+bool appInstalled(const CatalogPlugin* app, char version[APP_VERSION_SIZE]);
 /// As knownInstall.
 bool appInstall(const CatalogPlugin* app, const KnownRelease* release, UpdateProgress progress,
                 void (*before_install)(void), char* error, size_t error_size);

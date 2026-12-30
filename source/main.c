@@ -59,7 +59,7 @@ static enum {
     Job_Check, Job_ListPlugins, Job_ListReleases, Job_ChooseSource, Job_FindZip, Job_ListBackups,
     Job_Reload, Job_CheckApp, Job_Install, Job_InstallZip, Job_Backup, Job_Restore,
     Job_DeleteBackup, Job_DeleteZip, Job_InstallApp, Job_RunPlugin, Job_DeletePlugin, Job_CheckKnown,
-    Job_InstallKnown, Job_LoadInfo, Job_SwitchMenu
+    Job_InstallKnown, Job_LoadInfo, Job_SwitchMenu, Job_MoveKnown
 } g_job;
 typedef enum {
     List_None, List_Releases, List_Sources, List_Zips, List_Backups, List_Plugins
@@ -738,6 +738,18 @@ static bool ultrahandFits(char* text, size_t size) {
     return false;
 }
 
+/// Puts an app that the user has copied to the SD card into its own folder.
+static void moveKnown(void) {
+    char title[96];
+    showProgress("Moving", knownPlugin(g_known)->title, -1);
+    snprintf(title, sizeof(title), "%s was not moved", knownPlugin(g_known)->title);
+    if (knownMove(g_known))
+        offer(Job_MoveKnown, List_Plugins, "", "");
+    else
+        finish(false, false, title, "It is still where it was. Another file may be in its place, "
+               "or the SD card is write-protected.");
+}
+
 static void checkForKnown(void) {
     const KnownPlugin* plugin = knownPlugin(g_known);
     char installed[KNOWN_VERSION_SIZE], title[96], text[640], warning[240];
@@ -840,8 +852,7 @@ static void installKnown(void) {
     }
     snprintf(title, sizeof(title), "%s %s was installed", plugin->title, g_known_release.version);
     if (plugin->app && (g_known != KNOWN_SPHAIRA || update || sphairaIsMenu())) {
-        snprintf(text, sizeof(text), "%s%s.", plugin->loader
-                 ? "Your loader has not changed yet: open the app to install the new one.\n" : "", plugin->use);
+        snprintf(text, sizeof(text), "%s.", plugin->use);
         finish(true, false, title, text);
         return;
     }
@@ -934,6 +945,10 @@ static void workerMain(void* argument) {
     }
     if (g_job == Job_DeletePlugin) {
         deletePlugin();
+        return;
+    }
+    if (g_job == Job_MoveKnown) {
+        moveKnown();
         return;
     }
     const Result rc = socketInitializeDefault();
@@ -1147,7 +1162,13 @@ static void fillKnown(UiRow* rows, unsigned at, Known known, bool installed, con
     snprintf(row->text, sizeof(row->text), "%s", installed ? plugin->hint : plugin->about);
     snprintf(row->button, sizeof(row->button), installed ? "Update" : "Install");
     row->controls = 1u << UiControl_Info | 1u << UiControl_Update;
-    if (installed && plugin->app) row->controls |= 1u << UiControl_Delete;
+    char path[MAX_PATH_LENGTH];
+    if (knownElsewhere(known, path)) {
+        snprintf(row->text, sizeof(row->text), "To update it here, move it to its own folder");
+        snprintf(row->button, sizeof(row->button), "Move");
+    } else if (installed && plugin->app) {
+        row->controls |= 1u << UiControl_Delete;
+    }
     row->opens = installed && plugin->app && envHasNextLoad();
     if (row->opens) row->controls |= 1u << UiControl_Run;
     if (installed && known == KNOWN_SPHAIRA) {
@@ -1160,22 +1181,19 @@ static void fillKnown(UiRow* rows, unsigned at, Known known, bool installed, con
 }
 
 /// First what this app installs: the apps, then those with a plugin, which has no other row
-/// then. The loaders for kaiHEN are the second part, and the user's other plugins the last one.
+/// then. The user's other plugins are the second part.
 static unsigned fillPlugins(UiRow* rows) {
     unsigned plugin_count = 0;
     const Plugin* plugins = pluginsLoad(&plugin_count);
     const unsigned known_count = knownLoad();
     unsigned count = 0;
     bool installed[MAX_KNOWN] = {false}; // In the rows' order.
-    for (unsigned i = 0; i < 3 * known_count; i++) {
+    for (unsigned i = 0; i < 2 * known_count; i++) {
         const Known known = i % known_count;
-        const KnownPlugin* plugin = knownPlugin(known);
-        if ((plugin->loader ? 2 : plugin->app ? 0 : 1) != i / known_count) continue;
+        if (knownPlugin(known)->app != (i < known_count)) continue;
         char version[KNOWN_VERSION_SIZE];
         installed[count] = knownInstalled(known, version);
         fillKnown(rows, count, known, installed[count], version);
-        if (plugin->loader && !(count && knownPlugin((Known)g_row_known[count - 1])->loader))
-            rows[count].section = "kaiHEN loaders";
         count++;
     }
     for (unsigned i = 0; i < plugin_count; i++) {
@@ -1396,6 +1414,24 @@ static bool askAboutBackup(UiView* view, bool delete) {
 }
 
 /// Asks before the plugin in the selected row is deleted.
+static void askAboutMove(UiView* view) {
+    static char title[96], text[MAX_PATH_LENGTH + 256], path[MAX_PATH_LENGTH];
+    const KnownPlugin* plugin = knownPlugin(g_known);
+    if (!knownElsewhere(g_known, path)) return;
+    snprintf(title, sizeof(title), "Move %s?", plugin->title);
+    snprintf(text, sizeof(text), "It is at %s. KaiHEN Manager does not change it there.\n"
+             "This moves it to /%s, where it can be updated and deleted. Nothing else changes.",
+             path + strlen(SD_ROOT), plugin->plugin);
+    view->title = title;
+    view->text = text;
+    view->button = "Move";
+    view->other = "Not now";
+    showNotes(view, "");
+    view->selected = 0;
+    view->footer = NULL;
+    view->screen = UiScreen_Offer;
+}
+
 static void askAboutPlugin(UiView* view) {
     static char title[96], text[512], what[256];
     const int state = g_row_states[view->selected];
@@ -1664,8 +1700,12 @@ static void runScreen(Framebuffer* framebuffer) {
                 } else if (view.control == UiControl_Info || view.control == UiControl_Update) {
                     const bool info = view.control == UiControl_Info;
                     g_known = (Known)g_row_known[row];
+                    char path[MAX_PATH_LENGTH];
                     if (info) chooseInfo(g_row_known[row], knownPlugin(g_known)->repository);
-                    if (startWorker(&thread, info ? Job_LoadInfo : Job_CheckKnown)) {
+                    if (!info && knownElsewhere(g_known, path)) {
+                        offered = Job_MoveKnown;
+                        askAboutMove(&view);
+                    } else if (startWorker(&thread, info ? Job_LoadInfo : Job_CheckKnown)) {
                         appletSetAutoSleepDisabled(true);
                         view.footer = NULL;
                         view.screen = UiScreen_Busy;
@@ -1698,7 +1738,7 @@ static void runScreen(Framebuffer* framebuffer) {
                         view.screen = UiScreen_Result;
                     }
                 } else if (g_rows[row].opens) {
-                    knownProgram((Known)g_row_known[row], opening, sizeof(opening));
+                    knownProgram((Known)g_row_known[row], opening);
                     strcpy(g_rows[row].mark, "Opening");
                     stopLooking();
                 } else {
