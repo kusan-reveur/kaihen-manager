@@ -103,6 +103,21 @@ int main(int argc, char** argv) {
                found ? (int)updateCompare(&release) : -1, release.source, error);
         return 0;
     }
+    // recall SERVER SOURCE: as the menu, what is known already, else what GitHub says.
+    if (argc == 4 && !strcmp(argv[1], "recall")) {
+        static UpdateRelease release;
+        static ManagerRelease app;
+        char error[512];
+        const bool hen = latestRecallHen(argv[3], &release), own = latestRecallApp(&app);
+        if (!hen && updateLatest(argv[2], argv[3], &release, error, sizeof(error)))
+            latestRememberHen(&release);
+        if (!own && managerCheck(argv[2], progress, &app, error, sizeof(error)) !=
+            UpdateResult_Failed) latestRememberApp(&app);
+        printf("kaiHEN %s \"%s\" %d | app %s \"%s\" %d\n", hen ? "known" : "asked", release.version,
+               release.version[0] ? (int)updateCompare(&release) : -1, own ? "known" : "asked",
+               app.version, managerIsNewer(app.version));
+        return 0;
+    }
     // notes FILE: what is shown of GitHub's text. "#" begins a heading.
     // notes SERVER kaihen|app: of the latest release.
     if ((argc == 3 || argc == 4) && !strcmp(argv[1], "notes")) {

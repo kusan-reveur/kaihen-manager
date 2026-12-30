@@ -45,7 +45,7 @@ json_object* githubAsk(const char* server, const char* repository, const char* w
                  "%s has no releases, or is not on GitHub (error 404).", repository);
     } else if (strstr(error, "error 403") || strstr(error, "error 429")) {
         snprintf(error, error_size,
-                 "GitHub allows only some questions per hour. Try again later.");
+                 "GitHub allows 60 questions per hour for your network. Try again in an hour.");
     }
     free(answer.text);
     return root;

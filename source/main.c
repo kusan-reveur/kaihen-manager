@@ -109,7 +109,7 @@ static struct {
     UpdateRelease release;
     ManagerRelease app;
     bool release_known, app_known, app_newer;
-    bool look_for_app; ///< This look asks about this app too.
+    bool look_for_release, look_for_app; ///< What this look asks about: the rest is known.
     bool catalog_asked; ///< It was downloaded, which is enough for once.
     bool catalog_new;  ///< The screen's thread has not taken it over yet.
     char catalog[CATALOG_SIZE];
@@ -202,8 +202,9 @@ static void lookMain(void* argument) {
     (void)argument;
     static char error[512];
     if (R_SUCCEEDED(socketInitializeDefault())) {
-        g_latest.release_known = updateLatest(GITHUB_SERVER, g_latest.source, &g_latest.release,
-                                              error, sizeof(error));
+        if (g_latest.look_for_release)
+            g_latest.release_known = updateLatest(GITHUB_SERVER, g_latest.source,
+                                                  &g_latest.release, error, sizeof(error));
         if (!mustStopLooking() && g_latest.look_for_app) {
             const UpdateResult result = managerCheck(GITHUB_SERVER, ignoreProgress, &g_latest.app,
                                                      error, sizeof(error));
@@ -254,6 +255,10 @@ static bool finishLook(void) {
         latestFinish();
         g_ask_apps = mustStopLooking(); // The rest.
         g_look_apps = false;
+    } else {
+        if (g_latest.look_for_release && g_latest.release_known)
+            latestRememberHen(&g_latest.release);
+        if (g_latest.look_for_app && g_latest.app_known) latestRememberApp(&g_latest.app);
     }
     return true;
 }
@@ -270,7 +275,12 @@ static void startLookThread(ThreadFunc entry) {
 /// Only after closeLook.
 static void startLook(const char* source) {
     snprintf(g_latest.source, sizeof(g_latest.source), "%s", source);
-    g_latest.release_known = false;
+    g_latest.release_known = latestRecallHen(source, &g_latest.release);
+    g_latest.look_for_release = !g_latest.release_known;
+    if (!g_latest.app_known) {
+        g_latest.app_known = latestRecallApp(&g_latest.app);
+        g_latest.app_newer = managerIsNewer(g_latest.app.version);
+    }
     g_latest.look_for_app = !g_latest.app_known;
     startLookThread(lookMain);
 }
@@ -694,6 +704,7 @@ static void checkForUpdate(void) {
     if (result != UpdateResult_Failed) {
         g_latest.release = g_release;
         g_latest.release_known = true;
+        latestRememberHen(&g_release);
     }
     switch (result) {
     case UpdateResult_Available:
@@ -727,6 +738,7 @@ static void checkForApp(void) {
         g_latest.app = g_app_release;
         g_latest.app_known = true;
         g_latest.app_newer = result == UpdateResult_Available;
+        latestRememberApp(&g_app_release);
     }
     switch (result) {
     case UpdateResult_Available:
@@ -1375,12 +1387,11 @@ static void showLatest(UiView* view) {
     static char update[128], app[96];
     view->update = view->app_update = NULL;
     view->update_ready = view->app_update_ready = false;
-    if (isLooking() && !g_look_apps) {
+    // What that thread asks about belongs to it.
+    const bool looking = isLooking() && !g_look_apps;
+    if (looking && g_latest.look_for_release) {
         view->update = "Checking for an update";
-        if (g_latest.look_for_app) view->app_update = view->update;
-        return;
-    }
-    if (g_latest.release_known && sourceSame(g_latest.release.source, view->source)) {
+    } else if (g_latest.release_known && sourceSame(g_latest.release.source, view->source)) {
         view->update_ready = updateCompare(&g_latest.release) == UpdateResult_Available;
         if (view->update_ready)
             snprintf(update, sizeof(update), "kaiHEN %.48s is available", g_latest.release.version);
@@ -1388,7 +1399,9 @@ static void showLatest(UiView* view) {
             snprintf(update, sizeof(update), "Up to date with %.48s", view->source);
         view->update = update;
     }
-    if (g_latest.app_known) {
+    if (looking && g_latest.look_for_app) {
+        view->app_update = "Checking for an update";
+    } else if (g_latest.app_known) {
         view->app_update_ready = g_latest.app_newer;
         snprintf(app, sizeof(app), view->app_update_ready ? "KaiHEN Manager %s is available"
                  : "KaiHEN Manager %s is up to date",

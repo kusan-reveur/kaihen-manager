@@ -19,7 +19,8 @@ Write decisions and their reasons here, not who asked for them or when.
 - `source/catalog.c`: gets, checks and keeps the catalog of forks, plugins and apps
 - `source/known.c`: the plugins that the app installs and updates, with their texts, and the
   check of their releases
-- `source/latest.c`: which of the installed ones have an update, for their list
+- `source/latest.c`: which of the installed ones have an update, for their list, and the file that keeps
+  GitHub's answers
 - `source/listed.c`: installs and deletes the plugins of the catalog
 - `source/apps.c`: the same for its homebrew apps
 - `source/ultrahand.c`: what is special about Ultrahand
@@ -401,10 +402,23 @@ Write decisions and their reasons here, not who asked for them or when.
   should block Nintendo (90DNS or a private DNS) before they connect. IPv6 must be
   off as 90DNS's guide says for Switch 2. On 2026-12-29 both of its servers resolved GitHub's
   names and blocked Nintendo's.
-- Each start costs two of the 60 questions per hour that GitHub allows an address.
+- **GitHub allows 60 questions per hour, for a whole network together.** So `source/latest.c` keeps its
+  answers in `/config/kaihen-manager/latest.json`, and the looks beside the screen only ask about what has
+  no answer from the last 8 hours (`LATEST_HOURS`). Without that, each start cost two questions, and the
+  list one for each installed app, which was soon too much for somebody who opens the app often. The
+  catalog does not count.
+- What the user presses always asks: Check for update, Update this app, and Update in a row. So there is no
+  button to ask about everything again. A failure is not kept. The price: a new release can show up to 8
+  hours late.
+- An answer from the future does not count, as the console's clock can have been wrong, nor one about
+  another repository or file than the catalog has now. What is installed is compared each time.
+- Not taken: a file with all versions, made by a GitHub Action, as such an Action stops by itself after 60
+  days without a change in its repository; GitHub's web pages, which do not count but are no API; and
+  asking with an ETag, which only saves questions with an account.
+- Tests against the real GitHub from a computer at home use up the same 60 as the console. `gh` does not.
 - The list of apps and plugins has such a look of its own, `lookAppsMain` with `source/latest.c`, in
   the same thread's place. It begins when the list opens, asks once about each installed one that
-  says its version, and keeps the answers until the app closes: one question each. Those without an
+  says its version and has no answer yet: one question each. Those without an
   answer are asked about when the list opens again, or once a job that has stopped the look is done.
 - `latestAsk` works on copies, because the screen's thread can load the catalog and the rows again
   meanwhile. It ends after two failures, so that an offline console does not wait for each.
@@ -531,7 +545,8 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 
 ## State
 
-- `main` is 3.4.1, which is not released, nor tried on a console. In it B also goes back from the
+- `main` is 3.4.1, which is not released, nor tried on a console. It keeps GitHub's answers for 8 hours. In
+  it B also goes back from the
   screens with only a result, such as "No kaiHEN zip found". It does nothing where the button ends the
   app (`UiView.closes`): after a reload, and after an update of this app. With the release, take over the
   new `screenshots/menu.png`, which shows the version.

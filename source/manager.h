@@ -14,6 +14,8 @@ typedef struct {
 
 /// This app's version.
 const char* managerVersion(void);
+/// Whether a release has a newer one. False when it is no version.
+bool managerIsNewer(const char* version);
 
 /// This app's file. argument is main's first one, or null. False when there is
 /// no such file.

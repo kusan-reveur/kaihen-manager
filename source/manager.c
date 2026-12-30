@@ -34,6 +34,11 @@ static bool isNewer(const unsigned long latest[3]) {
     return false;
 }
 
+bool managerIsNewer(const char* version) {
+    unsigned long numbers[3];
+    return parseNumbers(version, numbers) && isNewer(numbers);
+}
+
 bool managerPath(const char* argument, char* path, size_t size) {
     const size_t length = argument ? strlen(argument) : 0;
     const bool usable = length > 4 && length < size &&

@@ -961,6 +961,46 @@ publish_app 1.4
 manager "refuses a version that it cannot compare" 'result 0 version 1.3.0 to  at'
 same_app
 publish_app 1.4.0
+# What the menu says is kept for some hours: GitHub answers only 60 questions per hour.
+kept=sd/config/kaihen-manager/latest.json
+# recall NAME TEXT [SERVER] [SOURCE]
+recall() {
+    run "$1" "$2" recall "${3-http://127.0.0.1:1}" "${4-SeanHeuc/kaihen}"
+}
+# kept_since SECONDS: how long ago the answers came.
+kept_since() {
+    python3 - $kept "$1" <<'EOF'
+import json, sys, time
+kept = json.load(open(sys.argv[1]))
+for answer in kept["answers"]: answer["time"] = int(time.time()) - int(sys.argv[2])
+json.dump(kept, open(sys.argv[1], "w"))
+EOF
+}
+rm -f $kept
+cp sd/kaihen/system.json system-before
+echo '{"version": "20261208.1"}' > sd/kaihen/system.json
+recall "keeps nothing without an answer" 'kaiHEN asked "" -1 | app asked "" 0'
+[ ! -e $kept ]
+recall "asks about kaiHEN and this app" 'kaiHEN asked "20261219.1" 2 | app asked "1.4.0" 1' $server_url
+recall "and not again soon" 'kaiHEN known "20261219.1" 2 | app known "1.4.0" 1'
+echo '{"version": "20261219.1"}' > sd/kaihen/system.json
+recall "but sees that kaiHEN was updated" 'kaiHEN known "20261219.1" 1 | app known "1.4.0" 1'
+echo '{"version": "20261208.1"}' > sd/kaihen/system.json
+recall "asks about another source" 'kaiHEN asked "20261227.chlorine" 2 | app known "1.4.0" 1' $server_url Ben216k/kaihen
+recall "and still knows the first one" 'kaiHEN known "20261219.1" 2 | app known "1.4.0" 1'
+kept_since 28000
+recall "knows them for almost 8 hours" 'kaiHEN known "20261219.1" 2 | app known "1.4.0" 1'
+kept_since 28801
+recall "but no longer" 'kaiHEN asked "" -1 | app asked "" 0'
+kept_since -600
+recall "nor when the clock was wrong" 'kaiHEN asked "" -1 | app asked "" 0'
+echo '{"answers": [1, {}, {"time": "x"}, ' > $kept
+recall "nor from a damaged file" 'kaiHEN asked "" -1 | app asked "" 0'
+echo '{"answers": [1, {}, {"time": "x"}, null]}' > $kept
+recall "nor from another one" 'kaiHEN asked "20261219.1" 2 | app asked "1.4.0" 1' $server_url
+recall "which it replaces" 'kaiHEN known "20261219.1" 2 | app known "1.4.0" 1'
+rm $kept
+mv system-before sd/kaihen/system.json
 mkdir -p sd/switch/kaihen-manager-old.nro/full
 run "keeps this app when it cannot be replaced" 'locked 1 error "The file could not be replaced' manager $server_url $app
 same_app
@@ -1744,12 +1784,36 @@ tool "knows one that the user has copied" 'has 1.0.0 result 2 version 1.1.0' $se
 good_app v2.2.10 2.2.10 2
 mkdir -p sd/switch/good
 cp $good/good-v2.2.10.nro $app
-updates() {
+kept=sd/config/kaihen-manager/latest.json
+updates_again() {
     run "$1" "$2" updates "$3" ${4:+"$4"}
 }
+updates() {
+    rm -f $kept
+    updates_again "$@"
+    rm -f $kept
+}
 updates "looks for all updates at once" 'asks 2 | Good App 2.2.10 >= 2.2.10 | Tool 1.0.0 < 1.1.0 | then 0' $server_url
+# GitHub answers only 60 questions per hour, so the answers are kept.
+updates_again "asks at first" 'asks 2 | Good App 2.2.10 >= 2.2.10 | Tool 1.0.0 < 1.1.0 | then 0' $server_url
+updates_again "and not again soon" 'asks 0 | Good App 2.2.10 >= 2.2.10 | Tool 1.0.0 < 1.1.0 | then 0' http://127.0.0.1:1
+cp sd/switch/Tool-S2.nro tool-before
+cp release/t/tool/Tool-S2.nro sd/switch/Tool-S2.nro
+updates_again "but sees that the update was installed" 'asks 0 | Good App 2.2.10 >= 2.2.10 | Tool 1.1.0 >= 1.1.0 | then 0' http://127.0.0.1:1
+mv tool-before sd/switch/Tool-S2.nro
+cp $kept kept-before
+python3 - $kept <<'EOF'
+import json, sys
+kept = json.load(open(sys.argv[1]))
+next(a for a in kept["answers"] if a["repository"] == "t/tool")["file"] = "Tool-S1.nro"
+json.dump(kept, open(sys.argv[1], "w"))
+EOF
+updates_again "asks when the catalog has another file for it" 'asks 1 | Good App 2.2.10 >= 2.2.10 | Tool 1.0.0 < 1.1.0 | then 0' $server_url
+cp kept-before $kept
 mkdir sd/switch/plain
 python3 "$here/tests/sphaira.py" app sd/switch/plain/plain.nro Plain 1.0.0 2
+updates_again "asks only about what is new" 'asks 1 | Good App 2.2.10 >= 2.2.10 | Plain 1.0.0 ?  | Tool 1.0.0 < 1.1.0 | then 1' $server_url
+cmp kept-before $kept
 updates "also when one has no releases" 'asks 3 | Good App 2.2.10 >= 2.2.10 | Plain 1.0.0 ?  | Tool 1.0.0 < 1.1.0 | then 1' $server_url
 updates "stops when it shall, and asks for the rest later" 'asks 3 | Good App 2.2.10 >= 2.2.10 | Plain 1.0.0 ?  | Tool 1.0.0 ?  | then 2' $server_url 1
 mv $good good-aside
