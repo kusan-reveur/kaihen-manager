@@ -334,10 +334,17 @@ Write decisions and their reasons here, not who asked for them or when.
 - Its README says that it looks up games in Nintendo's web store through 1.1.1.1 and 8.8.8.8, past
   90DNS, without data of the console or an account, and that it can upload a game's icon to a
   public site. That is why the entry has a warning.
-- On a console, v1.1.10-s2.3 started and ended again by itself soon after. Going back to v1.1.10-s2.2 with
-  this app fixed that, so the cause is in s2.3. By its source, only one thing differs: it opens the service
-  `apm` for each look at whether the console is docked. It writes `/switchrpc_log.txt` anew at each start.
-  Its authors ask for a restart of the console after an update; this app only restarts the plugin.
+- On a console, v1.1.10-s2.3 started and ended again by itself soon after, and its log spoke of
+  gaming-sdk.com, Discord's address for all its requests. Going back to v1.1.10-s2.2 with this app fixed
+  that.
+- The likely cause is the stack. Since 1.0.0, kaiHEN starts a plugin as the `bsdsocket` program, with a main
+  stack of 8 KiB, if it was built with that libkaihen. One that needs more must call `pluginRunWithStack`
+  (kaiHEN's `libkaihen/PLUGINS.md`), and this one does not. In the file of s2.2, any request takes at least
+  9.7 KB: 3.7 KB up to `sendRequest`, and 6 KB for curl's own printf. s2.2 has no code for that start, so
+  kaiHEN falls back to the old one. That s2.3 has it is not proven, as its file was not looked at, but 1.0.0
+  came out between the two, and their sources differ only in how they read the docked state. Any other
+  plugin that is built again for 1.0.0 can fail in the same way.
+- It writes `/switchrpc_log.txt` anew at each start. Its repository takes no issues.
 - It keeps settings and its login in `/config/switchrpc.ini` and `/config/switchrpc_token`. This app
   leaves them alone.
 
