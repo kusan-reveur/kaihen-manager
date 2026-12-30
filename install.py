@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Installs KaiHEN Manager on a Switch 2 over your network, with hbmenu's NetLoader.
 
-1. On the console, open hbmenu and press Y, or open Sphaira.
+1. On the console, open hbmenu and press Y, or open Sphaira with NXlink on. Leave that open.
 2. On a computer in the same network, run: python3 install.py (Windows: py install.py)
 
 It downloads the latest release, finds the console, and opens the app there. If it does not
@@ -69,7 +69,7 @@ def find_console():
                     time.sleep(0.5)
         except OSError:
             pass
-    print("Not found. On the console, open hbmenu and press Y, or open Sphaira.")
+    print("Not found. On the console, open hbmenu and press Y, or open Sphaira with NXlink on.")
     return input("Then type the IP address that it shows: ").strip()
 
 
@@ -107,7 +107,8 @@ def main():
         send(address, data)
     except (OSError, UnicodeError) as error:  # UnicodeError: an address that cannot be one.
         raise Failed(f"It was not installed: {error}\n"
-                     "On the console, open hbmenu and press Y, or open Sphaira. Then try again.")
+                     "On the console, open hbmenu and press Y, or open Sphaira with NXlink on. "
+                     "Then try again.")
     print("Done. KaiHEN Manager opens on the console, and is in its menu from now on.")
 
 
