@@ -57,6 +57,10 @@ unsigned knownLoad(void) {
         if (!app->use[0]) app->use = "Open it in your homebrew menu";
         app->stays = "Its settings stay.";
         app->remove = "The app. Its settings and other files stay.";
+        if (!plugin->loader) continue;
+        app->loader = true;
+        app->stays = "This updates the app. Your loader changes only when you open it.";
+        app->remove = "The app. The loader stays on your console.";
     }
     return KNOWN_LISTED + catalog->plugin_count;
 }

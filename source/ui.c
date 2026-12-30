@@ -56,6 +56,7 @@ static const Rect NotesArea = {484, 172, 700, UI_NOTE_ROWS * UI_NOTE_STEP};
 static const Rect FirstRow = {MARGIN, 160, FULL_WIDTH, 82};
 #define ROW_STEP 90
 #define SECTION_HEIGHT 44 ///< What a heading between two rows needs.
+#define CLOSER 10         ///< What each row gives up for a second one.
 /// The controls of a row, below its top. The switch is in the middle of its place.
 static const Rect Controls[UiControl_Count] = {
     {936, 15, 132, 52}, {528, 15, 84, 52}, {624, 15, 112, 52}, {748, 15, 112, 52},
@@ -517,9 +518,14 @@ unsigned uiMenuMove(unsigned selected, int x, int y) {
 }
 
 /// The row at a place on the screen, from 0. The heading of the first one is the list's title.
+/// In a list with two more headings, both can be on the screen: its rows are closer together.
 static Rect rowRect(const UiView* view, unsigned place) {
     Rect r = FirstRow;
-    r.y += (int)place * ROW_STEP;
+    unsigned sections = 0;
+    for (unsigned i = 0; i < view->row_count; i++) sections += view->rows[i].section != NULL;
+    const int closer = sections > 1 ? CLOSER : 0;
+    r.height -= closer;
+    r.y += (int)place * (ROW_STEP - closer);
     for (unsigned i = 1; i <= place; i++)
         if (view->rows[view->first_row + i].section) r.y += SECTION_HEIGHT;
     return r;
@@ -539,7 +545,7 @@ static void drawScrollBar(Rect bar, unsigned first, unsigned shown, unsigned cou
 static Rect controlRect(const UiRow* row, Rect place, unsigned control) {
     const bool at_end = control == UiControl_Info && row->controls & 1u << UiControl_Choose;
     Rect r = at_end ? InfoAtEnd : Controls[control];
-    r.y += place.y;
+    r.y += place.y - (FirstRow.height - place.height) / 2;
     return r;
 }
 
@@ -582,6 +588,7 @@ static void drawList(const UiView* view) {
     for (unsigned i = 0; i < UI_LIST_ROWS && view->first_row + i < view->row_count; i++) {
         const UiRow* row = &view->rows[view->first_row + i];
         const Rect r = rowRect(view, i);
+        const int top = r.y - (FirstRow.height - r.height) / 2; // For what is in the row.
         end = r.y + r.height;
         if (i && row->section) drawText(MARGIN, r.y - 16, 28, UI_TEXT, row->section);
         // With controls, one of these is selected, and the row only has a frame.
@@ -603,19 +610,19 @@ static void drawList(const UiView* view) {
         if (current && !selected) drawFrame(r, RADIUS, 3, UI_BLUE, 255);
         drawControls(r, row, current ? view->control : UiControl_Count);
         heading = heading || row->controls & 1u << UiControl_Switch;
-        drawShortened((float)r.x + 28, r.y + 38, width, size, UI_TEXT, row->title);
+        drawShortened((float)r.x + 28, top + 38, width, size, UI_TEXT, row->title);
         if (note) {
-            drawShortened((float)(r.x + 28 + title + 12), r.y + 38, note, 20, soft, row->note);
+            drawShortened((float)(r.x + 28 + title + 12), top + 38, note, 20, soft, row->note);
             title += 12 + note;
         }
         if (mark) {
-            const Rect pill = {r.x + 28 + title + 18, r.y + 15, mark, 30};
+            const Rect pill = {r.x + 28 + title + 18, top + 15, mark, 30};
             fillRect(pill, 15, selected ? UI_WHITE : UI_GREEN, 44);
-            drawText((float)pill.x + 14, r.y + 37, 19, selected ? UI_WHITE : UI_GREEN, row->mark);
+            drawText((float)pill.x + 14, top + 37, 19, selected ? UI_WHITE : UI_GREEN, row->mark);
         }
-        if (!row->controls) drawText((float)right, r.y + 37, 22, soft, row->note);
+        if (!row->controls) drawText((float)right, top + 37, 22, soft, row->note);
         const int below = row->controls ? right - r.x - 48 : r.width - 56;
-        drawShortened((float)r.x + 28, r.y + 67, below, row->controls
+        drawShortened((float)r.x + 28, top + 67, below, row->controls
                       ? fittingSize(row->text, 20, 16, below) : 20, soft, row->text);
     }
     if (heading)

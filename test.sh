@@ -584,7 +584,7 @@ run_line 1 "survives odd lists and records" '20 | SmileBASIC: blocked | Civ 7: a
 
 # The menu: left, right, up and down from each button, then what a finger touches.
 run "moves through a row's buttons" \
-    '126:111 112 123 234 345 456 566 6:111 112 122 222 222 222 222 3:001 011 111 111 111 111 111 102:111 112 125 225 255 256 566 64:666 666 666 666 666 666 666 0:000 111 222 333 444 555 666 123456-1-16-101-1 2@160 -1@242 3@250 -1@332 4@384 -1@466 5@474 -1@556 6@564 -1@646  4@160 -1@242 5@250 -1@332 6@340 -1@422 ' \
+    '126:111 112 123 234 345 456 566 6:111 112 122 222 222 222 222 3:001 011 111 111 111 111 111 102:111 112 125 225 255 256 566 64:666 666 666 666 666 666 666 0:000 111 222 333 444 555 666 123456-1-16-101-1 2@160 -1@242 3@250 -1@332 4@384 -1@466 5@474 -1@556 6@564 -1@646  4@160 -1@242 5@250 -1@332 6@340 -1@422  0@160 -1@232 1@240 -1@312 2@364 -1@436 3@444 -1@516 4@568 -1@640 c6@568 c-1@640 ' \
     controls
 run "moves through the menu" '0102 0113 2304 2315 4526 4537 6746 6757 01234567-1-1-1-1' move
 
@@ -1585,11 +1585,15 @@ cat > $folder/catalog.json <<'EOF'
   {"app": "good", "name": "Good App", "author": "Someone", "repository": "Someone/good", "file": "good*.nro",
    "about": "Does good", "after": "Open it", "warning": "Mind it.", "also": ["ignored"]},
   {"app": "GOOD", "name": "Again", "author": "a", "repository": "a/b", "file": "a.nro", "about": "a"},
-  {"app": "plain", "name": "Plain", "author": "a", "repository": "a/b", "file": "a.nro", "about": "a"}]}
+  {"app": "plain", "name": "Plain", "author": "a", "repository": "a/b", "file": "a.nro", "about": "a"}],
+ "loaders": [
+  {"app": "plain", "name": "Again", "author": "a", "repository": "a/b", "file": "a.nro", "about": "a"},
+  {"plugin": "none", "name": "No app", "author": "a", "repository": "a/b", "file": "a.nso", "about": "a"},
+  {"app": "load", "name": "Loader", "author": "B", "repository": "b/load", "file": "l.nro", "about": "Loads"}]}
 EOF
-catalog "has apps too" 'known new plugins 3 sources 0' $server_url
+catalog "has apps and loaders too" 'known new plugins 4 sources 0' $server_url
 result=$(./test catalog | tr '\n' '~')
-check "before the plugins" '[switch/good] Good App by Someone from Someone/good, good*.nro: Does good|Open it|Mind it.~[switch/plain] Plain by a from a/b, a.nro: a||~[good] Plugin by A from a/b, a.zip: x||~known'
+check "apps, plugins, loaders" '[switch/good] Good App by Someone from Someone/good, good*.nro: Does good|Open it|Mind it.~[switch/plain] Plain by a from a/b, a.nro: a||~[good] Plugin by A from a/b, a.zip: x||~loader [switch/load] Loader by B from b/load, l.nro: Loads||~known'
 cp $folder/catalog.json catalog.apps
 n=0
 while read -r key value; do
@@ -1624,7 +1628,7 @@ about ""
 EOF
 echo "ok: leaves out $n kinds of bad apps"
 cp catalog.apps $folder/catalog.json
-catalog "gets the apps again" 'known new plugins 3 sources 0' $server_url
+catalog "gets the apps again" 'known new plugins 4 sources 0' $server_url
 good=release/Someone/good
 app=sd/switch/good/good.nro
 mkdir -p $good

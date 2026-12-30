@@ -13,7 +13,7 @@
 /// With the zero at its end.
 #define CATALOG_SIZE 0x10000
 #define MAX_CATALOG_SOURCES 16
-/// With the apps.
+/// With the apps and the loaders.
 #define MAX_CATALOG_PLUGINS 32
 #define MAX_CATALOG_PLACES 8
 /// Below the SD card's root.
@@ -27,6 +27,7 @@ typedef struct {
 /// All texts without a period at the end, except the warning.
 typedef struct {
     bool app;                      ///< A homebrew app, and no plugin.
+    bool loader;                   ///< An app too, which puts a loader for kaiHEN on the console.
     char plugin[PLUGIN_NAME_SIZE]; ///< Its name for kaiHEN. That of an app is "switch/NAME".
     char name[40];
     char author[40];
@@ -45,7 +46,7 @@ typedef struct {
     bool known; ///< Without it, the lists are empty.
     CatalogSource sources[MAX_CATALOG_SOURCES];
     unsigned source_count;
-    CatalogPlugin plugins[MAX_CATALOG_PLUGINS]; ///< The apps first.
+    CatalogPlugin plugins[MAX_CATALOG_PLUGINS]; ///< Apps, plugins, loaders.
     unsigned plugin_count;
 } Catalog;
 

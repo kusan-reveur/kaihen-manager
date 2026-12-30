@@ -170,8 +170,8 @@ int main(int argc, char** argv) {
         const Catalog* catalog = catalogLoad();
         for (unsigned i = 0; i < catalog->plugin_count; i++) {
             const CatalogPlugin* plugin = &catalog->plugins[i];
-            printf("[%s] %s by %s from %s, %s: %s|%s|%s", plugin->plugin, plugin->name,
-                   plugin->author, plugin->repository, plugin->file, plugin->about, plugin->after,
+            printf("%s[%s] %s by %s from %s, %s: %s|%s|%s", plugin->loader ? "loader " : "",
+                   plugin->plugin, plugin->name, plugin->author, plugin->repository, plugin->file, plugin->about, plugin->after,
                    plugin->warning);
             for (unsigned j = 0; j < plugin->place_count; j++) printf(" +%s", plugin->places[j]);
             puts("");
@@ -358,6 +358,19 @@ int main(int argc, char** argv) {
                 const int row = uiButtonAt(&list, 600, y);
                 if (row != uiButtonAt(&list, 600, y - 1)) printf("%d@%d ", row, y);
             }
+        }
+        // Two headings: all rows are closer together, and the last one ends no lower.
+        const UiRow three[7] = {[2] = {.section = "A"}, [4] = {.section = "B", .controls = 64}};
+        list = (UiView){.screen = UiScreen_List, .rows = three, .row_count = 7, .first_row = 0};
+        printf(" ");
+        for (int y = 150; y < 720; y++) {
+            const int row = uiButtonAt(&list, 600, y);
+            if (row != uiButtonAt(&list, 600, y - 1)) printf("%d@%d ", row, y);
+        }
+        for (int y = 560, last = -1; y < 660; y++) {
+            const int control = uiControlAt(&list, 1188, y);
+            if (control != last) printf("c%d@%d ", control, y);
+            last = control;
         }
         puts("");
         return 0;
@@ -588,6 +601,20 @@ int main(int argc, char** argv) {
             .blacklist = &blocked, .row_count = 10, .title = "Apps and plugins managed by KaiHEN Manager",
             .selected = 7, .first_row = 3, .control = UiControl_Run,
             .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
+        // With a loader, and with other plugins after it.
+        static UiRow loader[6];
+        memcpy(loader, plugins, 4 * sizeof(*loader));
+        loader[4] = (UiRow){"Civ-Autoloader", "", "1.7.8 beta",
+             "To update: hold R on a game, open it in hbmenu",
+             1u << UiControl_Info | 1u << UiControl_Update | RUN | 1u << UiControl_Delete, "Update",
+             .opens = true, .section = "kaiHEN loaders"};
+        memcpy(&loader[5], &plugins[4], sizeof(*loader));
+        for (int i = 0; i < 2; i++)
+            writeScreen(i ? "loader2.ppm" : "loader1.ppm", (UiView){.screen = UiScreen_List,
+                .rows = loader, .blacklist = &blocked, .row_count = 5 + (unsigned)i,
+                .title = "Apps and plugins managed by KaiHEN Manager", .selected = 4,
+                .first_row = (unsigned)i, .control = UiControl_Run,
+                .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
         writeScreen("plugins3.ppm", (UiView){.screen = UiScreen_List, .rows = others,
             .blacklist = &blocked, .row_count = 5, .title = "Apps and plugins managed by KaiHEN Manager", .selected = 0,
             .control = UiControl_Update, .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
@@ -623,6 +650,14 @@ int main(int argc, char** argv) {
             "Open it for the address. Uploads fail in Safari.",
             .button = "Download and install", .other = "Not now", .selected = 1,
             .note_count = uiSetNotes(other_notes)});
+        writeScreen("loader.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
+            .title = "Install Civ-Autoloader 1.7.8-beta?", .text = "Only updates a Civ VII loader you have, by "
+            "SeanHeuc. 3.2 MB.\nIt cannot do a first installation. Check in the notes that the new loader supports your kaiHEN: otherwise you may need a computer to start it again. Its page warns of a small risk of a brick. Open the app then to install the loader.\nTo update: hold R on a game, open it in hbmenu.",
+            .button = "Download and install", .other = "Not now", .selected = 1,
+            .note_count = uiSetNotes(other_notes)});
+        writeScreen("loader_done.ppm", (UiView){.screen = UiScreen_Result, .button = "OK",
+            .blacklist = &blocked, .good = true, .title = "Civ-Autoloader 1.7.8-beta was installed",
+            .text = "Your loader has not changed yet: open the app to install the new one.\nTo update: hold R on a game, open it in hbmenu."});
         writeScreen("discord_delete.ppm", (UiView){.screen = UiScreen_Offer, .danger = true,
             .blacklist = &blocked, .title = "Delete Discord Activity?", .text = LISTED_REMOVE
             "\nIt is stopped first.\nYou can install it again here.", .button = "Delete",

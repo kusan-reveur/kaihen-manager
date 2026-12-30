@@ -31,6 +31,7 @@ typedef struct {
     const char* repository;
     const char* plugin;  ///< Its name for kaiHEN. That of an app is no plugin's.
     bool app;            ///< An app for hbmenu: nothing that kaiHEN starts and stops.
+    bool loader;         ///< An app too. The loader itself changes only when the user opens it.
     const char* author;
     const char* file;    ///< Of a release. One * stands for any text.
     const char* about;   ///< What it is. Without a period, as the next one.

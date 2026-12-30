@@ -840,7 +840,8 @@ static void installKnown(void) {
     }
     snprintf(title, sizeof(title), "%s %s was installed", plugin->title, g_known_release.version);
     if (plugin->app && (g_known != KNOWN_SPHAIRA || update || sphairaIsMenu())) {
-        snprintf(text, sizeof(text), "%s.", plugin->use);
+        snprintf(text, sizeof(text), "%s%s.", plugin->loader
+                 ? "Your loader has not changed yet: open the app to install the new one.\n" : "", plugin->use);
         finish(true, false, title, text);
         return;
     }
@@ -1159,19 +1160,22 @@ static void fillKnown(UiRow* rows, unsigned at, Known known, bool installed, con
 }
 
 /// First what this app installs: the apps, then those with a plugin, which has no other row
-/// then. The user's other plugins are the second part.
+/// then. The loaders for kaiHEN are the second part, and the user's other plugins the last one.
 static unsigned fillPlugins(UiRow* rows) {
     unsigned plugin_count = 0;
     const Plugin* plugins = pluginsLoad(&plugin_count);
     const unsigned known_count = knownLoad();
     unsigned count = 0;
     bool installed[MAX_KNOWN] = {false}; // In the rows' order.
-    for (unsigned i = 0; i < 2 * known_count; i++) {
+    for (unsigned i = 0; i < 3 * known_count; i++) {
         const Known known = i % known_count;
-        if (knownPlugin(known)->app != (i < known_count)) continue;
+        const KnownPlugin* plugin = knownPlugin(known);
+        if ((plugin->loader ? 2 : plugin->app ? 0 : 1) != i / known_count) continue;
         char version[KNOWN_VERSION_SIZE];
         installed[count] = knownInstalled(known, version);
         fillKnown(rows, count, known, installed[count], version);
+        if (plugin->loader && !(count && knownPlugin((Known)g_row_known[count - 1])->loader))
+            rows[count].section = "kaiHEN loaders";
         count++;
     }
     for (unsigned i = 0; i < plugin_count; i++) {
