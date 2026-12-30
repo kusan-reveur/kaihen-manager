@@ -465,9 +465,10 @@ Write decisions and their reasons here, not who asked for them or when.
 
 ## The look
 
-- A line of a text that begins with `UI_WARN` is yellow, below a gap: for what must not be missed among
-  the rest, such as the check of the autoloader and the `warning` of an app or a plugin. It is the last
-  one, and there is only one, or it does not stand out.
+- A line of a text that begins with `UI_WARN` is yellow, below a gap: for what must not be missed among the
+  rest, such as the check of the autoloader and the `warning` of an app or a plugin. It is the last one, and
+  there is only one, or it does not stand out. Only a version with a known problem has a second one, below
+  the `warning`.
 - Texts are short. A row says what the thing is, or what nobody can guess, such as Ultrahand's
   buttons: never how to open an app or hbmenu, which the user has just done. What to do after an
   installation (`KnownPlugin.use`, the catalog's `after`) shows once, when it is done. Versions before
@@ -582,11 +583,12 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 
 ## State
 
-- `main` has 3.6.0, which is not released: it no longer offers the versions in the catalog's `avoid`. It was
-  not tried on a console yet. On a computer, it chose the right version from GitHub's real list.
-- The latest release is 3.5.0. It adds Choose a version for apps and plugins,
-  the list notices when a plugin ends by itself, and warnings are yellow. On a console, Choose a version put
-  an older Discord Activity back, which then stayed on.
+- The latest release is 3.6.0, and `main` has nothing newer. It no longer offers the versions in the
+  catalog's `avoid`. A test build of it was sent to a console before the release, but what was tried there
+  is not recorded. On a computer, it chose the right version from GitHub's real list.
+- 3.5.0 added Choose a version for apps and plugins, the list notices when a plugin ends by itself, and
+  warnings are yellow. On a console, Choose a version put an older Discord Activity back, which then stayed
+  on.
 - 3.4.1 keeps GitHub's answers for 8 hours, and B also goes back from the screens with only a result, such
   as "No kaiHEN zip found". B does nothing where the button ends the app (`UiView.closes`): after a reload,
   and after an update of this app.
