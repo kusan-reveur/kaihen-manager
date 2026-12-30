@@ -334,10 +334,10 @@ Write decisions and their reasons here, not who asked for them or when.
 - Its README says that it looks up games in Nintendo's web store through 1.1.1.1 and 8.8.8.8, past
   90DNS, without data of the console or an account, and that it can upload a game's icon to a
   public site. That is why the entry has a warning.
-- On a console, v1.1.10-s2.3 started and ended again by itself soon after. Why is not known. By its source,
-  only one thing differs from s2.2: it opens the service `apm` for each look at whether the console is
-  docked. It writes `/switchrpc_log.txt` anew at each start. Its authors ask for a restart of the console
-  after an update; this app only restarts the plugin.
+- On a console, v1.1.10-s2.3 started and ended again by itself soon after. Going back to v1.1.10-s2.2 with
+  this app fixed that, so the cause is in s2.3. By its source, only one thing differs: it opens the service
+  `apm` for each look at whether the console is docked. It writes `/switchrpc_log.txt` anew at each start.
+  Its authors ask for a restart of the console after an update; this app only restarts the plugin.
 - It keeps settings and its login in `/config/switchrpc.ini` and `/config/switchrpc_token`. This app
   leaves them alone.
 
@@ -564,9 +564,8 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 
 ## State
 
-- `main` is 3.5.0, which is not released, nor tried on a console. It adds Choose a version for apps and
-  plugins, the list notices when a plugin ends by itself, and warnings are yellow. With the release, add the
-  first to the README's list of what the app does, and take over the new `screenshots/`.
+- `main` is 3.5.0. It adds Choose a version for apps and plugins, the list notices when a plugin ends by
+  itself, and warnings are yellow. On a console, Choose a version put an older Discord Activity back.
 - The latest release is 3.4.1. It keeps GitHub's answers for 8 hours, and B also goes back from the
   screens with only a result, such as "No kaiHEN zip found". B does nothing where the button ends the app
   (`UiView.closes`): after a reload, and after an update of this app.
