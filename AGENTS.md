@@ -114,8 +114,9 @@ Write decisions and their reasons here, not who asked for them or when.
   loader started kaiHEN.
 - `third_party/libkaihen` has protocol 14, and 1.0.0 has 15, which only adds to it.
 - `install.py` installs the app from a computer, for new users who do not want to take the SD card out.
-  The README has a prompt for AI agents that run it. They cannot answer its question for an address, but
-  can start it again with that as its argument: keep that working.
+  The README tells people to give an AI agent only the repository's address, so its install section
+  must be enough for one. An agent cannot answer the script's question for the console's address, but
+  can start it again with that as its argument.
   It speaks nxlink: hbmenu's NetLoader (Y) and Sphaira's NXlink (on by default) save the file in
   `/switch` and open it. It is Python as kaiHEN's PC launcher `ns2jb` needs that for its window too, and
   uses only the standard library. 3.9 is the oldest version it was run with, and the one of macOS. It was
