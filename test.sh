@@ -730,12 +730,12 @@ for i in 1 2 3 4 5; do
     echo $i > sd/kaihen/bin/extra3
     ./test backup > /dev/null
 done
-run "keeps the newest five" 'count 5' backups
+run "keeps the newest three" 'count 3' backups
 [ ! -e $backups/0002-kaiHEN-20261219.1 ]
 oldest=$(./test backups | tail -2 | head -1 | sed 's/^\[\(.*\)\].*/\1/')
 echo 6 > sd/kaihen/bin/extra3
 run "restores the oldest" 'result 3 version 20261219.1 locked 1 error ""' restore "$oldest"
-run "and keeps it as well" 'count 6' backups
+run "and keeps it as well" 'count 4' backups
 [ -e "$backups/$oldest/backup.json" ]
 
 # hbmenu: menu NAME writes a menu that calls itself so.
@@ -757,6 +757,7 @@ cp sd/hbmenu.nro old-menu
 with_menu=$(./test backups | sed -n '1s/^\[\(.*\)\].*/\1/p')
 cmp old-menu "$backups/$with_menu/hbmenu.nro"
 echo "ok: backs hbmenu up"
+cp -r "$backups/$with_menu" with-menu
 run "replaces hbmenu" 'error ""' install $server_url kaiHEN-20261208.1.zip
 case "$result" in *"other menu"*) echo "FAILED: takes hbmenu for another menu"; exit 1 ;; esac
 cmp $new_menu sd/hbmenu.nro
@@ -772,7 +773,9 @@ cmp other-menu sd/hbmenu.nro
 rm sd/hbmenu.nro
 run "installs hbmenu when there is none" 'error ""' install $server_url kaiHEN-20261208.1.zip
 cmp $new_menu sd/hbmenu.nro
-# A backup of 2.6.0 or older has no menu.
+# A backup of 2.6.0 or older has no menu. The installations above have deleted this one.
+[ ! -e "$backups/$with_menu" ]
+mv with-menu "$backups/$with_menu"
 python3 - "$backups/$with_menu" <<'EOF'
 import json, os, sys
 path = sys.argv[1] + "/backup.json"
@@ -801,7 +804,7 @@ cp -r sd/kaihen before-delete
 deletes "deletes a backup" deleted "$gone"
 [ ! -e "$backups/$gone" ]
 ./test backups | grep -v '^count' | cmp - backups-left
-run "and only that one" 'count 5' backups
+run "and only that one" 'count 3' backups
 back_to before-delete
 deletes "does not mind when it is gone already" deleted "$gone"
 for name in '' . .. mine README.txt ../backups "$oldest/../mine" "$oldest/kaihen" "/$oldest"; do
@@ -816,7 +819,7 @@ if [ "$(id -u)" != 0 ]; then
     chmod 555 "$backups/$oldest"
     deletes "says when it cannot delete one" "not deleted" "$oldest"
     chmod 755 "$backups/$oldest"
-    run "and keeps it whole then" 'count 5' backups
+    run "and keeps it whole then" 'count 3' backups
     [ -e "$backups/$oldest/kaihen/bin/hen/main" ]
 fi
 

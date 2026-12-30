@@ -13,7 +13,7 @@
 
 #define BACKUPS_FOLDER CONFIG_FOLDER "/backups"
 /// Older ones are deleted after an installation.
-#define BACKUPS_KEPT 5
+#define BACKUPS_KEPT 3
 #define BACKUP_FOLDER_SIZE 96
 
 typedef struct {

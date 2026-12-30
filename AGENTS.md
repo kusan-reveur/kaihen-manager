@@ -132,6 +132,9 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - A restoration leaves exactly the backup's files in those places, also without files that
   came later. They are in the backup that was made just before. Only hbmenu stays when the backup
   has none, as those of 2.6.0 and older: `backupListInstalled` must not list it.
+- The newest three are kept (`BACKUPS_KEPT`), and one that was just restored. It was five up to
+  3.0.1, which the owner found too many. One is too few: a kaiHEN that was reloaded into can still
+  fail to start after a restart, and the next installation would delete the last one that did.
 - `backupDelete` only takes the name of a backup's folder: with an empty one it would delete
   all of them. The question about it begins on "Cancel".
 - The SD card ignores case in names, so `hasFile` does too.
@@ -285,7 +288,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 3.0.1 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 3.0.2 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -398,6 +401,7 @@ On 2026-12-29, before showing the app to others:
   2.9.0, which never was released. They then said that it works on their console.
 - 3.0.1 has the catalog's plugins at the top of the list and the right words about autoloaders. It
   was released on 2026-12-30.
+- 3.0.2 keeps three backups instead of five. It is not released yet.
 - On a computer, the real zips of 20261219.1 and 1.0.0 were installed over each other and went back,
   and GitHub's real lists of all three sources and of Ultrahand were read correctly. The host test
   itself only has made-up files.
