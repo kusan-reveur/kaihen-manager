@@ -531,14 +531,12 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 
 ## State
 
-- `main` is 3.4.0, which is not released. It adds the screen behind Info with tips, the look for
-  updates of apps and plugins when their list opens, and apps that are one file in /switch (`nro` in
-  the catalog), which Civ-Autoloader needs: older versions do not show it. All but that look was
-  tried on a console.
-- With the release, put Civ-Autoloader, Info and that look into the README's list of what the app
-  does, and take over the new `screenshots/menu.png`.
-- The latest release is 3.3.0. It has the Open button for apps, and the note about the autoloader.
-  Whether Open works on a console is not known yet.
+- The latest release is 3.4.0. It adds the screen behind Info with tips, the look for updates of apps
+  and plugins when their list opens, and apps that are one file in /switch (`nro` in the catalog), which
+  Civ-Autoloader needs: older versions do not show it. Its code is that of the last test build, which a
+  console got, but no list of what was tried there exists.
+- 3.3.0 brought the Open button for apps, and the note about the autoloader. Whether Open works on a
+  console is not known yet.
 - 3.2.1 exits with + from every screen, but not while the worker thread runs, as it may be replacing
   files. After a reload that leads to the HOME Menu, as the button there does.
 - `git log` and the release notes say what each version changed. 2.6.1, 2.7.2 and 2.9.0 were only
@@ -546,8 +544,11 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 - `source/main.c` is not in the host test, so try each change there on a console. 2.8.0 and 3.0.0
   were tried on one Switch 2, but no list of what was tried exists. Of the later versions, only the
   installation of SW2Transfer is known to work there.
-- The app's own update is used on a console all the time: a release needs no test of updating from
-  older versions. `test.sh` still covers `source/manager.c`.
+- The app has public users since 3.3.0, so a release must not break the update for them. Before 3.4.0 all
+  versions from 1.4.0 were built from their tags for a computer (`tests/host_test.c` with the real
+  repository names) and updated themselves to the finished file with `manager SERVER ARGV0`, from a local
+  server that gave GitHub's own answer with the new tag, size and SHA-256. Those from 3.0.0 also read the
+  new catalog. Do the same again when `source/manager.c`, the form of a release or the catalog changes.
 - The host test passes on macOS with a made-up kaiHEN zip, also with AddressSanitizer. It only has
   made-up files and blacklists.
 - On a computer, the real zips of 20261219.1 and 1.0.0 were installed over each other and went back.
