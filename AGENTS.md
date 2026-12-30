@@ -36,6 +36,7 @@ Write decisions and their reasons here, not who asked for them or when.
 - `tests/ultrahand.py`: writes made-up Ultrahand zips for it
 - `tests/sphaira.py`: writes made-up Sphaira zips and homebrew apps for it
 - `tests/qr.py`: reads the QR codes of `source/qr.c` in its own way
+- `tests/proxy.py`: a proxy for it, with and without a password
 - `tests/screenshots.py`: draws the pictures in `screenshots/`
 - `third_party/`: copies of other projects' files; do not edit them
 
@@ -342,6 +343,13 @@ Write decisions and their reasons here, not who asked for them or when.
   release with the installed kaiHEN afterwards, with `updateCompare`.
 - `source/http.c` has static buffers, and sockets are for one thread at a time: the worker
   thread waits until `lookMain` has ended. Nothing else may open sockets.
+- `httpGet` uses the proxy of the console's internet settings (`readProxy`, from
+  `nifmGetCurrentNetworkProfile`), so everything that the app asks goes through it. libounce does
+  not do this by itself. For https the proxy only opens a tunnel (`CONNECT`): the ssl service still
+  checks the server's certificate. The proxy looks up the server's name, not the console's DNS.
+- A proxy that is on but does not work is an error, and nothing goes past it: the user may have it
+  for a reason. If the setting cannot be read, the app connects directly, as before there was this.
+- Only the login that the settings have is supported, sent as Basic. Digest and NTLM are not.
 - hbmenu takes the program's memory back at the exit. `endLook` waits up to 3 seconds, then
   closes the whole program instead, as a slow server can make it.
 - A failure of this check is never shown: the console may be offline on purpose.
