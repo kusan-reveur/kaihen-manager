@@ -834,7 +834,7 @@ int main(int argc, char** argv) {
                     "console must be restarted.\nCheck first that your autoloader supports it.\n"
                     "Keep the zip after installing, or delete it?"});
         writeScreen("done.ppm", (UiView){.screen = UiScreen_Result, .good = true,
-            .title = "kaiHEN reload complete", .button = "Close",
+            .title = "kaiHEN reload complete", .button = "Close", .closes = true,
             .text = "kaiHEN 1.0.1 was installed.\nBefore you restart the console, check that your autoloader supports it. "
                     "Otherwise kaiHEN or its plugins may not start.\n"
                     "Plugins: 4 started, 1 failed.\n"

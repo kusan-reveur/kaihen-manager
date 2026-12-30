@@ -107,6 +107,7 @@ typedef struct {
     float fraction;        ///< UiScreen_Busy: 0 to 1, or negative when unknown.
     bool locked;           ///< UiScreen_Busy: the HOME Button is blocked.
     bool good;             ///< UiScreen_Result
+    bool closes;           ///< UiScreen_Result: its button ends the app, so B does nothing.
     const char* button;    ///< UiScreen_Result, UiScreen_Info, and UiScreen_Offer's first one.
     const char* other;     ///< UiScreen_Offer's second one.
     bool danger;           ///< UiScreen_Offer: the first one deletes something.

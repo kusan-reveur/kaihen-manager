@@ -902,7 +902,7 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
     case UiScreen_Result:
         drawMessage(view, view->good ? Icon_Good : Icon_Bad, view->good ? UI_GREEN : UI_RED);
         drawButton(CloseButton, true, false, 30, view->button);
-        hint = UI_A " Select    " UI_PLUS " Exit";
+        hint = view->closes ? UI_A " Select    " UI_PLUS " Exit" : UI_A " Select    " UI_LEAVE;
         break;
     case UiScreen_Info:
         drawInfo(view);

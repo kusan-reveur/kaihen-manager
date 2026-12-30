@@ -531,6 +531,10 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 
 ## State
 
+- `main` is 3.4.1, which is not released, nor tried on a console. In it B also goes back from the
+  screens with only a result, such as "No kaiHEN zip found". It does nothing where the button ends the
+  app (`UiView.closes`): after a reload, and after an update of this app. With the release, take over the
+  new `screenshots/menu.png`, which shows the version.
 - The latest release is 3.4.0. It adds the screen behind Info with tips, the look for updates of apps
   and plugins when their list opens, and apps that are one file in /switch (`nro` in the catalog), which
   Civ-Autoloader needs: older versions do not show it. Its code is that of the last test build, which a

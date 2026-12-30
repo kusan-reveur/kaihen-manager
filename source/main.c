@@ -1897,7 +1897,8 @@ static void runScreen(Framebuffer* framebuffer) {
                 appletSetAutoSleepDisabled(true);
                 view.screen = UiScreen_Busy;
             }
-        } else if (view.screen == UiScreen_Result && pressed) {
+        } else if (view.screen == UiScreen_Result &&
+                   (pressed || ((down & HidNpadButton_B) && !view.closes))) {
             if (worker.exit_home) {
                 // hbmenu could not go on: what it had from the old HEN is gone.
                 __nx_applet_exit_mode = 1;
@@ -1977,6 +1978,7 @@ static void runScreen(Framebuffer* framebuffer) {
 
         view.hint = list == List_Zips || (list == List_Backups && view.selected)
             ? UI_X " Delete    " UI_A " Select    " UI_LEAVE : NULL;
+        view.closes = worker.exit_home || worker.new_app;
         view.danger = view.screen == UiScreen_Offer &&
             (offered == Job_DeleteBackup || offered == Job_DeleteZip ||
              offered == Job_DeletePlugin);
