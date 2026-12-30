@@ -600,8 +600,8 @@ static void restoreBackup(void) {
         finish(false, false, "Nothing was restored", g_info.error);
 }
 
-/// For updateNeedsNewLoader: without its loader, kaiHEN is gone after a restart.
-#define LOADER_WARNING "\nMost autoloaders need an update to start 1.0.0 or newer: check yours first."
+/// For updateMayLosePlugins.
+#define LOADER_NOTE "\nWith some autoloaders, plugins do not load after a console restart."
 
 /// Says what an installation of g_release means, in the lines of a question.
 static void describeRelease(char* text, size_t size) {
@@ -619,7 +619,7 @@ static void describeRelease(char* text, size_t size) {
              "kaiHEN and hbmenu are backed up, then replaced. All plugins will be restarted.\n"
              "If it has no hot reload, the console must be restarted too.%s",
              g_release.source, g_release.megabytes, change,
-             updateNeedsNewLoader(g_release.version) ? LOADER_WARNING : "");
+             updateMayLosePlugins(g_release.version) ? LOADER_NOTE : "");
 }
 
 static void checkForUpdate(void) {
@@ -1061,48 +1061,47 @@ static void fillPlugin(UiRow* row, const Plugin* plugin, int state) {
     }
 }
 
-/// A row for one that the app can install.
-static void fillKnown(UiRow* rows, unsigned row, Known known, bool installed,
-                      const char* version) {
+/// The row of one that the app can install.
+static void fillKnown(UiRow* rows, Known known, bool installed, const char* version) {
     const KnownPlugin* plugin = knownPlugin(known);
-    snprintf(rows[row].title, sizeof(rows[row].title), "%s", plugin->title);
-    snprintf(rows[row].note, sizeof(rows[row].note), "%s", version);
-    snprintf(rows[row].text, sizeof(rows[row].text), "%s", installed ? plugin->hint : plugin->about);
-    snprintf(rows[row].button, sizeof(rows[row].button), installed ? "Update" : "Install");
-    rows[row].controls = 1u << UiControl_Info | 1u << UiControl_Update;
-    g_row_known[row] = (int)known;
-    g_row_plugins[row] = NULL;
+    UiRow* row = &rows[known];
+    snprintf(row->title, sizeof(row->title), "%s", plugin->title);
+    snprintf(row->note, sizeof(row->note), "%s", version);
+    snprintf(row->text, sizeof(row->text), "%s", installed ? plugin->hint : plugin->about);
+    snprintf(row->button, sizeof(row->button), installed ? "Update" : "Install");
+    row->controls = 1u << UiControl_Info | 1u << UiControl_Update;
+    g_row_known[known] = (int)known;
+    g_row_plugins[known] = NULL;
 }
 
-/// First Ultrahand, then all others that are installed, and then those that can be.
+/// First Ultrahand and those of the catalog. Their plugins have no other row then.
 static unsigned fillPlugins(UiRow* rows) {
-    unsigned plugin_count = 0, count = 1;
+    unsigned plugin_count = 0;
     const Plugin* plugins = pluginsLoad(&plugin_count);
     const unsigned known_count = knownLoad();
-    bool installed[MAX_KNOWN] = {false}, shown[MAX_KNOWN] = {true};
-    char versions[MAX_KNOWN][KNOWN_VERSION_SIZE];
-    for (unsigned i = 0; i < known_count; i++) installed[i] = knownInstalled(i, versions[i]);
-    fillKnown(rows, 0, KNOWN_ULTRAHAND, installed[0], versions[0]);
+    unsigned count = known_count;
+    bool installed[MAX_KNOWN] = {false};
+    for (unsigned i = 0; i < known_count; i++) {
+        char version[KNOWN_VERSION_SIZE];
+        installed[i] = knownInstalled(i, version);
+        fillKnown(rows, i, installed[i], version);
+    }
     for (unsigned i = 0; i < plugin_count; i++) {
-        Known known = 0;
-        while (known < known_count && !(installed[known] &&
-               !strcasecmp(plugins[i].name, knownPlugin(known)->plugin))) known++;
-        const unsigned row = known == KNOWN_ULTRAHAND ? 0 : count;
-        if (row == MAX_ROWS) continue;
-        if (row) count++;
-        g_row_known[row] = known < known_count ? (int)known : -1;
-        if (row && known < known_count) {
+        unsigned row = 0;
+        while (row < known_count && !(installed[row] &&
+               !strcasecmp(plugins[i].name, knownPlugin(row)->plugin))) row++;
+        if (row == known_count) {
+            if (count == MAX_ROWS) continue;
+            row = count++;
+            g_row_known[row] = -1;
+        } else if (row != KNOWN_ULTRAHAND && !rows[row].note[0]) {
             // One that the user copied there can still say its version itself.
-            fillKnown(rows, row, known, true, versions[known][0] ? versions[known]
-                      : plugins[i].version);
-            shown[known] = true;
+            snprintf(rows[row].note, sizeof(rows[row].note), "%s", plugins[i].version);
         }
         g_row_plugins[row] = &plugins[i];
         g_row_states[row] = pluginState(plugins[i].name);
         fillPlugin(&rows[row], &plugins[i], g_row_states[row]);
     }
-    for (unsigned i = 0; i < known_count && count < MAX_ROWS; i++)
-        if (!shown[i]) fillKnown(rows, count++, i, false, "");
     return count;
 }
 
@@ -1164,8 +1163,8 @@ static const char* rowPlugin(unsigned row) {
         : knownPlugin((Known)g_row_known[row])->plugin;
 }
 
-/// Shows the plugins again, scrolled as before. One that was installed or deleted can have
-/// another row then.
+/// Shows the plugins again, scrolled as before. The same plugin is selected, which has another
+/// row when the catalog has come meanwhile.
 static void showPlugins(UiView* view, unsigned row) {
     unsigned first_row = view->first_row;
     showList(view, List_Plugins);
@@ -1339,7 +1338,7 @@ static void askAboutZip(UiView* view) {
              zip->older ? "This is older than the installed version.\n" : "",
              zip->no_reload ? "It cannot be reloaded into: the console must be restarted."
                             : "Any running plugin process will be restarted.",
-             updateNeedsNewLoader(zip->version) ? LOADER_WARNING : "");
+             updateMayLosePlugins(zip->version) ? LOADER_NOTE : "");
     view->title = title;
     view->text = text;
     view->button = "Keep zip and install";

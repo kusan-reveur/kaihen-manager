@@ -71,7 +71,7 @@ int main(int argc, char** argv) {
         const UpdateResult result = updateCheck(argv[2], progress, &release, &info);
         printf("result %d source %s version %s%s%s error \"%s\"\n", result, release.source,
                release.version, release.older ? " older" : "",
-               updateNeedsNewLoader(release.version) ? " new loader" : "", info.error);
+               updateMayLosePlugins(release.version) ? " loader note" : "", info.error);
         return 0;
     }
     if (argc == 3 && !strcmp(argv[1], "releases")) {
@@ -427,7 +427,7 @@ int main(int argc, char** argv) {
                     "Ben216k/kaihen.\n"
                     "kaiHEN and hbmenu are backed up, then replaced. All plugins will be restarted.\n"
                     "If it has no hot reload, the console must be restarted too.\n"
-                    "Most autoloaders need an update to start 1.0.0 or newer: check yours first."});
+                    "With some autoloaders, plugins do not load after a console restart."});
         // The text at its longest, and the notes' end. First with the longest names on GitHub.
         writeScreen("update3.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install kaiHEN 20261201.1.sysprog-with-more", .button = "Download and install",
@@ -437,7 +437,7 @@ int main(int argc, char** argv) {
                     "b-name-with-the-39-characters-of-github/another-repository-with-a-long-name.\n"
                     "kaiHEN and hbmenu are backed up, then replaced. All plugins will be restarted.\n"
                     "If it has no hot reload, the console must be restarted too.\n"
-                    "Most autoloaders need an update to start 1.0.0 or newer: check yours first."});
+                    "With some autoloaders, plugins do not load after a console restart."});
         const unsigned lines = uiSetNotes(notes);
         writeScreen("update2.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install kaiHEN 20261201.1.sysprog", .button = "Download and install",
@@ -504,11 +504,11 @@ int main(int argc, char** argv) {
         static const UiRow plugins[8] = {
             {"Ultrahand", "Running", "2.7.0", "To open it: " ULTRAHAND_OPEN,
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update", .runs = true, .on = true},
-            {"edizon-overlay", "", "1.0.13", "0.6 MB", PLUGIN(RUN), .runs = false, .on = false},
             {"Discord Activity", "Running", "1.1.10-s2.2",
              "Open Discord Activity in hbmenu to log in",
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update",
              .runs = true, .on = true},
+            {"edizon-overlay", "", "1.0.13", "0.6 MB", PLUGIN(RUN), .runs = false, .on = false},
             {"fps-counter", "", "", "0.1 MB, works inside games", PLUGIN(0), .runs = false, .on = true},
             {"remote-ops", "", "",
              "Did not start: remote-ops.nso is incomplete or not an NSO",
@@ -529,14 +529,13 @@ int main(int argc, char** argv) {
             .control = UiControl_Delete, .hint = "Please wait.",
             .footer = "Put new ones into " PLUGINS_FOLDER " on the SD card."});
         static UiRow others[4] = {{"Ultrahand", "", "", "",
-             1u << UiControl_Info | 1u << UiControl_Update, "Install"}, {0}, {0},
+             1u << UiControl_Info | 1u << UiControl_Update, "Install"},
             {"Discord Activity", "", "", "Shows your game as your Discord status",
              1u << UiControl_Info | 1u << UiControl_Update, "Install"}};
         strcpy(others[0].text, knownPlugin(KNOWN_ULTRAHAND)->about);
-        others[1] = plugins[1];
-        others[2] = plugins[3];
+        memcpy(&others[2], &plugins[2], 2 * sizeof(*others));
         writeScreen("plugins3.ppm", (UiView){.screen = UiScreen_List, .rows = others,
-            .blacklist = &blocked, .row_count = 4, .title = "Plugins", .selected = 3,
+            .blacklist = &blocked, .row_count = 4, .title = "Plugins", .selected = 1,
             .control = UiControl_Update, .footer = "Put new ones into " PLUGINS_FOLDER " on the SD card."});
         writeScreen("plugins_old.ppm", (UiView){.screen = UiScreen_Result, .button = "OK",
             .blacklist = &blocked, .title = "Plugins need a newer kaiHEN",

@@ -53,7 +53,8 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - The owner wanted it on 2026-12-30: a public repository, so that forks and plugins can be added
   without a new version of the app, and generic, as homebrew may come into it later. This app
   ignores sections and keys that it does not know. Its README has the format, and `check.py` there
-  checks a change. A copy of it usually lies beside this folder, as `../kaihen-catalog`.
+  checks a change. A copy of it usually lies beside this folder, as `../kaihen-catalog`. GitHub can
+  go on sending the old file for about five minutes after a change.
 - `lookMain` downloads it once each time the app opens, from raw.githubusercontent.com, which does
   not count as one of GitHub's 60 questions per hour. Its certificate is the one of GitHub's
   downloads. `finishLook` then gives it to `catalogUpdate`, in the screen's thread, which also
@@ -104,14 +105,11 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - Some releases also have a zip of another version: it is left out when another one fits. The
   official 1.0.0 has `kaihen_1_0_0.zip`, not `kaiHEN-1.0.0.zip`: up to 2.6.0 the app did not see
   that release.
-- After a console restart another program, the autoloader, starts kaiHEN: it runs `bootstrap.bin`
-  and RO. The notes of 1.0.0 say that most need an update for it, so `updateNeedsNewLoader` adds
-  `LOADER_WARNING` to the questions before it is installed over an older one. The reason is not
-  known. By the source on 2026-12-29, what loaders use did not change since 20261201.1: the
-  arguments (`bootstrap/source/startup.hpp`), the size limit of `bootstrap.bin`, and the paths. HEN
-  now starts the plugins, not the bootstrap. Civ-Autoloader 1.7.7 and seedsow-semi-untethered read
-  all files from the SD card, so they may work as they are; nobody had said so yet. When loaders
-  are known to work, change the warning and the README.
+- After a console restart another program, the autoloader, starts kaiHEN. The notes of 1.0.0 say that
+  most need an update for it. That is wrong by what the owner said on 2026-12-30: it starts with all
+  loaders, and only the plugins are not loaded. They did not say with which loaders, so the app
+  says "some". `updateMayLosePlugins` adds `LOADER_NOTE` to the questions before 1.0.0 or newer
+  is installed over a version with a date.
 - Unlike KaiHEN Updater, an online installation accepts a release without hot reload, and
   asks for a restart. The official 20261201.1 is one.
 - Not done: after an installation, files that only the previous fork had stay on the card,
@@ -175,7 +173,8 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 
 - Ultrahand (`KNOWN_ULTRAHAND`) has code of its own and the first row. All others come from the
   catalog and share `source/listed.c`: to add one, add it to the catalog, not here. `fillPlugins`
-  shows them among the installed plugins, or at the end when they are not installed.
+  shows them below Ultrahand, installed or not, in the catalog's order, and then all others: the
+  owner wants them at the top.
 - Their row has the plugin's buttons too, as the owner missed them there in 2.4.0. `fillPlugins`
   then leaves out the plugin's own row; `g_row_known` and `g_row_plugins` say what a row has. The
   user only sees the name in the catalog (`pluginTitle`).
@@ -197,8 +196,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 
 - `Pyro1992/switch2-discord-activity`, in the catalog since 2026-12-30 as the owner asked. Its first
   release for Switch 2, v1.1.10-s2.2, is of 2026-12-29. The real zip was installed, recognized and
-  deleted on a computer. **Nobody has said yet that it works on a console after this app installed
-  it**: ask the owner.
+  deleted on a computer, and the owner said on 2026-12-30 that 3.0.0 works on their console.
 - Its README says that it looks up games in Nintendo's web store through 1.1.1.1 and 8.8.8.8, past
   90DNS, without data of the console or an account, and that it can upload a game's icon to a
   public site. That is why the entry has a warning.
@@ -287,7 +285,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 3.0.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create 3.0.1 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -397,13 +395,16 @@ On 2026-12-29, before showing the app to others:
   finds 1.0.0), 2.7.1 (installs 1.0.0) and 2.8.0 (looks into zips, Home Tiles is out). 2.6.1 and
   2.7.2 never were, but the owner had builds of them. `git log` says what each one changed.
 - 3.0.0 has the catalog, and was released on 2026-12-30. The owner had a build of it that was called
-  2.9.0, which never was released. When it came out, nobody had said yet that installing a plugin
-  from the catalog works on a console: ask the owner.
+  2.9.0, which never was released. They then said that it works on their console.
+- 3.0.1 has the catalog's plugins at the top of the list and the right words about autoloaders. It is
+  not released yet.
 - On a computer, the real zips of 20261219.1 and 1.0.0 were installed over each other and went back,
   and GitHub's real lists of all three sources and of Ultrahand were read correctly. The host test
   itself only has made-up files.
 - The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
   were read correctly on 2026-12-29.
+- **Keep the READMEs short.** The owner found them too verbose on 2026-12-30, and they were cut to a
+  quarter. Say what a user needs, once; how and why belongs here.
 - The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep
   it there. It says that the app was tried on one console only: change that when it is no longer
   true.

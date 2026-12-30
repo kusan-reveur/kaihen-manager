@@ -133,7 +133,7 @@ bool updateIsNumbered(void) {
     return isNumbered(version);
 }
 
-bool updateNeedsNewLoader(const char* version) {
+bool updateMayLosePlugins(const char* version) {
     return isNumbered(version) && !updateIsNumbered();
 }
 
