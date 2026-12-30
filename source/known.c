@@ -6,6 +6,7 @@
 #include <string.h>
 #include "apps.h"
 #include "listed.h"
+#include "paths.h"
 #include "sphaira.h"
 #include "ultrahand.h"
 
@@ -62,6 +63,11 @@ unsigned knownLoad(void) {
 
 const KnownPlugin* knownPlugin(Known known) {
     return &g_plugins[known];
+}
+
+void knownProgram(Known known, char* path, size_t size) {
+    const char* name = g_plugins[known].plugin;
+    snprintf(path, size, "%s/%s/%s.nro", SD_ROOT, name, name + strlen(APPS_FOLDER));
 }
 
 bool knownInstalled(Known known, char version[KNOWN_VERSION_SIZE]) {

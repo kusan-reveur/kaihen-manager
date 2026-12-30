@@ -1385,6 +1385,7 @@ unzip -p $sp/1.1.7.sphaira.zip nx2/switch/sphaira/sphaira.nro | cmp - $app
 [ "$(cat $video)" = "video 1.1.7" ] && [ ! -e sd/nx2 ] && [ ! -e sd/kaihen/kaihen-manager ]
 cmp menu-before sd/hbmenu.nro
 echo "ok: the one for Switch 2, and leaves hbmenu alone"
+run "knows which file to open" 'sd/switch/sphaira/sphaira.nro there' known switch/sphaira program
 run "says how to make it the menu" 'The switch makes it your homebrew menu | Open it in hbmenu, or' known switch/sphaira texts
 sphaira "is up to date" 'has 1.1.7 result 1 version 1.1.7'
 echo mine > sd/config/sphaira/config.ini
@@ -1653,6 +1654,7 @@ cmp $good/good-v2.2.9.nro $app
 [ "$(find sd/switch/good | wc -l)" -eq 2 ] && [ ! -e sd/kaihen/kaihen-manager ]
 app "is up to date" 'has 2.2.9 result 1 version 2.2.9'
 run "says how to use it" 'Open it | Open it | The app. Its settings' known switch/good texts
+run "knows which file of it to open" 'sd/switch/good/good.nro there' known switch/good program
 run "also without a text for it" ' | Open it in your homebrew menu | The app.' known switch/plain texts
 echo mine > sd/switch/good/settings.json
 sleep 1

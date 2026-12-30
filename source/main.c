@@ -1142,6 +1142,8 @@ static void fillKnown(UiRow* rows, unsigned at, Known known, bool installed, con
     snprintf(row->button, sizeof(row->button), installed ? "Update" : "Install");
     row->controls = 1u << UiControl_Info | 1u << UiControl_Update;
     if (installed && plugin->app) row->controls |= 1u << UiControl_Delete;
+    row->opens = installed && plugin->app && envHasNextLoad();
+    if (row->opens) row->controls |= 1u << UiControl_Run;
     if (installed && known == KNOWN_SPHAIRA) {
         row->controls |= 1u << UiControl_Switch;
         row->on = sphairaIsMenu();
@@ -1479,6 +1481,13 @@ static void onFocus(AppletHookType hook, void* check) {
         *(bool*)check = true;
 }
 
+/// hbmenu's loader opens it once this program has ended.
+static void openNext(const char* path) {
+    char argument[MAX_PATH_LENGTH + 2];
+    snprintf(argument, sizeof(argument), "\"%s\"", path);
+    if (envHasNextLoad()) envSetNextLoad(path, argument);
+}
+
 static void runScreen(Framebuffer* framebuffer) {
     static char installed[96];
     static WorkerState worker;
@@ -1493,6 +1502,10 @@ static void runScreen(Framebuffer* framebuffer) {
     // It stays on the screen while HEN starts or stops one.
     bool stays = false;
     static UiView staying;
+    // The app to open, once nothing looks for updates: endLook could not wait for that, and
+    // would close hbmenu's loader too.
+    static char opening[MAX_PATH_LENGTH];
+    opening[0] = '\0';
     // What the offer on the screen starts.
     int offered = Job_Check;
     // Where a finger began to pull the notes, and the topmost line then.
@@ -1523,13 +1536,18 @@ static void runScreen(Framebuffer* framebuffer) {
             __nx_applet_exit_mode = 1;
             break;
         }
+        if (opening[0] && !isLooking()) {
+            openNext(opening);
+            break;
+        }
         padUpdate(&pad);
-        const u64 down = padGetButtonsDown(&pad);
+        const u64 down = padGetButtonsDown(&pad) & (opening[0] ? HidNpadButton_Plus : ~0ull);
         padRepeaterUpdate(&repeater, padGetButtons(&pad) &
                           (HidNpadButton_AnyUp | HidNpadButton_AnyDown));
         const u64 scroll = down | padRepeaterGetButtons(&repeater);
         HidTouchScreenState touch = {0};
         hidGetTouchScreenStates(&touch, 1);
+        if (opening[0]) touch.count = 0;
         const int tapped = touch.count && !touched
             ? uiButtonAt(&view, (int)touch.touches[0].x, (int)touch.touches[0].y) : -1;
         const int tapped_control = touch.count && !touched
@@ -1670,6 +1688,10 @@ static void runScreen(Framebuffer* framebuffer) {
                         view.good = worker.exit_home = worker.new_app = false;
                         view.screen = UiScreen_Result;
                     }
+                } else if (g_rows[row].opens) {
+                    knownProgram((Known)g_row_known[row], opening, sizeof(opening));
+                    strcpy(g_rows[row].mark, "Opening");
+                    stopLooking();
                 } else {
                     const bool restart = view.control == UiControl_Restart;
                     choosePlugin(row);
@@ -1765,10 +1787,7 @@ static void runScreen(Framebuffer* framebuffer) {
                 break;
             }
             if (worker.new_app) {
-                // hbmenu's loader opens it once this one has ended.
-                char argument[MAX_PATH_LENGTH + 2];
-                snprintf(argument, sizeof(argument), "\"%s\"", g_app);
-                if (envHasNextLoad()) envSetNextLoad(g_app, argument);
+                openNext(g_app);
                 break;
             }
             if (plugins) {

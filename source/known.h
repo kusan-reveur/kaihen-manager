@@ -48,6 +48,9 @@ unsigned knownLoad(void);
 /// It stays as it is until the next knownLoad.
 const KnownPlugin* knownPlugin(Known known);
 
+/// The file of an app, for hbmenu's loader.
+void knownProgram(Known known, char* path, size_t size);
+
 /// Whether all that it needs is there. The version is empty when nothing says it.
 bool knownInstalled(Known known, char version[KNOWN_VERSION_SIZE]);
 

@@ -209,6 +209,11 @@ Write decisions and their reasons here, not who asked for them or when.
   name for the code is `switch/NAME`, which no plugin can have. Apps can update themselves, so the
   version in the file counts and there is no record: it must be the release's tag, or the update is
   offered again and again. Versions of this app before 3.2.0 ignore `apps`; 3.1.0 was tried.
+- Apps have an Open button where plugins have Start and Stop (`UiRow.opens`). hbmenu's loader opens
+  the app once this one has ended (`openNext`), and goes back to the menu after it. While the check
+  for updates still runs, the row says "Opening" until that has ended: `endLook` could give up and
+  close the loader too. The app of Discord Activity has no such button, as its row is full. This is
+  for the few apps that this app installs, not a second hbmenu.
 - The row's texts must be short, and `check.py` has the limits. They were measured with a wide font.
 
 ## Sphaira
@@ -441,7 +446,10 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 
 ## State
 
-- The latest release is 3.2.1.
+- The latest release is 3.2.1. 3.3.0 is not released yet: a build called 3.3.0-test is being tried.
+- 3.3.0 has the Open button for apps. The README and the screenshots do not show it yet, as people
+  download 3.2.1: with the release, say there that the app opens Sphaira and SW2Transfer, and draw
+  the screenshots again.
 - 3.2.1 exits with + from every screen, but not while the worker thread runs, as it may be replacing
   files. After a reload that leads to the HOME Menu, as the button there does.
 - `git log` and the release notes say what each version changed. 2.6.1, 2.7.2 and 2.9.0 were only

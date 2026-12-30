@@ -49,7 +49,7 @@ typedef enum {
     UiControl_Choose,  ///< A button, only beside UiControl_Info.
     UiControl_Info,    ///< A button for UiScreen_Info.
     UiControl_Update,  ///< A button that installs or updates.
-    UiControl_Run,     ///< A button that starts or stops.
+    UiControl_Run,     ///< A button that starts or stops a plugin, or opens an app.
     UiControl_Restart,
     UiControl_Switch,
     UiControl_Delete,
@@ -65,6 +65,7 @@ typedef struct {
     unsigned controls; ///< The sum of 1 << UiControl. With 0 the whole row is a button.
     char button[16];   ///< What UiControl_Update says.
     bool runs;         ///< UiControl_Run stops it.
+    bool opens;        ///< UiControl_Run opens it.
     bool on;           ///< UiControl_Switch
     const char* section; ///< The heading above it, when another part of the list begins, or null.
 } UiRow;

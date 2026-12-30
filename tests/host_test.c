@@ -188,7 +188,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     // known PLUGIN SERVER [install]: what is installed, and the release to install.
-    // known PLUGIN delete, or known PLUGIN texts
+    // known PLUGIN delete, known PLUGIN texts, or known APP program
     if ((argc == 4 || argc == 5) && !strcmp(argv[1], "known")) {
         static KnownRelease release;
         const unsigned count = knownLoad();
@@ -197,6 +197,12 @@ int main(int argc, char** argv) {
         if (known == count) return 2;
         if (!strcmp(argv[3], "delete")) {
             puts(knownDelete(known) ? "deleted" : "not deleted");
+            return 0;
+        }
+        if (!strcmp(argv[3], "program")) {
+            char path[MAX_PATH_LENGTH];
+            knownProgram(known, path, sizeof(path));
+            printf("%s %s\n", path, fileExists(path) ? "there" : "missing");
             return 0;
         }
         if (!strcmp(argv[3], "texts")) {
@@ -534,9 +540,10 @@ int main(int argc, char** argv) {
 #define RESTART 1u << UiControl_Restart
         static const UiRow plugins[10] = {
             {"Sphaira", "", "1.1.7", "The switch makes it your homebrew menu",
-             PLUGIN(1u << UiControl_Info | 1u << UiControl_Update), "Update"},
+             PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN), "Update", .opens = true},
             {"SW2Transfer", "", "2.2.2", "Open it for the address. Uploads fail in Safari",
-             1u << UiControl_Info | 1u << UiControl_Update | 1u << UiControl_Delete, "Update"},
+             1u << UiControl_Info | 1u << UiControl_Update | RUN | 1u << UiControl_Delete, "Update",
+             .opens = true},
             {"Ultrahand", "Running", "2.7.0", "To open it: " ULTRAHAND_OPEN,
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update", .runs = true, .on = true},
             {"Discord Activity", "Running", "1.1.10-s2.2",
