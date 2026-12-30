@@ -189,6 +189,10 @@ Write decisions and their reasons here, not who asked for them or when.
   needs a handle of the plugin's process, and HEN 1.0.0 only gives its ID (`GetPluginProcess`). The
   system calls that make a handle of an ID are not allowed for homebrew. kaiHEN would need a command
   for it. The size of the `.nso` says nothing about the memory a plugin takes when it runs.
+- Nor can the CPU time of each plugin. The system counts it for each thread (`InfoType_ThreadTickCount`,
+  with a handle of the thread), not for a process, so a handle of the process would not be enough. A
+  plugin would have to count its own threads and report it. The load of a whole core could be shown
+  (`InfoType_IdleTickCount`), but not which plugin causes it, and no game runs beside this app.
 - Ben216k's 20261227.chlorine has plugins that are parts of games (`"attach": true`). HEN does not
   start these.
 
