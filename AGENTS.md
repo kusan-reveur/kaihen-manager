@@ -138,6 +138,8 @@ Write decisions and their reasons here, not who asked for them or when.
   each installation (`LOADER_QUESTION`) and after it (`LOADER_NOTE`), but not for a backup, which did
   start before. It says "check", not "update": of civ-autoloader, some users report that versions
   after 1.6.1 start kaiHEN less often.
+- No checkbox such as "I have checked my loader" before an installation: people tick it without reading,
+  and the question says it already. If they miss it, let the button say "I checked, install".
 - Unlike KaiHEN Updater, an online installation accepts a release without hot reload, and
   asks for a restart. The official 20261201.1 is one.
 - Not done: after an installation, files that only the previous fork had stay on the card,
@@ -545,15 +547,14 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 
 ## State
 
-- `main` is 3.4.1, which is not released, nor tried on a console. It keeps GitHub's answers for 8 hours. In
-  it B also goes back from the
-  screens with only a result, such as "No kaiHEN zip found". It does nothing where the button ends the
-  app (`UiView.closes`): after a reload, and after an update of this app. With the release, take over the
-  new `screenshots/menu.png`, which shows the version.
-- The latest release is 3.4.0. It adds the screen behind Info with tips, the look for updates of apps
-  and plugins when their list opens, and apps that are one file in /switch (`nro` in the catalog), which
-  Civ-Autoloader needs: older versions do not show it. Its code is that of the last test build, which a
-  console got, but no list of what was tried there exists.
+- The latest release is 3.4.1. It keeps GitHub's answers for 8 hours, and B also goes back from the
+  screens with only a result, such as "No kaiHEN zip found". B does nothing where the button ends the app
+  (`UiView.closes`): after a reload, and after an update of this app.
+- 3.4.0 added the screen behind Info with tips, the look for updates of apps and plugins when their list
+  opens, and apps that are one file in /switch (`nro` in the catalog), which Civ-Autoloader needs: older
+  versions do not show it.
+- The code of both was sent to a console as a test build before the release, but no list of what was tried
+  there exists.
 - 3.3.0 brought the Open button for apps, and the note about the autoloader. Whether Open works on a
   console is not known yet.
 - 3.2.1 exits with + from every screen, but not while the worker thread runs, as it may be replacing
@@ -563,7 +564,7 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 - `source/main.c` is not in the host test, so try each change there on a console. 2.8.0 and 3.0.0
   were tried on one Switch 2, but no list of what was tried exists. Of the later versions, only the
   installation of SW2Transfer is known to work there.
-- The app has public users since 3.3.0, so a release must not break the update for them. Before 3.4.0 all
+- The app has public users since 3.3.0, so a release must not break the update for them. Before 3.4.0 and 3.4.1 all
   versions from 1.4.0 were built from their tags for a computer (`tests/host_test.c` with the real
   repository names) and updated themselves to the finished file with `manager SERVER ARGV0`, from a local
   server that gave GitHub's own answer with the new tag, size and SHA-256. Those from 3.0.0 also read the
