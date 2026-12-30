@@ -495,7 +495,8 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 ## State
 
 - `main` is 3.3.1, which is not released. It finds apps that the user has copied to the SD card, and
-  has the Options button to move them. Civ-Autoloader is in the catalog, so 3.2.0 and later show it already; before 3.3.1
+  has the Options button to move them. With the release, take over the new
+  `screenshots/menu.png` and `screenshots/plugins.png`. Civ-Autoloader is in the catalog, so 3.2.0 and later show it already; before 3.3.1
   they offer to install it also when it is elsewhere, as a second one.
 - The latest release is 3.3.0. It has the Open button for apps, and the note about the autoloader.
   Whether Open works on a console is not known yet.
