@@ -451,10 +451,8 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 
 ## State
 
-- The latest release is 3.2.1. 3.3.0 is not released yet: a build called 3.3.0-test is being tried.
-- 3.3.0 has the Open button for apps, and the note about the autoloader. The README and the screenshots do not show the button yet, as people
-  download 3.2.1: with the release, say there that the app opens Sphaira and SW2Transfer, and draw
-  the screenshots again.
+- The latest release is 3.3.0. It has the Open button for apps, and the note about the autoloader.
+  Whether Open works on a console is not known yet.
 - 3.2.1 exits with + from every screen, but not while the worker thread runs, as it may be replacing
   files. After a reload that leads to the HOME Menu, as the button there does.
 - `git log` and the release notes say what each version changed. 2.6.1, 2.7.2 and 2.9.0 were only
