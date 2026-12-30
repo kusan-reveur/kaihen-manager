@@ -444,7 +444,7 @@ static bool pluginRuns(int state) {
     return state == HenPluginState_Running || state == HenPluginState_Closing;
 }
 
-/// Whether the running kaiHEN can start and stop plugins. The owner wants no plugin
+/// Whether the running kaiHEN can start and stop plugins. There is no plugin
 /// management for older ones.
 static bool pluginsWork(void) {
     return pluginState("a") >= 0;

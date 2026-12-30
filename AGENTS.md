@@ -5,6 +5,8 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 2026-12-29 from upstream commit `b3f1271`. What it does and how to build it:
 [README.md](README.md).
 
+Write decisions and their reasons here, not who asked for them or when.
+
 ## Layout
 
 - `source/main.c`: the worker thread, the reload of kaiHEN, input and the main loop
@@ -53,11 +55,10 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 
 ## The catalog
 
-- The owner wanted it on 2026-12-30: a public repository, so that forks and plugins can be added
-  without a new version of the app, and generic, as homebrew may come into it later, which it did with 3.2.0. This app
-  ignores sections and keys that it does not know. Its README has the format, and `check.py` there
-  checks a change. A copy of it usually lies beside this folder, as `../kaihen-catalog`. GitHub can
-  go on sending the old file for about five minutes after a change.
+- It is a public repository, so that forks, plugins and apps can be added without a new version of
+  this app, which ignores sections and keys that it does not know. Its README has the format, and
+  `check.py` there checks a change. A copy of it usually lies beside this folder, as
+  `../kaihen-catalog`. GitHub can go on sending the old file for about five minutes after a change.
 - `lookMain` downloads it once each time the app opens, from raw.githubusercontent.com, which does
   not count as one of GitHub's 60 questions per hour. Its certificate is the one of GitHub's
   downloads. `finishLook` then gives it to `catalogUpdate`, in the screen's thread, which also
@@ -88,11 +89,11 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   `updateInstall` looks into the chosen one. `correctSystemFile` writes a missing `system.json`.
   `bareVersion` drops the "v" of tags such as v1.1.0 before anything compares them. A tag that
   is no version, such as "stable", is offered unless it is the installed one.
-- The owner asked for a "force install" button. There is none, on purpose, and the owner agreed:
-  what is still refused is a damaged download, a zip without HEN, and an installation that cannot
-  be backed up or finished. Better remove a check that is too strict than add a way around it.
+- There is no "force install" button, on purpose: what is still refused is a damaged download, a zip
+  without HEN, and an installation that cannot be backed up or finished. Better remove a check that
+  is too strict than add a way around it.
 - The real `kaihen_1_0_0.zip` is the zip of 20261201.1 with new programs in it. Its `system.json`
-  still says "20261201.1" and has no `hen_reload`, which 2.7.0 refused on the owner's console. So
+  still says "20261201.1" and has no `hen_reload`, which 2.7.0 refused. So
   the tag of a release counts, not the version in its zip, and for a zip on the SD card a name
   such as `kaihen_1_0_0.zip` (`readNameVersion`). Without `hen_reload`, HEN's program tells
   whether it has hot reload (`RELOAD_REPORT`). `correctSystemFile` writes both into the installed
@@ -101,7 +102,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - That zip has `bootstrap.bin` only beside `sdcard/`, not on the card as kaiHEN's source says.
   Loaders that read it from the card miss it after a copy by hand; this app puts it there.
 - `third_party/libkaihen` has protocol 14, and 1.0.0 has 15, which only adds to it.
-- The owner wants hbmenu updated with kaiHEN, since 2.7.0. Every release's `sdcard/hbmenu.nro`
+- hbmenu is updated with kaiHEN, since 2.7.0. Every release's `sdcard/hbmenu.nro`
   goes to `/hbmenu.nro` (`HBMENU_FILE`), also an older one from a fork. `hasOtherMenu` keeps a
   menu whose name does not end with "hbmenu": ouncebrew's is "nx-hbmenu", and Sphaira is
   "sphaira". By its source, the new menu copes with a kaiHEN that lacks its commands. Where
@@ -110,11 +111,11 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - Some releases also have a zip of another version: it is left out when another one fits. The
   official 1.0.0 has `kaihen_1_0_0.zip`, not `kaiHEN-1.0.0.zip`: up to 2.6.0 the app did not see
   that release.
-- After a console restart another program, the autoloader, starts kaiHEN. The notes of 1.0.0 say that
-  most need an update for it. That is wrong by what the owner said on 2026-12-30: it starts with all
-  loaders, and only the plugins are not loaded. They did not say with which loaders, so the app
-  says "some". `updateMayLosePlugins` adds `LOADER_NOTE` to the questions before 1.0.0 or newer
-  is installed over a version with a date.
+- After a console restart another program, the autoloader, starts kaiHEN. The notes of 1.0.0 say
+  that most need an update for it. In use it started with all loaders, and only the plugins were not
+  loaded. With which loaders that happens is not known, so the app says "some".
+  `updateMayLosePlugins` adds `LOADER_NOTE` to the questions before 1.0.0 or newer is installed over
+  a version with a date.
 - Unlike KaiHEN Updater, an online installation accepts a release without hot reload, and
   asks for a restart. The official 20261201.1 is one.
 - Not done: after an installation, files that only the previous fork had stay on the card,
@@ -138,7 +139,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   came later. They are in the backup that was made just before. Only hbmenu stays when the backup
   has none, as those of 2.6.0 and older: `backupListInstalled` must not list it.
 - The newest three are kept (`BACKUPS_KEPT`), and one that was just restored. It was five up to
-  3.0.1, which the owner found too many. One is too few: a kaiHEN that was reloaded into can still
+  3.0.1, more than anyone needs. One is too few: a kaiHEN that was reloaded into can still
   fail to start after a restart, and the next installation would delete the last one that did.
 - `backupDelete` only takes the name of a backup's folder: with an empty one it would delete
   all of them. The question about it begins on "Cancel".
@@ -163,18 +164,18 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   data is packed with LZ4; `unpack` is this project's own. On 2026-12-29 it gave the data that
   the checksums in two files made with the console's `elf2nso` ask for, and found both kinds of
   version in one of them. No released plugin was tried.
-- Start, stop and restart are HEN's `RunPluginAction`, in `source/main.c`. The owner wants the
-  whole Plugins screen blocked for kaiHENs without it. `pluginsWork` asks the running HEN with
+- Start, stop and restart are HEN's `RunPluginAction`, in `source/main.c`. The whole
+  Plugins screen is blocked for kaiHENs without it. `pluginsWork` asks the running HEN with
   `GetPluginProcess`, which came in the same releases; the name need not exist.
   `HEN_PROTOCOL_VERSION` is 14 with and without. The menu then says "They need a newer kaiHEN",
   and names the first releases that can, the official one since 1.0.0.
 - A plugin is only ended by force after it did not close in 5 seconds, and the user said so. The
   questions about that and about deleting begin on the harmless button.
 - The buttons are in each plugin's row, always at the same place (`Controls` in `source/ui.c`,
-  `UiControl`), and work with the arrows and A, and by touch. The owner found the X and Y Buttons
-  for this in 2.1.0 weird, and did not want a page for each plugin either. While HEN starts or
+  `UiControl`), and work with the arrows and A, and by touch. 2.1.0 used the X and Y Buttons
+  for this, which was confusing. There is no page for each plugin, on purpose. While HEN starts or
   stops one, the list stays on the screen (`staying` in `runScreen`).
-- The memory that each plugin uses cannot be shown, as the owner asked on 2026-12-30: `svcGetInfo`
+- The memory that each plugin uses cannot be shown: `svcGetInfo`
   needs a handle of the plugin's process, and HEN 1.0.0 only gives its ID (`GetPluginProcess`). The
   system calls that make a handle of an ID are not allowed for homebrew. kaiHEN would need a command
   for it. The size of the `.nso` says nothing about the memory a plugin takes when it runs.
@@ -185,11 +186,11 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 
 - Ultrahand (`KNOWN_ULTRAHAND`) has code of its own. All others come from the
   catalog and share `source/listed.c`: to add one, add it to the catalog, not here. `fillPlugins`
-  shows them in the first part of the list, installed or not, as the owner wants: Sphaira, the
+  shows them in the first part of the list, installed or not: Sphaira, the
   catalog's apps, Ultrahand, the catalog's plugins. The second part, "Other plugins", has those that
   this app does not install. `UiRow.section` is the heading of a part. When that is scrolled away, it
   stands in the place of the title. Five rows and one heading fit on the screen, not two headings.
-- Their row has the plugin's buttons too, as the owner missed them there in 2.4.0. `fillPlugins`
+- Their row has the plugin's buttons too, since 2.4.1. `fillPlugins`
   then leaves out the plugin's own row; `g_row_known` and `g_row_plugins` say what a row has. The
   user only sees the name in the catalog (`pluginTitle`).
 - `knownCheck` looks through the releases for the newest one with the file.
@@ -212,56 +213,53 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 
 ## Sphaira
 
-- A homebrew menu, `NaGaa95/sphaira`, before that `ITotalJustice/sphaira`. The owner asked for it on
-  2026-12-30. It is GPL-3.0: none of its code can be copied here. `source/sphaira.c`, in the Plugins
-  screen as the first row, as the owner wants, and an app (`KnownPlugin.app`) that kaiHEN does not
-  start.
+- A homebrew menu, `NaGaa95/sphaira`, before that `ITotalJustice/sphaira`. It is GPL-3.0:
+  none of its code can be copied here. `source/sphaira.c`. It is the first row of the Plugins
+  screen, and an app (`KnownPlugin.app`) that kaiHEN does not start.
 - `sphaira.zip` has the one for Switch 2 as `nx2/switch/sphaira/sphaira.nro` since 1.1.0. It goes to
   `/switch/sphaira/`, with the video plugin, as its own updater does it. `isSwitch2App` tells it from
   the one for Switch 1, which counts as not installed.
-- The switch in its row copies it to `/hbmenu.nro`, or puts hbmenu back (`sphairaSetMenu`). The owner
-  found Sphaira's own setting for this, "Replace hbmenu on exit", too hidden. Both put hbmenu aside as
+- The switch in its row copies it to `/hbmenu.nro`, or puts hbmenu back (`sphairaSetMenu`). Sphaira's
+  own setting for this, "Replace hbmenu on exit", is hard to find. Both put hbmenu aside as
   `/switch/hbmenu.nro`. By its source, Sphaira as the menu updates `/hbmenu.nro` from
   `/switch/sphaira/` when that is newer, whatever that setting says.
-- **Do not write into Sphaira's files.** A build kept that setting in step, and the owner had it
-  removed, as they want a stable app: the setting is off by default, so nothing needs it. A user who
-  turned it on gets Sphaira back as the menu after opening it, as they asked it to do.
+- **Do not write into Sphaira's files.** A build kept that setting in step, and that was taken out,
+  as a change in Sphaira could break it: the setting is off by default, so nothing needs it. A user
+  who turned it on gets Sphaira back as the menu after opening it, as they asked it to do.
 - Without a menu that starts, no homebrew opens, not even this app. So the app asks before, only
   after the first installation and at the switch, and begins on "Not now" with a warning when Sphaira
   was never opened: it makes `/config/sphaira/themes` when it is. hbmenu must be there or put aside.
 - An update replaces both copies. Deleting it puts hbmenu back first. Restoring a backup never
   changes from one menu to the other.
-- On 2026-12-30 someone reported that it does not start with kaiHEN 1.0.0 (its issue 520). Its
-  developer said that it does after a hot reload, and asked about a fresh start. The real zip was not
-  tried here: the owner tests it.
+- Its issue 520 says that it does not start with kaiHEN 1.0.0. Its developer said that it does after
+  a hot reload, and asked about a fresh start. The real zip was not tried on a computer.
 
 ## SW2Transfer
 
-- `Rodpad/SW2Transfer`, the first app in the catalog, on 2026-12-30: the owner missed a way to move
-  files. It is a web page and FTP, only while it is open. It is GPL-3.0: copy none of its code. By its
-  source it changes nothing in the system. It was not run here.
-- It can install a background plugin itself. The owner wants that left to its own settings. By the
+- `Rodpad/SW2Transfer`, the first app in the catalog, for moving files. It is a web page and FTP,
+  only while it is open. It is GPL-3.0: copy none of its code. By its source it changes nothing in
+  the system.
+- It can install a background plugin itself. That is left to its own settings. By the
   source of 2.2.2 and kaiHEN 1.0.0, it looks for `/kaihen/plugins/sw2transfer.nso`, which kaiHEN
   moves into a folder: it then takes its plugin for not installed, and cannot delete it. The row of
   the plugin in this app can.
-- The owner used it on 2026-12-30 after the release of 3.2.0: uploads work in Chrome, but in Safari 27.2
-  they stop after 1 to 2 seconds. That is not from this app. macOS's figures (`nettop`) for the six stuck
-  connections: each sent one piece of 2 MB, got its answer, sent about 20 KB of the next one, and then
-  nothing, with no loss and with room at the console. The console closed them later, after 2 minutes by
-  its source. Why Safari stops is not known. Its own server and page, built for the Mac, work with
-  WebKit, but only without a real network between them.
-  The owner reported it as Rodpad/SW2Transfer issue 5, without these figures: they are here if its
-  developer asks. The catalog's text for it and the README say that uploads fail in Safari: take that
-  out once a release fixes it.
+- On a console, uploads work in Chrome, but in Safari 27.2 they stop after 1 to 2 seconds. That is
+  not from this app. macOS's figures (`nettop`) for the six stuck connections: each sent one piece
+  of 2 MB, got its answer, sent about 20 KB of the next one, and then nothing, with no loss and with
+  room at the console. The console closed them later, after 2 minutes by its source. Why Safari
+  stops is not known. Its own server and page, built for the Mac, work with WebKit, but only without
+  a real network between them. It is reported as Rodpad/SW2Transfer issue 5, without these figures:
+  they are here if its developer asks. The catalog's text for it and the README say that uploads
+  fail in Safari: take that out once a release fixes it.
 - `ItsNerisma/sw2-webfile-manager` was looked at first, and not taken: a plugin that is always on,
   without a password, two days old then, and it changes code of the FS process, as Home Tiles did.
   Sphaira has FTP and MTP too, in its menu under Network, both off at first.
 
 ## Discord Activity
 
-- `Pyro1992/switch2-discord-activity`, in the catalog since 2026-12-30 as the owner asked. Its first
-  release for Switch 2, v1.1.10-s2.2, is of 2026-12-29. The real zip was installed, recognized and
-  deleted on a computer, and the owner said on 2026-12-30 that 3.0.0 works on their console.
+- `Pyro1992/switch2-discord-activity`, the first plugin in the catalog. Its first
+  release for Switch 2 is v1.1.10-s2.2. The real zip was installed, recognized and deleted on a
+  computer.
 - Its README says that it looks up games in Nintendo's web store through 1.1.1.1 and 8.8.8.8, past
   90DNS, without data of the console or an account, and that it can upload a game's icon to a
   public site. That is why the entry has a warning.
@@ -289,25 +287,26 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 
 ## Home Tiles
 
-- 2.6.0 to 2.7.1 installed and updated `ItsNerisma/sw2-home-tiles`. The owner wanted that out on
-  2026-12-29: it is a plugin like any other now, `sw2-home-tiles` in the list, without a check of
-  the firmware or for SeedSwap. Do not add it again unasked. The old code and all that was found
+- 2.6.0 to 2.7.1 installed and updated `ItsNerisma/sw2-home-tiles`. 2.8.0 took that out: it
+  is a plugin like any other now, `sw2-home-tiles` in the list, without a check of the firmware or
+  for SeedSwap. Do not add it again. The old code and all that was found
   about it are in commit `b8e0184`.
 - Those versions left `home-tiles.txt` and `home-tiles-ids.txt` in `/config/kaihen-manager`. Nothing
   reads them now. The second one is a copy of the user's list of tiles, so the app does not delete it.
 - It and SeedSwap's plugin `seedswap-sig` change the same code in the FS process, so only the one that
   starts first works. That stays until the console restarts, also after one of them is stopped or
-  deleted. The owner's console had this.
+  deleted. This was seen on a console.
 
 ## The Info page
 
-- `loadInfo` in `source/main.c`, `drawInfo` in `source/ui.c`. The owner wanted it for Ultrahand and
-  the sources of kaiHEN, with only the latest release notes, and a QR code for everything else.
+- `loadInfo` in `source/main.c`, `drawInfo` in `source/ui.c`. It is for what
+  the app installs and for the sources of kaiHEN: only the latest release notes, and a QR code for
+  everything else.
 - libounce has functions for the console's own browser (`webPageCreate`). They are not used: nobody
   has tried them on Switch 2, and it is unknown what else that browser contacts.
 - The rows of the sources have two buttons since then, Choose and Info. Info is at the row's end
   there, and at the left of the buttons for `Known` plugins (`controlRect` in `source/ui.c`).
-- macOS's own scanner read the codes on the drawn screens, on 2026-12-29.
+- macOS's own scanner read the codes on the drawn screens.
 
 ## The update check beside the menu, and release notes
 
@@ -322,8 +321,8 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 - hbmenu takes the program's memory back at the exit. `endLook` waits up to 3 seconds, then
   closes the whole program instead, as a slow server can make it.
 - A failure of this check is never shown: the console may be offline on purpose.
-- `HTTP_BEFORE_ONLINE` in `source/http.h` ends every error of a console that may be offline: the
-  owner wants users to block Nintendo (90DNS or a private DNS) before they connect. IPv6 must be
+- `HTTP_BEFORE_ONLINE` in `source/http.h` ends every error of a console that may be offline: users
+  should block Nintendo (90DNS or a private DNS) before they connect. IPv6 must be
   off as 90DNS's guide says for Switch 2. On 2026-12-29 both of its servers resolved GitHub's
   names and blocked Nintendo's.
 - Each start costs two of the 60 questions per hour that GitHub allows an address.
@@ -337,7 +336,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   round ends. The colors are in `source/ui.h`. `UI_SELECTED` is darker than the logo's blue, so
   that white text on it is easy to read.
 - There are no picture files, and none are needed: `Icons` in `source/ui.c` has each icon as a few
-  lines and arcs, and `drawIcon` draws them at any size. The owner wants the app to stay small.
+  lines and arcs, and `drawIcon` draws them at any size. Keep the app small.
 - `uiMenuMove` and `MenuButtons` belong together: two buttons in each row, the first of them
   larger. The buttons have the order of the `Job_` names in `source/main.c`, and of `Icons`.
 - The names of forks and versions can be long. Use `drawTextBlock`, `drawShortened` or
@@ -356,10 +355,10 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   refuses a file whose own description has another version than the tag. It does not see
   drafts and prereleases.
 - Write what changed in its description, for users: the app shows it before the update.
-- Build what the owner only tests with `make VERSION=X.Y.Z-test`: any release counts as newer than
-  that. Their test builds of 3.1.0 were called 3.1.0, so the app did not offer them the release.
+- Make builds that are only for testing with `make VERSION=X.Y.Z-test`: any release counts as newer
+  than that. A test build with the plain number is never offered the release.
 - GitHub's API can go on naming the previous release for about a minute after you publish.
-- Ask the owner before you publish one: every copy of the app then offers it.
+- Publish one only after a clear yes: every copy of the app then offers it.
 - `managerInstall` renames the old file to `kaihen-manager-old.nro`, then the new one into
   its place, and deletes the old one. After a power cut in between, hbmenu can open that.
 - The app replaces the file that it was opened from (`argv[0]`), else the one in `/switch`.
@@ -367,8 +366,7 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 
 ## The blacklist
 
-- It replaced a check of whether nintendo.com can be reached (versions 1.2.0 to 1.3.0), as the
-  owner asked. The owner also chose the four games.
+- It replaced a check of whether nintendo.com can be reached (versions 1.2.0 to 1.3.0).
 - **Only ever read the lists.** Writing them may get a console banned.
 - `blacklistRead` has all decisions and no console calls: the host test covers it.
   `blacklistCheck` reads the console's two lists, its firmware, and the version in use:
@@ -423,72 +421,47 @@ On macOS the two fonts are `Arial.ttf` and `Arial Unicode.ttf` in
 `/System/Library/Fonts/Supplemental`. The script gives circled letters the console's codes for
 the button symbols. The texts of `source/main.c` are copied into the example data: change both.
 
-**The console's font seems to be wider than Arial.** The owner saw a text run into the button
+**The console's font seems to be wider than Arial.** On a console, a text ran into the button
 hints that fits in these pictures. So also draw the screens (`TEST screens TEXT_FONT SYMBOL_FONT`, in an
 empty folder) with a Japanese font, such as macOS's Hiragino Sans W4, whose `.ttc` in
 `/System/Library/Fonts` has a Japanese name. Look at `unread.ppm` too: it has the longest
 blacklist line. `drawFooter` and `drawBlacklist` measure the space that they have.
 
-## Features that the owner decided on
-
-On 2026-12-29, before showing the app to others:
+## What this app leaves out
 
 - No problem report and no log for now. Questions about kaiHEN belong to its own developers, and
-  the owner handles what people report about this app, in the repository's Issues, which are on
-  since then. The README says where to ask. Add logs when such reports need them.
-- Mods for games (`/kaihen/contents`) do not belong in this app. The owner thinks of another app
-  for that.
-- Suggested, and neither wanted nor refused yet: a check and repair of kaiHEN's files.
-  Updates of plugins came with the catalog; repositories that the user adds did not.
-- Homebrew apps in the catalog: a few that people need, since 3.2.0. This is no store: hpak, which
-  comes with kaiHEN, and Brewstore, which Sphaira shows, have them all, and KaiMods manages mods.
-- A screen for `kaihen.ini`: not now, as few people change these settings.
+  problems with this app to the repository's Issues. The README says where to ask. Add logs when
+  such reports need them.
+- Mods for games (`/kaihen/contents`) do not belong in this app. KaiMods manages them.
+- The catalog has a few homebrew apps that people need. It is no store: hpak, which comes with
+  kaiHEN, and Brewstore, which Sphaira shows, have them all.
+- A screen for `kaihen.ini`: few people change these settings.
+- Not decided: a check and repair of kaiHEN's files, and plugins from repositories that the user
+  adds.
 
 ## State
 
-- The repository is public since 2026-12-29. Its owner made it for their own use.
-- The host test passes on macOS with a made-up kaiHEN zip, also with AddressSanitizer. The
-  release lists were also checked against the three real sources.
-- It builds without warnings with ounce-devkit in Docker (devkitA64 GCC 16.2.0, libounce
-  20261127), on 2026-12-29. Upstream's source built the same way has the same section
-  sizes as its released NRO.
-- The owner tested the app on their Switch 2. After the release of 2.8.0, on 2026-12-29, they said
-  that they "tested all", when asked about installing 1.0.0, restoring a backup and the buttons of
-  plugins. They gave no details, such as which autoloader starts 1.0.0, or whether they changed from
-  one fork to another. `source/main.c` is not in the host test, so ask the owner about a function
-  before you rely on it, and after each change there.
-- The owner has updated this app many times, as they said on 2026-12-29, and does not need a test
-  of updating from older versions before a release. `test.sh` still covers `source/manager.c`.
-- Released, all on 2026-12-29: 1.4.0, 1.5.0, 2.0.0, 2.1.0 (plugins), 2.2.0 (their buttons), 2.3.0
-  (their versions), 2.4.0 (Ultrahand), 2.4.1, 2.5.0 (Info page), 2.6.0 (Home Tiles), 2.7.0 (hbmenu,
-  finds 1.0.0), 2.7.1 (installs 1.0.0) and 2.8.0 (looks into zips, Home Tiles is out). 2.6.1 and
-  2.7.2 never were, but the owner had builds of them. `git log` says what each one changed.
-- 3.0.0 has the catalog, and was released on 2026-12-30. The owner had a build of it that was called
-  2.9.0, which never was released. They then said that it works on their console.
-- 3.0.1 has the catalog's plugins at the top of the list and the right words about autoloaders. It
-  was released on 2026-12-30.
-- 3.0.2 keeps three backups instead of five, and X deletes a zip in the list of zips, as in that of
-  backups, which the owner missed. It was released on 2026-12-30.
-- 3.1.0 installs Sphaira, and makes it the homebrew menu with a switch. It was released on
-  2026-12-30. The owner had builds of it to test, and asked for the release without saying how the
-  test went: ask before you rely on it.
-- 3.2.0 installs apps of the catalog, with SW2Transfer as the first, and shows the list in two parts.
-  It was released on 2026-12-30. The owner had builds of it to test, and asked for the release
-  without saying how the test went: ask before you rely on it.
-- 3.2.1 exits with + from every screen, as the owner asked on 2026-12-30, but not while the worker
-  thread runs, as it may be replacing files. After a reload that leads to the HOME Menu, as the
-  button there does. It is not released yet: the owner has a build to test, called 3.2.1-test.
-- On a computer, the real zips of 20261219.1 and 1.0.0 were installed over each other and went back,
-  and GitHub's real lists of all three sources and of Ultrahand were read correctly. The host test
-  itself only has made-up files.
-- The host test uses made-up blacklists; two real ones that a user of blacklist-tool published
-  were read correctly on 2026-12-29.
-- **Keep the READMEs short.** The owner found them too verbose on 2026-12-30, and they were cut to a
-  quarter. Say what a user needs, once; how and why belongs here.
-- The README begins with the owner's disclaimer: beta, own risk, not affiliated with kaiHEN. Keep
-  it there. It says that the app was tried on one console only: change that when it is no longer
-  true.
-- The logo is this project's own, chosen by the owner: a K with an arrow. `icon.svg` is the
-  original, for the README too, and `icon.jpg` is what the NRO carries. After a change, draw
-  the SVG at 256x256 and save it as a baseline JPEG without metadata.
-- There is no CI. The first release is 1.4.0, of 2026-12-29.
+- The latest release is 3.2.0. 3.2.1 is not released yet: a build called 3.2.1-test is being tried.
+- 3.2.1 exits with + from every screen, but not while the worker thread runs, as it may be replacing
+  files. After a reload that leads to the HOME Menu, as the button there does.
+- `git log` and the release notes say what each version changed. 2.6.1, 2.7.2 and 2.9.0 were only
+  test builds.
+- `source/main.c` is not in the host test, so try each change there on a console. 2.8.0 and 3.0.0
+  were tried on one Switch 2, but no list of what was tried exists. Of the later versions, only the
+  installation of SW2Transfer is known to work there.
+- The app's own update is used on a console all the time: a release needs no test of updating from
+  older versions. `test.sh` still covers `source/manager.c`.
+- The host test passes on macOS with a made-up kaiHEN zip, also with AddressSanitizer. It only has
+  made-up files and blacklists.
+- On a computer, the real zips of 20261219.1 and 1.0.0 were installed over each other and went back.
+  GitHub's real lists of all three sources and of Ultrahand, and two real blacklists that a user of
+  blacklist-tool published, were read correctly.
+- It builds without warnings with ounce-devkit in Docker (devkitA64 GCC 16.2.0, libounce 20261127).
+  Upstream's source built the same way has the same section sizes as its released NRO.
+- **Keep the READMEs short.** Say what a user needs, once; how and why belongs here.
+- The README begins with a disclaimer: beta, own risk, not affiliated with kaiHEN. Keep it there. It
+  says that the app was tried on one console only: change that when it is no longer true.
+- The logo is this project's own: a K with an arrow. `icon.svg` is the original, for the README too,
+  and `icon.jpg` is what the NRO carries. After a change, draw the SVG at 256x256 and save it as a
+  baseline JPEG without metadata.
+- There is no CI.
