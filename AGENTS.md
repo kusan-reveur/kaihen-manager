@@ -250,7 +250,7 @@ Write decisions and their reasons here, not who asked for them or when.
   kaiHEN 20261201.1 as the latest, as it looks for `kaiHEN-VERSION.zip` and that of 1.0.0 has another
   name. Its "kaiHEN" goes back to that version without a backup. Its "kaiHEN shared libraries" also
   replace `system.json`, so this app then takes 20261201.1 for the installed version. Installing the
-  right kaiHEN again here corrects both.
+  right kaiHEN again here corrects both. Reported as HerXayah/brewstore-repo#45.
 - Its issue 520 says that it does not start with kaiHEN 1.0.0. Its developer said that it does after
   a hot reload, and asked about a fresh start. The real zip was not tried on a computer.
 
