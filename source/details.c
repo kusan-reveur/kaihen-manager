@@ -31,8 +31,8 @@ static void describePlace(Known known, bool installed, bool only_menu, Details* 
     UiFact* fact = addFact(details, only_menu ? "Its app is missing" :
                            installed ? "Installed at" : "Not installed");
     if (only_menu) {
-        snprintf(fact->text, sizeof(fact->text), "Only its copy that is your homebrew menu is "
-                 "there, /" HBMENU_FILE ". Install puts the app back");
+        snprintf(fact->text, sizeof(fact->text), "Only the menu is left, /" HBMENU_FILE
+                 ". Install puts the app back");
         return;
     }
     if (plugin->app) knownProgram(known, path, sizeof(path));
@@ -67,15 +67,13 @@ void detailsFill(Known known, Details* details) {
     // First, as it is the selected one: a press too much changes nothing then.
     UiRow* row = &details->rows[details->row_count];
     snprintf(row->title, sizeof(row->title), "Release notes");
-    snprintf(row->text, sizeof(row->text), "Of the latest release, and a QR code for its page on "
-             "GitHub");
+    snprintf(row->text, sizeof(row->text), "And a QR code for its GitHub page");
     snprintf(row->note, sizeof(row->note), "Open");
     details->what[details->row_count++] = Detail_Notes;
     if (known != KNOWN_SPHAIRA || (!menu && !installed)) return;
     row = &details->rows[details->row_count];
     snprintf(row->title, sizeof(row->title), "Homebrew menu");
-    snprintf(row->text, sizeof(row->text), menu ? "Sphaira opens in place of hbmenu"
-             : "hbmenu opens. With this on, Sphaira opens in its place");
+    snprintf(row->text, sizeof(row->text), "Open Sphaira in place of hbmenu");
     row->toggles = true;
     row->on = menu;
     details->what[details->row_count++] = Detail_Menu;

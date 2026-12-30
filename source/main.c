@@ -792,10 +792,10 @@ static void checkForKnown(void) {
                  plugin->title, g_known_release.version);
         char what[160];
         snprintf(what, sizeof(what), "%s, by %s.", plugin->about, plugin->author);
-        snprintf(text, sizeof(text), "%s %.1f MB%s.%s%s%s%s%s", update ? plugin->stays : what,
+        snprintf(text, sizeof(text), "%s %.1f MB%s.%s%s", update ? plugin->stays : what,
                  (double)g_known_release.file.size / 1e6,
-                 g_known_release.prerelease ? ", a prerelease" : "", *warning ? "\n" : "", warning,
-                 *plugin->hint ? "\n" : "", plugin->hint, *plugin->hint ? "." : "");
+                 g_known_release.prerelease ? ", a prerelease" : "", *warning ? "\n" : "",
+                 warning);
         mutexLock(&g_lock);
         g_worker.careful = !fits;
         mutexUnlock(&g_lock);
@@ -805,8 +805,10 @@ static void checkForKnown(void) {
     case UpdateResult_Current:
         snprintf(title, sizeof(title), "%s is up to date", plugin->title);
         knownInstalled(g_known, installed);
-        snprintf(text, sizeof(text), "You have %s. The newest for Switch 2 is %s.\n%s%s", installed,
-                 g_known_release.version, plugin->use, *plugin->use ? "." : "");
+        snprintf(text, sizeof(text), "The latest version is %s.", g_known_release.version);
+        if (strcmp(installed, g_known_release.version))
+            snprintf(text, sizeof(text), "You have %s. The latest release is %s.", installed,
+                     g_known_release.version);
         finish(true, false, title, text);
         break;
     default:
@@ -850,10 +852,10 @@ static void loadInfo(void) {
 /// can open this app either.
 static const char* menuAdvice(void) {
     return sphairaWasOpened()
-        ? "It then opens in place of hbmenu. You can go back with the switch in its row."
-        : "It then opens in place of hbmenu. You can go back with the switch in its row.\n"
-          "You have not opened it yet. Try it in hbmenu first: if it does not start on your "
-          "console, you need a computer to get hbmenu back.";
+        ? "It opens in place of hbmenu. Its switch brings hbmenu back."
+        : "It opens in place of hbmenu. Its switch brings hbmenu back.\n"
+          "You have not opened it yet. Try it first: if it does not start, you need a computer to "
+          "get hbmenu back.";
 }
 
 static void switchMenu(void) {
@@ -862,8 +864,7 @@ static void switchMenu(void) {
     if (!sphairaSetMenu(g_sphaira_menu, showProgress, lockHome, text, sizeof(text)))
         finish(false, false, "The menu was not changed", text);
     else if (g_sphaira_menu)
-        finish(true, false, "Sphaira is your homebrew menu", "It opens when you close this app.\n"
-               "To go back to hbmenu, use the switch in its row.");
+        finish(true, false, "Sphaira is your homebrew menu", "");
     else
         offer(Job_SwitchMenu, List_Plugins, "", "");
 }
@@ -879,7 +880,7 @@ static void installKnown(void) {
     }
     snprintf(title, sizeof(title), "%s %s was installed", plugin->title, g_known_release.version);
     if (plugin->app && (g_known != KNOWN_SPHAIRA || update || sphairaIsMenu())) {
-        snprintf(text, sizeof(text), "%s.", plugin->use);
+        snprintf(text, sizeof(text), "%s%s", plugin->use, *plugin->use ? "." : "");
         finish(true, false, title, text);
         return;
     }
@@ -901,7 +902,7 @@ static void installKnown(void) {
         return;
     }
     if (!runs && update) {
-        finish(true, false, title, "It does not run now. Choose Start in its row to use it.");
+        finish(true, false, title, "It does not run now.");
         return;
     }
     HenPluginActionStatus status;
@@ -1190,8 +1191,8 @@ static void fillKnown(UiRow* rows, unsigned at, Known known, bool installed, con
     UiRow* row = &rows[at];
     snprintf(row->title, sizeof(row->title), "%s", plugin->title);
     snprintf(row->note, sizeof(row->note), "%s", version);
-    snprintf(row->text, sizeof(row->text), "%s", installed ? plugin->hint :
-             known == KNOWN_SPHAIRA && sphairaIsMenu() ? "It is your menu, but its app is missing"
+    snprintf(row->text, sizeof(row->text), "%s", installed ? plugin->line :
+             known == KNOWN_SPHAIRA && sphairaIsMenu() ? "Your homebrew menu. Its app is missing"
              : plugin->about);
     snprintf(row->button, sizeof(row->button), installed ? "Update" : "Install");
     row->controls = 1u << UiControl_Info | 1u << UiControl_Update;
@@ -1260,8 +1261,7 @@ static const char* pluginsFooter(const UiRow* rows, unsigned count) {
     else if (updates == 1) strcpy(news, "1 update is available. ");
     else if (updates) snprintf(news, sizeof(news), "%u updates are available. ", updates);
     else if (g_answered && !g_unanswered) strcpy(news, "No updates. ");
-    snprintf(text, sizeof(text), "%sPut other plugins into " PLUGINS_FOLDER " on the SD card.",
-             news);
+    snprintf(text, sizeof(text), "%sOther plugins go into " PLUGINS_FOLDER, news);
     return text;
 }
 
@@ -1496,8 +1496,7 @@ static void askAboutPlugin(UiView* view) {
              pluginRuns(state) ? "It is stopped first.\n" : state == HenPluginState_Stopped ||
              g_plugin.for_games || !g_plugin.complete
              ? "" : "If it runs now, it does so until the console restarts.\n",
-             g_plugin_known >= 0 ? "You can install it again here."
-             : "It cannot be brought back, and is in no backup.");
+             g_plugin_known >= 0 ? "" : "It cannot be brought back, and is in no backup.");
     view->title = title;
     view->text = text;
     view->button = "Delete";

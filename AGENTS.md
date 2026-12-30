@@ -413,6 +413,10 @@ Write decisions and their reasons here, not who asked for them or when.
 
 ## The look
 
+- Texts are short. A row says what the thing is, or what nobody can guess, such as Ultrahand's
+  buttons: never how to open an app or hbmenu, which the user has just done. What to do after an
+  installation (`KnownPlugin.use`, the catalog's `after`) shows once, when it is done. Versions before
+  3.4.0 have it in the row too. Warnings stay, as short as they can be.
 - It follows the logo: its night sky as the background, white, its blue, and thick lines with
   round ends. The colors are in `source/ui.h`. `UI_SELECTED` is darker than the logo's blue, so
   that white text on it is easy to read.

@@ -1388,7 +1388,7 @@ unzip -p $sp/1.1.7.sphaira.zip nx2/switch/sphaira/sphaira.nro | cmp - $app
 cmp menu-before sd/hbmenu.nro
 echo "ok: the one for Switch 2, and leaves hbmenu alone"
 run "knows which file to open" 'sd/switch/sphaira/sphaira.nro there' known switch/sphaira program
-run "says how to make it the menu" 'The switch makes it your homebrew menu | Open it in hbmenu, or' known switch/sphaira texts
+run "says what it is" 'A homebrew menu with a file manager |  | The app. Your settings' known switch/sphaira texts
 sphaira "is up to date" 'has 1.1.7 result 1 version 1.1.7'
 echo mine > sd/config/sphaira/config.ini
 echo mine > sd/switch/sphaira/mine
@@ -1414,7 +1414,7 @@ run "is not the menu yet" 'other locked 0 error ""' menu which
 details() {
     run "$1" "$2" known "$3" details
 }
-details "shows where it is" 'About: A homebrew menu with a file manager, by ITotalJustice and NaGaa95~Version: 1.1.10~Installed at: /switch/sphaira/sphaira.nro~[Release notes: Of the latest release, and a QR code for its page on GitHub] notes~[Homebrew menu: hbmenu opens. With this on, Sphaira opens in its place, off] menu~' switch/sphaira
+details "shows where it is" 'About: A homebrew menu with a file manager, by ITotalJustice and NaGaa95~Version: 1.1.10~Installed at: /switch/sphaira/sphaira.nro~[Release notes: And a QR code for its GitHub page] notes~[Homebrew menu: Open Sphaira in place of hbmenu, off] menu~' switch/sphaira
 run "becomes the menu" 'changed sphaira locked 1 error ""' menu on
 cmp $app sd/hbmenu.nro
 cmp menu-before sd/switch/hbmenu.nro
@@ -1424,11 +1424,11 @@ echo "ok: and makes no settings for it"
 mkdir -p sd/config/sphaira/themes
 echo mine > $settings
 run "knows that it was opened" 'sphaira opened locked 0' menu which
-details "shows that it is the menu" 'Version: 1.1.10~Installed at: /switch/sphaira/sphaira.nro~[Release notes: Of the latest release, and a QR code for its page on GitHub] notes~[Homebrew menu: Sphaira opens in place of hbmenu, on] menu~' switch/sphaira
+details "shows that it is the menu" 'Version: 1.1.10~Installed at: /switch/sphaira/sphaira.nro~[Release notes: And a QR code for its GitHub page] notes~[Homebrew menu: Open Sphaira in place of hbmenu, on] menu~' switch/sphaira
 mv $app app-aside
-details "and when only that is there" 'NaGaa95~Its app is missing: Only its copy that is your homebrew menu is there, /hbmenu.nro. Install puts the app back~[Release notes: Of the latest release, and a QR code for its page on GitHub] notes~[Homebrew menu: Sphaira opens in place of hbmenu, on] menu~' switch/sphaira
+details "and when only that is there" 'NaGaa95~Its app is missing: Only the menu is left, /hbmenu.nro. Install puts the app back~[Release notes: And a QR code for its GitHub page] notes~[Homebrew menu: Open Sphaira in place of hbmenu, on] menu~' switch/sphaira
 mv app-aside $app
-run "knows that it is the menu" 'It is your homebrew menu | It is your homebrew menu | The app. hbmenu is' known switch/sphaira texts
+run "knows that it is the menu" 'Your homebrew menu |  | The app. hbmenu is' known switch/sphaira texts
 rm $sp/1.1.10.sphaira.zip
 make_sphaira zip $sp/1.1.11.sphaira.zip 1.1.11
 sphaira "updates the menu too" 'has 1.1.10 result 3 version 1.1.11 numbered 1 now has 1.1.11' install
@@ -1455,7 +1455,7 @@ run "deletes it" deleted known switch/sphaira delete
 cmp menu-before sd/hbmenu.nro
 [ "$(cat $settings) $(cat sd/switch/sphaira/mine)" = "mine mine" ]
 echo "ok: but nothing of the user's"
-details "shows where it would be" 'NaGaa95~Not installed: It goes to /switch/sphaira/sphaira.nro~[Release notes: Of the latest release, and a QR code for its page on GitHub] notes~' switch/sphaira
+details "shows where it would be" 'NaGaa95~Not installed: It goes to /switch/sphaira/sphaira.nro~[Release notes: And a QR code for its GitHub page] notes~' switch/sphaira
 run "cannot be the menu then" 'not changed other opened locked 0 error "Sphaira is not installed' menu on
 rm sd/switch/sphaira/mine
 sphaira "installs it again" 'none  result 3' install
@@ -1668,7 +1668,7 @@ rm -r "$plugins/good"
 details "and those of one in /switch" '~Not installed: It goes to /switch/Tool-S2.nro~Of Tool: Do this~[Release notes: ' switch/Tool-S2.nro
 result=$(./test known switch/plain details | tr '~' '\n' | grep -c .)
 [ "$result" = 9 ] || { echo "FAILED: $result lines"; exit 1; }
-details "and no more than fit" 'Tip: Do this~[Release notes: Of the latest release, and a QR code for its page on GitHub] notes~' switch/plain
+details "and no more than fit" 'Tip: Do this~[Release notes: And a QR code for its GitHub page] notes~' switch/plain
 cp catalog.apps $folder/catalog.json
 catalog "gets a list without tips" 'known new plugins 4 sources 0' $server_url
 good=release/Someone/good
@@ -1699,9 +1699,9 @@ app "installs an app" 'none  result 3 version 2.2.9 numbered 1 now has 2.2.9 loc
 cmp $good/good-v2.2.9.nro $app
 [ "$(find sd/switch/good | wc -l)" -eq 2 ] && [ ! -e sd/kaihen/kaihen-manager ]
 app "is up to date" 'has 2.2.9 result 1 version 2.2.9'
-run "says how to use it" 'Open it | Open it | The app. Its settings' known switch/good texts
+run "says what it does, and what to do then" 'Does good | Open it | The app. Its settings' known switch/good texts
 run "knows which file of it to open" 'sd/switch/good/good.nro there' known switch/good program
-run "also without a text for it" ' | Open it in your homebrew menu | The app.' known switch/plain texts
+run "also without a text for it" 'a |  | The app.' known switch/plain texts
 echo mine > sd/switch/good/settings.json
 sleep 1
 good_app v2.2.10 2.2.10 2

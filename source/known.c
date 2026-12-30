@@ -18,24 +18,21 @@ static KnownPlugin g_plugins[MAX_KNOWN] = {
      // "Ounce" is Switch 2. The others are for Switch 1.
      .file = "sdout-ounce.zip",
      .about = "A popular menu that opens over any game",
-     .hint = "To open it: " ULTRAHAND_OPEN,
-     .use = "To open it: " ULTRAHAND_OPEN " for half a second", .warning = "",
+     .line = "Open: " ULTRAHAND_OPEN, .use = "Open: " ULTRAHAND_OPEN, .warning = "",
      .stays = "Your settings and packages stay.",
      .remove = "Its menu and its plugin " ULTRAHAND_PLUGIN ". Your settings, packages and other "
                "overlays stay."},
     [KNOWN_SPHAIRA] = {.title = "Sphaira", .repository = "NaGaa95/sphaira",
      .plugin = "switch/sphaira", .app = true, .author = "ITotalJustice and NaGaa95",
-     .file = "sphaira.zip", .about = "A homebrew menu with a file manager", .warning = "",
+     .file = "sphaira.zip", .about = "A homebrew menu with a file manager", .use = "",
+     .warning = "",
      .stays = "Your settings stay."}};
 
 static void describeSphaira(void) {
     char version[KNOWN_VERSION_SIZE];
     KnownPlugin* plugin = &g_plugins[KNOWN_SPHAIRA];
     const bool installed = sphairaInstalled(version), menu = sphairaIsMenu();
-    plugin->hint = !installed ? "" : menu ? "It is your homebrew menu"
-        : "The switch makes it your homebrew menu";
-    plugin->use = menu ? "It is your homebrew menu"
-        : "Open it in hbmenu, or make it your homebrew menu with the switch in its row";
+    plugin->line = menu ? "Your homebrew menu" : plugin->about;
     plugin->remove = installed && menu ? "The app. hbmenu is your menu again then. Your settings "
         "stay." : "The app. Your settings stay.";
 }
@@ -48,13 +45,12 @@ unsigned knownLoad(void) {
         g_plugins[KNOWN_LISTED + i] = (KnownPlugin){
             .title = plugin->name, .repository = plugin->repository, .plugin = plugin->plugin,
             .author = plugin->author, .file = plugin->file, .about = plugin->about,
-            .hint = plugin->after, .use = plugin->after, .warning = plugin->warning,
+            .line = plugin->about, .use = plugin->after, .warning = plugin->warning,
             .stays = "It replaces only the plugin's own files.", .remove = LISTED_REMOVE,
             .listed = plugin};
         if (!plugin->app) continue;
         KnownPlugin* app = &g_plugins[KNOWN_LISTED + i];
         app->app = true;
-        if (!app->use[0]) app->use = "Open it in your homebrew menu";
         app->stays = "Its settings stay.";
         app->remove = "The app. Its settings and other files stay.";
     }

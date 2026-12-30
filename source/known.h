@@ -34,8 +34,8 @@ typedef struct {
     const char* author;
     const char* file;    ///< Of a release. One * stands for any text.
     const char* about;   ///< What it is. Without a period, as the next one.
-    const char* hint;    ///< How to use it, or empty.
-    const char* use;     ///< The same once it runs, or empty.
+    const char* line;    ///< For its row once it is installed: what nobody knows, or about.
+    const char* use;     ///< What to do after the installation, or empty.
     const char* warning; ///< Or empty.
     const char* stays;   ///< What an update leaves as it is.
     const char* remove;  ///< What is deleted, and what is not.

@@ -229,7 +229,7 @@ int main(int argc, char** argv) {
         }
         if (!strcmp(argv[3], "texts")) {
             const KnownPlugin* plugin = knownPlugin(known);
-            printf("%s | %s | %s\n", plugin->hint, plugin->use, plugin->remove);
+            printf("%s | %s | %s\n", plugin->line, plugin->use, plugin->remove);
             return 0;
         }
         char old[KNOWN_VERSION_SIZE], installed[KNOWN_VERSION_SIZE], error[512] = "";
@@ -585,15 +585,15 @@ int main(int argc, char** argv) {
 #define RUN 1u << UiControl_Run
 #define RESTART 1u << UiControl_Restart
         static const UiRow plugins[10] = {
-            {"Sphaira", "", "1.1.7", "The switch makes it your homebrew menu",
+            {"Sphaira", "", "1.1.7", "A homebrew menu with a file manager",
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN), "Update", .opens = true},
-            {"SW2Transfer", "", "2.2.2", "Open it for the address. Uploads fail in Safari",
+            {"SW2Transfer", "", "2.2.2", "File transfer with your web browser",
              1u << UiControl_Info | 1u << UiControl_Update | RUN | 1u << UiControl_Delete, "Update",
              .opens = true},
-            {"Ultrahand", "Running", "2.7.0", "To open it: " ULTRAHAND_OPEN,
+            {"Ultrahand", "Running", "2.7.0", "Open: " ULTRAHAND_OPEN,
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update", .runs = true, .on = true},
             {"Discord Activity", "Running", "1.1.10-s2.2",
-             "Open Discord Activity in hbmenu to log in",
+             "Shows your game as your Discord status",
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update",
              .runs = true, .on = true},
             {"edizon-overlay", "", "1.0.13", "0.6 MB", PLUGIN(RUN), .section = "Other plugins"},
@@ -611,11 +611,11 @@ int main(int argc, char** argv) {
         writeScreen("plugins.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
             .blacklist = &blocked, .row_count = 5, .title = "Apps and plugins managed by KaiHEN Manager", .selected = 2,
             .control = UiControl_Restart,
-            .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
+            .footer = "Other plugins go into " PLUGINS_FOLDER});
         writeScreen("plugins2.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
             .blacklist = &blocked, .row_count = 10, .title = "Apps and plugins managed by KaiHEN Manager", .selected = 8, .first_row = 5,
             .control = UiControl_Delete, .hint = "Please wait.",
-            .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
+            .footer = "Other plugins go into " PLUGINS_FOLDER});
         static UiRow updates[5];
         memcpy(updates, plugins, sizeof(updates));
         updates[0].update = updates[2].update = true;
@@ -624,11 +624,11 @@ int main(int argc, char** argv) {
         writeScreen("updates.ppm", (UiView){.screen = UiScreen_List, .rows = updates,
             .blacklist = &blocked, .row_count = 5, .title = "Apps and plugins managed by KaiHEN Manager",
             .control = UiControl_Info,
-            .footer = "2 updates are available. Put other plugins into " PLUGINS_FOLDER " on the SD card."});
+            .footer = "2 updates are available. Other plugins go into " PLUGINS_FOLDER});
         writeScreen("updates2.ppm", (UiView){.screen = UiScreen_List, .rows = updates,
             .blacklist = &blocked, .row_count = 5, .title = "Apps and plugins managed by KaiHEN Manager",
             .selected = 2, .control = UiControl_Update,
-            .footer = "Checking for updates. Put other plugins into " PLUGINS_FOLDER " on the SD card."});
+            .footer = "Checking for updates. Other plugins go into " PLUGINS_FOLDER});
         static UiRow others[5] = {{"Sphaira", "", "", "",
              1u << UiControl_Info | 1u << UiControl_Update, "Install"},
             {"SW2Transfer", "", "", "File transfer with your web browser",
@@ -642,10 +642,10 @@ int main(int argc, char** argv) {
         writeScreen("plugins4.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
             .blacklist = &blocked, .row_count = 10, .title = "Apps and plugins managed by KaiHEN Manager",
             .selected = 7, .first_row = 3, .control = UiControl_Run,
-            .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
+            .footer = "Other plugins go into " PLUGINS_FOLDER});
         writeScreen("plugins3.ppm", (UiView){.screen = UiScreen_List, .rows = others,
             .blacklist = &blocked, .row_count = 5, .title = "Apps and plugins managed by KaiHEN Manager", .selected = 0,
-            .control = UiControl_Update, .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
+            .control = UiControl_Update, .footer = "Other plugins go into " PLUGINS_FOLDER});
         writeScreen("plugins_old.ppm", (UiView){.screen = UiScreen_Result, .button = "OK",
             .blacklist = &blocked, .title = "Plugins need a newer kaiHEN",
             .text = "The kaiHEN that runs now cannot start and stop them. These can: the official "
@@ -657,7 +657,7 @@ int main(int argc, char** argv) {
         writeScreen("ultrahand.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install Ultrahand 2.7.0?", .text = "A popular menu that opens over any "
             "game, by ppkantorski. 1.3 MB, a prerelease.\nIt is made for kaiHEN 1.0.0 or newer. You have "
-            "20261227.chlorine: it may not work.\nTo open it: " ULTRAHAND_OPEN ".",
+            "20261227.chlorine: it may not work.",
             .button = "Download and install", .other = "Not now", .selected = 1,
             .note_count = uiSetNotes(about)});
         static char other_notes[NOTES_SIZE];
@@ -667,38 +667,35 @@ int main(int argc, char** argv) {
             .title = "Install Discord Activity 1.1.10-s2.2?", .text = "Shows your game as your "
             "Discord status, by Pyro1992. 1.6 MB.\n"
             "It gets game names and icons from Nintendo's web store, also when your DNS blocks "
-            "Nintendo, and can upload icons to a public image site.\n"
-            "Open Discord Activity in hbmenu to log in.",
+            "Nintendo, and can upload icons to a public image site.",
             .button = "Download and install", .other = "Not now", .selected = 1,
             .note_count = uiSetNotes(other_notes)});
         writeScreen("transfer.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install SW2Transfer 2.2.2?", .text = "File transfer with your web browser, by "
-            "Rodpad. 22.4 MB.\nSet a password in it: until then, anyone on your network can change "
-            "and delete the files on your SD card while it is open.\n"
-            "Open it for the address. Uploads fail in Safari.",
+            "Rodpad. 22.4 MB.\nSet a password in it. Without one, anyone on your network can change "
+            "and delete the files on your SD card while it is open.",
             .button = "Download and install", .other = "Not now", .selected = 1,
             .note_count = uiSetNotes(other_notes)});
         writeScreen("civ.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
-            .title = "Install Civ-Autoloader 1.7.8-beta?", .text = "Only updates a Civ VII loader you have, by "
-            "SeanHeuc. 3.2 MB.\nIt cannot do a first installation. Check in the notes that the new loader supports your kaiHEN: "
-            "otherwise you may need a computer to start it again. Its page warns of a small risk of a brick. Open the app then to install the loader.\n"
-            "To install the loader: hold R on a game, open it.",
+            .title = "Install Civ-Autoloader 1.7.8-beta?", .text = "Updates your Civ VII loader, by "
+            "SeanHeuc. 3.2 MB.\nIt only updates a loader that you have: open the app to do it. First check in its notes that the new "
+            "loader supports your kaiHEN, or you may need a computer to start it again. Its page warns of a small risk of a brick.",
             .button = "Download and install", .other = "Not now", .selected = 1,
             .note_count = uiSetNotes(other_notes)});
         static const UiRow civ[1] = {{"Civ-Autoloader", "", "1.7.8 beta",
-             "To install the loader: hold R on a game, open it",
+             "Updates your Civ VII loader",
              1u << UiControl_Info | 1u << UiControl_Update | RUN | 1u << UiControl_Delete, "Update",
              .opens = true}};
         writeScreen("civ_row.ppm", (UiView){.screen = UiScreen_List, .rows = civ,
             .blacklist = &blocked, .row_count = 1, .title = "Apps and plugins managed by KaiHEN Manager",
             .control = UiControl_Run});
         static const UiRow info_rows[] = {
-            {.title = "Release notes", .text = "Of the latest release, and a QR code for its page on GitHub", .note = "Open"},
-            {.title = "Homebrew menu", .text = "Sphaira opens in place of hbmenu", .toggles = true, .on = true}};
+            {.title = "Release notes", .text = "And a QR code for its GitHub page", .note = "Open"},
+            {.title = "Homebrew menu", .text = "Open Sphaira in place of hbmenu", .toggles = true, .on = true}};
         static const UiRow info_off[] = {
-            {.title = "Release notes", .text = "Of the latest release, and a QR code for its page on GitHub", .note = "Open"},
-            {.title = "Homebrew menu", .text = "hbmenu opens. With this on, Sphaira opens in its place", .toggles = true}};
-        static const char nxlink[] = "On at first: it takes apps from a computer. To turn it off: press Y, Network, NXlink";
+            {.title = "Release notes", .text = "And a QR code for its GitHub page", .note = "Open"},
+            {.title = "Homebrew menu", .text = "Open Sphaira in place of hbmenu", .toggles = true}};
+        static const char nxlink[] = "Receives apps from a computer, on by default. Turn it off under Y, Network";
         static const UiFact info_sphaira[] = {
             {"About", "A homebrew menu with a file manager, by ITotalJustice and NaGaa95"},
             {"Version", "1.1.7"}, {"Installed at", "/switch/sphaira/sphaira.nro"}, {"NXlink", ""}};
@@ -708,22 +705,22 @@ int main(int argc, char** argv) {
         static UiFact menu_facts[3];
         menu_facts[0] = sphaira_facts[0];
         strcpy(menu_facts[1].title, "Its app is missing");
-        strcpy(menu_facts[1].text, "Only its copy that is your homebrew menu is there, /hbmenu.nro. Install puts the app back");
+        strcpy(menu_facts[1].text, "Only the menu is left, /hbmenu.nro. Install puts the app back");
         menu_facts[2] = sphaira_facts[3];
         static const UiFact info_civ[] = {
-            {"About", "Only updates a Civ VII loader you have, by SeanHeuc"},
+            {"About", "Updates your Civ VII loader, by SeanHeuc"},
             {"Version", "1.7.8 beta"}, {"Installed at", "/switch/Civ-Autoloader-S2.nro"},
-            {"Opening it", "Hold R on a game until hbmenu opens, then open Civ-Autoloader there"},
-            {"Before you install the loader", "Press Y in it for a backup of your save. Its page explains the small risk of a brick"}};
+            {"Before an update", "Press Y in it for a backup of your save. Its page explains the small risk of a brick"}};
         static const UiFact info_sw2[] = {
-            {"About", "Sends files to and from a web browser, by Rodpad"},
+            {"About", "File transfer with your web browser, by Rodpad"},
             {"Not installed", "It goes to /switch/sw2transfer/sw2transfer.nro"},
-            {"Password", "Set one before you use it: Password, on its main screen"},
-            {"Background plugin", "Not installed. Transfers also while the app is closed. To install it: Updates, then Install plugin"}};
+            {"Password", "None at first. Set one on its main screen"},
+            {"Safari", "Uploads fail in it. Use another browser"},
+            {"Background plugin", "Not installed. Transfers while the app is closed. Found under Updates"}};
         static const UiFact info_ultra[] = {
             {"About", "A popular menu that opens over any game, by ppkantorski"},
             {"Version", "2.7.0"}, {"Installed at", "/kaihen/plugins/nx-ovlloader and /switch/.overlays/ovlmenu.ovl"},
-            {"Buttons that open it", "ZL + ZR + Down, or hold the C button. To change them: Key Combo in its settings"}};
+            {"Open with", "ZL + ZR + Down, or hold C. Change it under Key Combo in its settings"}};
         // As many and as long as they can be.
         static UiFact info_most[UI_FACTS];
         for (unsigned i = 0; i < UI_FACTS; i++) {
@@ -737,14 +734,14 @@ int main(int argc, char** argv) {
         INFO("info_sphaira.ppm", "Sphaira", sphaira_facts, 4, info_rows, 2, 0);
         INFO("info_off.ppm", "Sphaira", sphaira_facts, 4, info_off, 2, 1);
         INFO("info_menu.ppm", "Sphaira", menu_facts, 3, info_rows, 2, 1);
-        INFO("info_civ.ppm", "Civ-Autoloader", info_civ, 5, info_rows, 1, 0);
-        INFO("info_sw2.ppm", "SW2Transfer", info_sw2, 4, info_rows, 1, 0);
+        INFO("info_civ.ppm", "Civ-Autoloader", info_civ, 4, info_rows, 1, 0);
+        INFO("info_sw2.ppm", "SW2Transfer", info_sw2, 5, info_rows, 1, 0);
         INFO("info_ultra.ppm", "Ultrahand", info_ultra, 4, info_rows, 1, 0);
         INFO("info_most.ppm", "Sphaira", info_most, UI_FACTS, info_rows, 2, 0);
 #undef INFO
         writeScreen("discord_delete.ppm", (UiView){.screen = UiScreen_Offer, .danger = true,
             .blacklist = &blocked, .title = "Delete Discord Activity?", .text = LISTED_REMOVE
-            "\nIt is stopped first.\nYou can install it again here.", .button = "Delete",
+            "\nIt is stopped first.", .button = "Delete",
             .other = "Cancel", .selected = 1});
         writeScreen("listed_refused.ppm", (UiView){.screen = UiScreen_Result, .button = "OK",
             .blacklist = &blocked, .title = "The installation failed", .text = "The release has a "
@@ -769,25 +766,22 @@ int main(int argc, char** argv) {
             .blacklist = &blocked, .title = "Sphaira 1.1.7 was installed",
             .button = "Make it my menu", .other = "Not now", .selected = 1,
             .text = "Make it your homebrew menu?\n"
-            "It then opens in place of hbmenu. You can go back with the switch in its row.\n"
-            "You have not opened it yet. Try it in hbmenu first: if it does not start on your "
-            "console, you need a computer to get hbmenu back."});
+            "It opens in place of hbmenu. Its switch brings hbmenu back.\n"
+            "You have not opened it yet. Try it first: if it does not start, you need a computer to "
+            "get hbmenu back."});
         writeScreen("sphaira_menu.ppm", (UiView){.screen = UiScreen_Result, .good = true,
             .blacklist = &blocked, .title = "Sphaira is your homebrew menu", .button = "OK",
-            .text = "It opens when you close this app.\n"
-            "To go back to hbmenu, use the switch in its row."});
+            .text = ""});
         writeScreen("sphaira_delete.ppm", (UiView){.screen = UiScreen_Offer, .danger = true,
             .blacklist = &blocked, .title = "Delete Sphaira?", .text = "The app. hbmenu is your "
-            "menu again then. Your settings stay.\nYou can install it again here.",
+            "menu again then. Your settings stay.",
             .button = "Delete", .other = "Cancel", .selected = 1});
         writeScreen("ultrahand_done.ppm", (UiView){.screen = UiScreen_Result, .good = true,
             .blacklist = &blocked, .title = "Ultrahand 2.7.0 was installed", .button = "OK",
-            .text = "It starts when the console has restarted and kaiHEN runs again.\n"
-            "Then open it: " ULTRAHAND_OPEN " for half a second."});
+            .text = "It runs now.\nOpen: " ULTRAHAND_OPEN "."});
         writeScreen("ultrahand_delete.ppm", (UiView){.screen = UiScreen_Offer, .danger = true,
             .blacklist = &blocked, .title = "Delete Ultrahand?", .text = "Its menu and its plugin "
-            "nx-ovlloader. Your settings, packages and other overlays stay.\nIt is stopped first.\n"
-            "You can install it again here.", .button = "Delete", .other = "Cancel",
+            "nx-ovlloader. Your settings, packages and other overlays stay.\nIt is stopped first.\n", .button = "Delete", .other = "Cancel",
             .selected = 1});
         writeScreen("plugin_delete.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Delete a-plugin-with-the-longest-name-that-kaihen-can-start-of-63-chars?",

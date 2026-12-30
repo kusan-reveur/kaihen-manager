@@ -9,7 +9,7 @@
 /// Below the SD card's root.
 #define ULTRAHAND_MENU "switch/.overlays/ovlmenu.ovl"
 /// How to open it, unless the user has changed that in its settings.
-#define ULTRAHAND_OPEN "ZL + ZR + Down, or hold the C button"
+#define ULTRAHAND_OPEN "ZL + ZR + Down, or hold C"
 
 /// Whether both parts are there, for Switch 2.
 bool ultrahandInstalled(char version[APP_VERSION_SIZE]);
