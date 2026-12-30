@@ -57,6 +57,7 @@ static const Rect FirstRow = {MARGIN, 160, FULL_WIDTH, 82};
 #define ROW_STEP 90
 #define SECTION_HEIGHT 44 ///< What a heading between two rows needs.
 #define SWITCH_WIDTH 66
+#define CHECK_SIZE 22 ///< Of the icon for the latest version.
 #define SWITCH_HEIGHT 34
 /// The facts above the rows: their titles, and what is on the right of these.
 #define FACT_TITLE_WIDTH 300
@@ -639,11 +640,12 @@ static void drawList(const UiView* view) {
         for (unsigned j = UiControl_Count; j-- > 0;)
             if (row->controls & 1u << j && controlRect(row, r, j).x < right)
                 right = controlRect(row, r, j).x;
-        const int mark = row->mark[0] ? (int)textWidth(row->mark, 19) + 28 : 0;
+        const int mark = row->mark[0] ? (int)textWidth(row->mark, 19) + 22 : 0;
         int note = row->controls && row->note[0] ? (int)textWidth(row->note, 20) + 1 : 0;
         if (note > 170) note = 170;
-        const int width = right - r.x - 28 - 20 - (mark ? mark + 18 : 0) - (note ? note + 12 : 0);
-        const int size = fittingSize(row->title, 28, 20, width);
+        const int width = right - r.x - 28 - 20 - (mark ? mark + 12 : 0) - (note ? note + 12 : 0) -
+            (row->latest ? CHECK_SIZE + 8 : 0);
+        const int size = fittingSize(row->title, 28, 18, width);
         int title = (int)textWidth(row->title, size);
         if (title > width) title = width;
         drawCard(r, selected);
@@ -655,10 +657,14 @@ static void drawList(const UiView* view) {
             drawShortened((float)(r.x + 28 + title + 12), r.y + 38, note, 20, soft, row->note);
             title += 12 + note;
         }
+        if (row->latest) {
+            drawIcon(r.x + 28 + title + 8, r.y + 20, CHECK_SIZE, Icon_Good, UI_GREEN, UI_GREEN);
+            title += 8 + CHECK_SIZE;
+        }
         if (mark) {
-            const Rect pill = {r.x + 28 + title + 18, r.y + 15, mark, 30};
+            const Rect pill = {r.x + 28 + title + 12, r.y + 15, mark, 30};
             fillRect(pill, 15, selected ? UI_WHITE : UI_GREEN, 44);
-            drawText((float)pill.x + 14, r.y + 37, 19, selected ? UI_WHITE : UI_GREEN, row->mark);
+            drawText((float)pill.x + 11, r.y + 37, 19, selected ? UI_WHITE : UI_GREEN, row->mark);
         }
         if (row->toggles) drawSwitch(right, r.y + (r.height - SWITCH_HEIGHT) / 2, row->on);
         else if (!row->controls) drawText((float)right, r.y + 37, 22, soft, row->note);

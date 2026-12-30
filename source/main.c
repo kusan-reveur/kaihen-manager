@@ -1140,8 +1140,6 @@ static UiRow g_rows[MAX_ROWS];
 static int g_row_known[MAX_ROWS];
 static const Plugin* g_row_plugins[MAX_ROWS];
 static int g_row_states[MAX_ROWS];
-/// How many of the installed ones that this app knows are asked about, and how many are not.
-static unsigned g_answered, g_unanswered;
 /// The plugin whose row was used last.
 static char g_list_plugin[PLUGIN_NAME_SIZE];
 /// The screen about g_known, which Info opens, and where the list was before.
@@ -1198,9 +1196,8 @@ static void fillKnown(UiRow* rows, unsigned at, Known known, bool installed, con
     row->controls = 1u << UiControl_Info | 1u << UiControl_Update;
     const char* latest = "";
     const UpdateResult result = latestResult(known, version, &latest);
-    if (installed && result == UpdateResult_Failed) g_unanswered++;
-    else if (installed) g_answered++;
     row->update = installed && result == UpdateResult_Available;
+    row->latest = installed && result == UpdateResult_Current;
     if (row->update) snprintf(row->text, sizeof(row->text), "%s is available", latest);
     if (installed && plugin->app) row->controls |= 1u << UiControl_Delete;
     row->opens = installed && plugin->app && envHasNextLoad();
@@ -1222,7 +1219,6 @@ static unsigned fillPlugins(UiRow* rows) {
     const unsigned known_count = knownLoad();
     unsigned count = 0;
     bool installed[MAX_KNOWN] = {false}; // In the rows' order.
-    g_answered = g_unanswered = 0;
     for (unsigned i = 0; i < 2 * known_count; i++) {
         const Known known = i % known_count;
         if (knownPlugin(known)->app != (i < known_count)) continue;
@@ -1260,7 +1256,6 @@ static const char* pluginsFooter(const UiRow* rows, unsigned count) {
     if (g_look_apps && isLooking()) strcpy(news, "Checking for updates. ");
     else if (updates == 1) strcpy(news, "1 update is available. ");
     else if (updates) snprintf(news, sizeof(news), "%u updates are available. ", updates);
-    else if (g_answered && !g_unanswered) strcpy(news, "No updates. ");
     snprintf(text, sizeof(text), "%sOther plugins go into " PLUGINS_FOLDER, news);
     return text;
 }

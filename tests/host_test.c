@@ -619,6 +619,7 @@ int main(int argc, char** argv) {
         static UiRow updates[5];
         memcpy(updates, plugins, sizeof(updates));
         updates[0].update = updates[2].update = true;
+        updates[1].latest = updates[3].latest = true;
         strcpy(updates[0].text, "1.1.10 is available");
         strcpy(updates[2].text, "2.7.1 is available");
         writeScreen("updates.ppm", (UiView){.screen = UiScreen_List, .rows = updates,

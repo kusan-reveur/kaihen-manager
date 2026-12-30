@@ -405,6 +405,8 @@ Write decisions and their reasons here, not who asked for them or when.
   answer are asked about when the list opens again, or once a job that has stopped the look is done.
 - `latestAsk` works on copies, because the screen's thread can load the catalog and the rows again
   meanwhile. It ends after two failures, so that an offline console does not wait for each.
+- A check beside the version says that it is the latest one, and none that this is not known: the
+  console is offline, or nothing says the installed version.
 - A row with an update keeps its buttons where they are: whoever presses one just then must not hit
   another. So the Update button stays without an update too, and asks again.
 - `notesRead` turns the Markdown into plain lines, with a mark before headings. `uiSetNotes`

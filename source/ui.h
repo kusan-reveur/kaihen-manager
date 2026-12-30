@@ -70,6 +70,7 @@ typedef struct {
     bool on;           ///< UiControl_Switch
     bool toggles;      ///< Without controls: it is a switch, which shows `on`, not the note.
     bool update;       ///< There is one: UiControl_Update stands out.
+    bool latest;       ///< There is none: a check after the note. Only with controls.
     const char* section; ///< The heading above it, when another part of the list begins, or null.
 } UiRow;
 
