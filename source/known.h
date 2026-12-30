@@ -22,7 +22,9 @@ typedef struct {
     char published[32]; ///< As GitHub writes it: 2026-12-19T02:19:29Z.
     GithubFile file;
     bool prerelease;
-    bool latest; ///< The newest that is not a prerelease, if there is one.
+    /// The newest without a known problem that is not a prerelease, if there is one.
+    bool latest;
+    char skipped[KNOWN_VERSION_SIZE]; ///< Of the latest: a newer one with a known problem, or empty.
     char notes[NOTES_SIZE];
 } KnownRelease;
 
@@ -55,9 +57,15 @@ void knownProgram(Known known, char* path, size_t size);
 /// Whether all that it needs is there. The version is empty when nothing says it.
 bool knownInstalled(Known known, char version[KNOWN_VERSION_SIZE]);
 
-/// Asks for the newest release with the file: a prerelease only when no other one has it. Only
-/// asks, and needs nothing that knownLoad changes. False when there is none: error says why.
-bool knownFind(const char* server, const char* repository, const char* file,
+/// Why the catalog says not to use this version, or null.
+const char* knownProblem(Known known, const char* version);
+/// The same for the installed one. Null when nothing is installed, or its version is not known.
+const char* knownInstalledProblem(Known known);
+
+/// Asks for the newest release with the file and without a known problem: a prerelease only when no
+/// other one has it. Only asks, and needs nothing that knownLoad changes. The title is that of
+/// KnownPlugin. False when there is none: error says why.
+bool knownFind(const char* server, const char* title, const char* repository, const char* file,
                KnownRelease* release, char* error, size_t error_size);
 /// All of the last releases with the file that can be for Switch 2, the newest first. Null when there
 /// is none: error says why. They stay until the next question about any app or plugin.
@@ -67,7 +75,9 @@ const KnownRelease* knownReleases(const char* server, Known known, UpdateProgres
 bool knownIsInstalled(Known known, const KnownRelease* release);
 /// Whether a release is newer than what is installed, or nothing is.
 bool knownIsNewer(Known known, const char* version, const char* published, const char* sha256);
-/// Both for one of them. Never UpdateResult_Installed.
+/// Whether to offer it: also an older one than an installed one with a known problem.
+bool knownIsBetter(Known known, const char* version, const char* published, const char* sha256);
+/// Finds one, and says whether to offer it. Never UpdateResult_Installed.
 UpdateResult knownCheck(const char* server, Known known, UpdateProgress progress,
                         KnownRelease* release, char* error, size_t error_size);
 

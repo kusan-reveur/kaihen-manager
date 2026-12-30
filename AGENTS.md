@@ -72,6 +72,10 @@ Write decisions and their reasons here, not who asked for them or when.
   `catalog.c` and in `check.py` the same.
 - The format is 1. A file with another number, or a damaged one, is ignored, and the old one stays.
   A change that this version cannot read needs a new file name, or old versions get no more news.
+- `avoid` in it has versions of apps and plugins that do not work, with the reason (`catalogProblem`). It is
+  not a list of what works with what: that would be too much to test, and soon wrong. Add a version only
+  when its problem was confirmed. Nothing has to be taken out again, as a newer release is offered by
+  itself. Versions of this app before 3.6.0 ignore it.
 - Without any catalog, `Forks` in `source/sources.c` has the two forks that were built in before.
 
 ## Sources and versions
@@ -90,7 +94,7 @@ Write decisions and their reasons here, not who asked for them or when.
   names, tags and `system.json` were wrong or unusual before, so nothing is refused for them.
   When no zip of a release has a fitting name (`rankZip`), all its zips are listed, and
   `updateInstall` looks into the chosen one. `correctSystemFile` writes a missing `system.json`.
-  `bareVersion` drops the "v" of tags such as v1.1.0 before anything compares them. A tag that
+  `githubBareTag` drops the "v" of tags such as v1.1.0 before anything compares them. A tag that
   is no version, such as "stable", is offered unless it is the installed one.
 - There is no "force install" button, on purpose: what is still refused is a damaged download, a zip
   without HEN, and an installation that cannot be backed up or finished. Better remove a check that
@@ -222,6 +226,12 @@ Write decisions and their reasons here, not who asked for them or when.
   then leaves out the plugin's own row; `g_row_known` and `g_row_plugins` say what a row has. The
   user only sees the name in the catalog (`pluginTitle`).
 - `knownCheck` looks through the releases for the newest one with the file.
+- It skips a version that the catalog says to avoid (`chooseLatest`), and offers the newest other one, which
+  can be older than the installed one (`knownIsBetter`). A kept answer of `source/latest.c` with such a
+  version no longer counts. The row, Info, the list of versions and the question before an installation show
+  the reason in yellow, but nothing is blocked: the user can still choose it. The version must be the same
+  text as the tag without its "v". So an app that writes its version in another way is not warned about once
+  it is installed.
 - Choose a version, behind Info, lists all of the last 20 releases with the file (`knownReleases`,
   `List_Versions`), so that a user can go back when a new version does not work. It is the same installer,
   so own files and the automatic start stay, and the list then offers the newer version as an update. There
@@ -343,6 +353,7 @@ Write decisions and their reasons here, not who asked for them or when.
   at least 9.5 KB: 3.7 KB up to `sendRequest`, and most of the rest for curl's own printf. s2.3 has the code
   for that start (the command 0x4b480002). s2.2 has not, so kaiHEN falls back to the old one. No crash
   report was looked at. Any other plugin that is built again for 1.0.0 can fail in the same way.
+- So the catalog says to avoid v1.1.10-s2.3, and the app offers v1.1.10-s2.2.
 - It writes `/switchrpc_log.txt` anew at each start. Its repository has its issues turned off.
 - It keeps settings and its login in `/config/switchrpc.ini` and `/config/switchrpc_token`. This app
   leaves them alone.
@@ -565,12 +576,15 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 - The catalog has a few homebrew apps that people need. It is no store: hpak, which comes with
   kaiHEN, and Brewstore, which Sphaira shows, have them all.
 - A screen for `kaihen.ini`: few people change these settings.
+- A list of which versions work with which kaiHEN. The catalog only has those that are known not to.
 - Not decided: a check and repair of kaiHEN's files, and plugins from repositories that the user
   adds.
 
 ## State
 
-- The latest release is 3.5.0, and `main` has nothing newer. It adds Choose a version for apps and plugins,
+- `main` has 3.6.0, which is not released: it no longer offers the versions in the catalog's `avoid`. It was
+  not tried on a console yet. On a computer, it chose the right version from GitHub's real list.
+- The latest release is 3.5.0. It adds Choose a version for apps and plugins,
   the list notices when a plugin ends by itself, and warnings are yellow. On a console, Choose a version put
   an older Discord Activity back, which then stayed on.
 - 3.4.1 keeps GitHub's answers for 8 hours, and B also goes back from the screens with only a result, such
@@ -579,8 +593,8 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 - 3.4.0 added the screen behind Info with tips, the look for updates of apps and plugins when their list
   opens, and apps that are one file in /switch (`nro` in the catalog), which Civ-Autoloader needs: older
   versions do not show it.
-- The code of 3.4.0 and 3.4.1 was sent to a console as a test build before the release, but no list of what was tried
-  there exists.
+- The code of 3.4.0 and 3.4.1 was sent to a console as a test build before the release, but no list of what
+  was tried there exists.
 - 3.3.0 brought the Open button for apps, and the note about the autoloader. Whether Open works on a
   console is not known yet.
 - 3.2.1 exits with + from every screen, but not while the worker thread runs, as it may be replacing

@@ -24,6 +24,8 @@ json_object* githubAsk(const char* server, const char* repository, const char* w
                        size_t error_size);
 /// A text of the object, or "".
 const char* githubText(json_object* object, const char* key);
+/// A tag without the "v" that some put before it: v1.1.0 is 1.1.0.
+const char* githubBareTag(const char* tag);
 /// The object's array of files, or null.
 json_object* githubFiles(json_object* release);
 /// False when the file has no SHA-256, or is larger than limit.

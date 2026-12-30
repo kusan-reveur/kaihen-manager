@@ -809,13 +809,18 @@ static bool describeKnown(char* text, size_t size) {
     snprintf(what, sizeof(what), "%s, by %s.", plugin->about, plugin->author);
     const char* change = knownIsNewer(g_known, g_known_release.version, g_known_release.published,
                                       g_known_release.file.sha256) ? "" :
-        knownIsInstalled(g_known, &g_known_release) ? "\nThis version is installed already."
+        knownIsInstalled(g_known, &g_known_release) ? "\nThis version is installed already." :
+        knownInstalledProblem(g_known)
+        ? "\nIt is older than the installed version, which has a known problem."
         : "\nIt is older than the installed version.";
-    snprintf(text, size, "%s %.1f MB%s.%s%s%s", update ? plugin->stays : what,
+    const char* problem = knownProblem(g_known, g_known_release.version);
+    snprintf(text, size, "%s %.1f MB%s.%s%s%s%s%s%s", update ? plugin->stays : what,
              (double)g_known_release.file.size / 1e6,
              g_known_release.prerelease ? ", a prerelease" : "", change,
-             *warning ? "\n" UI_WARN : "", warning);
-    return fits;
+             *warning ? "\n" UI_WARN : "", warning,
+             problem ? "\n" UI_WARN "Known problem: " : "", problem ? problem : "",
+             problem ? "." : "");
+    return fits && !problem;
 }
 
 static void checkForKnown(void) {
@@ -823,8 +828,12 @@ static void checkForKnown(void) {
     char installed[KNOWN_VERSION_SIZE], title[96], text[640];
     switch (checkKnown(g_known, text, sizeof(text))) {
     case UpdateResult_Available: {
-        snprintf(title, sizeof(title), knownInstalled(g_known, installed)
-                 ? "%s %s is available" : "Install %s %s?", plugin->title, g_known_release.version);
+        // Instead of one with a known problem, it can also be an older one.
+        const bool newer = knownInstalled(g_known, installed) &&
+            knownIsNewer(g_known, g_known_release.version, g_known_release.published,
+                         g_known_release.file.sha256);
+        snprintf(title, sizeof(title), newer ? "%s %s is available" : "Install %s %s?",
+                 plugin->title, g_known_release.version);
         const bool fits = describeKnown(text, sizeof(text));
         mutexLock(&g_lock);
         g_worker.careful = !fits;
@@ -839,6 +848,9 @@ static void checkForKnown(void) {
         if (strcmp(installed, g_known_release.version))
             snprintf(text, sizeof(text), "You have %s. The latest release is %s.", installed,
                      g_known_release.version);
+        if (g_known_release.skipped[0] && knownIsInstalled(g_known, &g_known_release))
+            snprintf(text, sizeof(text), "You have %s. %s is newer, but has a known problem.",
+                     installed, g_known_release.skipped);
         finish(true, false, title, text);
         break;
     default:
@@ -881,6 +893,9 @@ static void loadInfo(void) {
         snprintf(text, sizeof(text), "The latest release%s is %s%s.\nScan the code for the full "
                  "page.", known >= 0 ? " for Switch 2" : "", version,
                  known >= 0 && g_known_release.prerelease ? ", a prerelease" : "");
+        if (known >= 0 && g_known_release.skipped[0])
+            snprintf(text, sizeof(text), "These are the notes of %s. %s is newer, but has a known "
+                     "problem.\nScan the code for the full page.", version, g_known_release.skipped);
         g_info_page.notes = *notes ? notes : "There are no notes for this release.";
     } else {
         snprintf(text, sizeof(text), "Scan the code for the full page.");
@@ -1246,6 +1261,12 @@ static void fillKnown(UiRow* rows, unsigned at, Known known, bool installed, con
     row->update = installed && result == UpdateResult_Available;
     row->latest = installed && result == UpdateResult_Current;
     if (row->update) snprintf(row->text, sizeof(row->text), "%s is available", latest);
+    const char* problem = knownInstalledProblem(known);
+    row->warns = problem;
+    if (problem && row->update)
+        snprintf(row->text, sizeof(row->text), "Known problem. %s is available", latest);
+    else if (problem)
+        snprintf(row->text, sizeof(row->text), "Known problem: %s", problem);
     if (installed && plugin->app) row->controls |= 1u << UiControl_Delete;
     row->opens = installed && plugin->app && envHasNextLoad();
     if (row->opens) row->controls |= 1u << UiControl_Run;
@@ -1305,14 +1326,17 @@ static unsigned fillVersions(UiRow* rows) {
     for (unsigned i = 0; i < g_known_count; i++) {
         const KnownRelease* release = &g_known_releases[i];
         const bool installed = knownIsInstalled(g_known, release);
-        const char* kind = release->latest ? "Latest" : release->prerelease ? "Prerelease" : "";
+        const char* problem = knownProblem(g_known, release->version);
+        const char* kind = problem ? "Known problem" : release->skipped[0] ? "Recommended" :
+            release->latest ? "Latest" : release->prerelease ? "Prerelease" : "";
         snprintf(rows[i].title, sizeof(rows[i].title), "%.40s %.31s", knownPlugin(g_known)->title,
                  release->version);
         snprintf(rows[i].mark, sizeof(rows[i].mark), "%s%s%s", kind,
                  *kind && installed ? ", " : "", installed ? "Installed" : "");
         snprintf(rows[i].note, sizeof(rows[i].note), "%.1f MB    %.10s",
                  (double)release->file.size / 1e6, release->published);
-        snprintf(rows[i].text, sizeof(rows[i].text), "%s", release->file.name);
+        snprintf(rows[i].text, sizeof(rows[i].text), "%s", problem ? problem : release->file.name);
+        rows[i].warns = problem;
     }
     return g_known_count;
 }

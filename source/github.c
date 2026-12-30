@@ -58,6 +58,10 @@ const char* githubText(json_object* object, const char* key) {
     return text ? text : "";
 }
 
+const char* githubBareTag(const char* tag) {
+    return tag + ((*tag == 'v' || *tag == 'V') && tag[1] >= '0' && tag[1] <= '9');
+}
+
 json_object* githubFiles(json_object* release) {
     json_object* files = NULL;
     return json_object_object_get_ex(release, "assets", &files) &&

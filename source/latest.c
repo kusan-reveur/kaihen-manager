@@ -32,6 +32,8 @@ static bool g_loaded;
 /// What latestAsk works on.
 static Answer g_asked[MAX_KNOWN];
 static unsigned g_asked_count;
+/// The titles, which stay as they are: the catalog does not change while latestAsk runs.
+static const char* g_asked_titles[MAX_KNOWN];
 
 /// The console's clock can be wrong, or have been: an answer from the future does not count.
 static bool isFresh(time_t then) {
@@ -112,9 +114,11 @@ static Answer* findAnswer(const char* plugin, const char* repository, const char
     return NULL;
 }
 
+/// Not one with a version that the catalog has told to avoid since then.
 static Answer* findKnown(Known known) {
     const KnownPlugin* plugin = knownPlugin(known);
-    return findAnswer(plugin->plugin, plugin->repository, plugin->file);
+    Answer* answer = findAnswer(plugin->plugin, plugin->repository, plugin->file);
+    return answer && knownProblem(known, answer->version) ? NULL : answer;
 }
 
 static void keepAnswer(const Answer* answer) {
@@ -134,6 +138,7 @@ unsigned latestPrepare(unsigned known_count) {
     for (Known known = 0; known < known_count; known++) {
         const KnownPlugin* plugin = knownPlugin(known);
         if (findKnown(known) || !knownInstalled(known, installed) || !installed[0]) continue;
+        g_asked_titles[g_asked_count] = plugin->title;
         setQuestion(&g_asked[g_asked_count++], plugin->plugin, plugin->repository, plugin->file);
     }
     return g_asked_count;
@@ -144,8 +149,8 @@ void latestAsk(const char* server, bool (*stop)(void)) {
     static char error[512];
     unsigned failures = 0;
     for (unsigned i = 0; i < g_asked_count && failures < 2 && !stop(); i++) {
-        if (knownFind(server, g_asked[i].repository, g_asked[i].file, &release, error,
-                      sizeof(error)))
+        if (knownFind(server, g_asked_titles[i], g_asked[i].repository, g_asked[i].file, &release,
+                      error, sizeof(error)))
             setAnswer(&g_asked[i], release.version, release.published, release.file.sha256);
         else
             failures++;
@@ -181,7 +186,7 @@ UpdateResult latestResult(Known known, const char* installed, const char** versi
     const Answer* answer = findKnown(known);
     if (!answer || !installed[0]) return UpdateResult_Failed;
     *version = answer->version;
-    return knownIsNewer(known, answer->version, answer->published, answer->sha256)
+    return knownIsBetter(known, answer->version, answer->published, answer->sha256)
         ? UpdateResult_Available : UpdateResult_Current;
 }
 

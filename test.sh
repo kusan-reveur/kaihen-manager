@@ -1951,6 +1951,60 @@ updates "and that there is a newer one" 'asks 1 | Status 1.1.10-s2.2 < 1.1.10-s2
 known "which it can update to again" 'has 1.1.10-s2.2 result 3 version 1.1.10-s2.3 numbered 1 now has 1.1.10-s2.3 locked 1 error ""' status install
 [ "$(card)" = "$now" ] || { echo "FAILED: other files than before: $(card)"; exit 1; }
 
+# Versions that the catalog says to avoid.
+# avoid NAME JSON: gets the catalog with this list of them.
+avoid() {
+    python3 - "$2" > $folder/catalog.json <<'EOF'
+import json, sys
+print(json.dumps({**json.load(open("catalog.good")), "avoid": json.loads(sys.argv[1])}))
+EOF
+    catalog "$1" 'known new plugins 2 sources 4' $server_url
+}
+broken='{"for": "status", "version": "v1.1.10-s2.3", "why": "Stops by itself"}'
+avoid "gets a version to avoid" "[$broken]"
+details "says that the installed version has a problem" '~Version: 1.1.10-s2.3~Known problem: ! Stops by itself. Choose another version~Installed at: ' status
+known "marks it among the versions" 'versions 2 [1.1.10-s2.3 installed avoid: Stops by itself] [1.1.10-s2.2 latest] error ""' status versions
+updates "offers an older one instead" 'asks 1 | Status 1.1.10-s2.3! < 1.1.10-s2.2 | then 0' $server_url
+known "installs that one" 'has 1.1.10-s2.3 result 3 version 1.1.10-s2.2 not 1.1.10-s2.3 numbered 1 now has 1.1.10-s2.2 locked 1 error ""' status install
+known "does not offer the one to avoid" 'has 1.1.10-s2.2 result 1 version 1.1.10-s2.2 not 1.1.10-s2.3 ' status
+details "says nothing about a good version" '~Version: 1.1.10-s2.2~Installed at: ' status
+publish v1.1.10-s2.4 202612301000
+known "offers the one that comes after it" 'has 1.1.10-s2.2 result 2 version 1.1.10-s2.4 numbered 1 ' status
+touch $status/v1.1.10-s2.4.pre
+known "but not a prerelease" 'result 1 version 1.1.10-s2.2 not 1.1.10-s2.3 ' status
+avoid "gets two to avoid" "[$broken, {\"for\": \"Status\", \"version\": \"1.1.10-s2.2\", \"why\": \"x\"}]"
+known "takes a prerelease when all others have a problem" 'has 1.1.10-s2.2 result 2 version 1.1.10-s2.4 pre numbered 1 ' status
+rm $status/v1.1.10-s2.4.* $status/status-switch2-v1.1.10-s2.4.zip
+known "offers none when all have one" 'has 1.1.10-s2.2 result 0 version  numbered 1 now has 1.1.10-s2.2 locked 0 error "All releases of Status have a known problem. Info lists them under Choose a version."' status
+known "but still lists them" 'versions 2 [1.1.10-s2.3 avoid: Stops by itself] [1.1.10-s2.2 installed avoid: x] error ""' status versions
+known "and installs the one that the user chose" 'has 1.1.10-s2.2 result 3 version 1.1.10-s2.3 numbered 1 now has 1.1.10-s2.3 locked 1 error ""' status install 1.1.10-s2.3
+known "also back" 'now has 1.1.10-s2.2 locked 1 error ""' status install 1.1.10-s2.2
+# An answer from before the list had it.
+rm -f $kept
+avoid "gets none to avoid" '[]'
+updates_again "offers the new version" 'asks 1 | Status 1.1.10-s2.2 < 1.1.10-s2.3 | then 0' $server_url
+avoid "gets it later" "[$broken]"
+updates_again "and then no longer" 'asks 1 | Status 1.1.10-s2.2 >= 1.1.10-s2.2 | then 0' $server_url
+updates_again "and asks only once" 'asks 0 | Status 1.1.10-s2.2 >= 1.1.10-s2.2 | then 0' http://127.0.0.1:1
+rm -f $kept
+for bad in '{}' '5' "{\"list\": $broken}" "[5, {}, [$broken]]" \
+    '[{"for": "Status", "version": "v1.1.10-s2.3"}]' '[{"for": "Status", "why": "x"}]' \
+    '[{"version": "v1.1.10-s2.3", "why": "x"}]' \
+    '[{"for": "Other", "version": "v1.1.10-s2.3", "why": "x"}]' \
+    '[{"for": "Status", "version": 5, "why": "x"}]' \
+    '[{"for": "Status", "version": "v1.1.10-s2.3", "why": "a\nb"}]' \
+    '[{"for": "Status", "version": "v1.1.10-s2.3", "why": ""}]' \
+    '[{"for": "Status", "version": "v1.1.10-s2.3-and-a-very-long-end", "why": "x"}]'; do
+    avoid "reads $bad" "$bad" > avoid.out || { cat avoid.out; exit 1; }
+    known "takes no version from $bad" 'versions 2 [1.1.10-s2.3 latest] [1.1.10-s2.2 installed] ' status versions
+done
+avoid "leaves out only what is wrong" "[5, {}, {\"for\": \"Status\"}, $broken]"
+known "and takes the rest" 'versions 2 [1.1.10-s2.3 avoid: Stops by itself] [1.1.10-s2.2 latest installed] ' status versions
+cp catalog.good $folder/catalog.json
+catalog "gets the list without them" 'known new plugins 2 sources 4' $server_url
+known "and offers it again" 'has 1.1.10-s2.2 result 3 version 1.1.10-s2.3 numbered 1 now has 1.1.10-s2.3 locked 1 error ""' status install
+[ "$(card)" = "$now" ] || { echo "FAILED: other files than before: $(card)"; exit 1; }
+
 # What it began with comes back when a file cannot be replaced.
 publish v1.1.10-s2.4 202612301000 switch/status/data/x
 echo "in the way" > sd/switch/status/data

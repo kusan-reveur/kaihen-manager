@@ -46,6 +46,7 @@
 #define UI_SELECTED UI_RGB(33, 102, 222)
 #define UI_SELECTED_SOFT UI_RGB(222, 233, 255)
 #define UI_SELECTED_ACCENT UI_RGB(160, 202, 255)
+#define UI_SELECTED_YELLOW UI_RGB(255, 232, 160)
 #define UI_DANGER UI_RGB(196, 48, 52)
 
 /// What a row of UiScreen_List can have at its right, in this order.
@@ -74,6 +75,7 @@ typedef struct {
     bool toggles;      ///< Without controls: it is a switch, which shows `on`, not the note.
     bool update;       ///< There is one: UiControl_Update stands out.
     bool latest;       ///< There is none: a check after the note. Only with controls.
+    bool warns;        ///< The text must not be missed: in another color. Without controls, the mark too.
     const char* section; ///< The heading above it, when another part of the list begins, or null.
 } UiRow;
 
@@ -81,6 +83,7 @@ typedef struct {
 typedef struct {
     char title[40];
     char text[256]; ///< In several lines when it is long.
+    bool warns;     ///< As in UiRow.
 } UiFact;
 
 /// Everything that the screen shows.

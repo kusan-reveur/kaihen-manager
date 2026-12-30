@@ -93,6 +93,15 @@ bool knownInstall(Known known, const KnownRelease* release, UpdateProgress progr
                                                       before_install, error, error_size);
 }
 
+const char* knownProblem(Known known, const char* version) {
+    return catalogProblem(g_plugins[known].title, version);
+}
+
+const char* knownInstalledProblem(Known known) {
+    char installed[KNOWN_VERSION_SIZE];
+    return knownInstalled(known, installed) && installed[0] ? knownProblem(known, installed) : NULL;
+}
+
 /// One * in the pattern stands for any text.
 static bool fits(const char* pattern, const char* name) {
     const char* star = strchr(pattern, '*');
@@ -117,8 +126,7 @@ static bool isNewer(const char* latest, const char* installed) {
 
 static bool readRelease(json_object* object, const char* file, KnownRelease* release) {
     json_object* files = githubFiles(object);
-    const char* tag = githubText(object, "tag_name");
-    if (tag[0] == 'v' && tag[1] >= '0' && tag[1] <= '9') tag++;
+    const char* tag = githubBareTag(githubText(object, "tag_name"));
     if (!files || !*tag) return false;
     for (size_t i = 0; i < json_object_array_length(files); i++) {
         json_object* asset = json_object_array_get_idx(files, i);
@@ -138,8 +146,25 @@ static bool readRelease(json_object* object, const char* file, KnownRelease* rel
 static KnownRelease g_releases[MAX_RELEASES];
 static unsigned g_release_count;
 
-static bool askReleases(const char* server, const char* repository, const char* file, char* error,
-                        size_t error_size) {
+/// Marks the one to offer. There is none when all have a known problem.
+static void chooseLatest(const char* title) {
+    unsigned latest = g_release_count, skipped = g_release_count;
+    for (unsigned i = 0; i < g_release_count; i++) {
+        const KnownRelease* release = &g_releases[i];
+        const bool avoid = catalogProblem(title, release->version);
+        if (avoid && !release->prerelease && skipped == g_release_count) skipped = i;
+        if (avoid || (release->prerelease && latest < g_release_count)) continue;
+        latest = i;
+        if (!release->prerelease) break;
+    }
+    if (latest == g_release_count) return;
+    g_releases[latest].latest = true;
+    if (skipped < latest)
+        strcpy(g_releases[latest].skipped, g_releases[skipped].version);
+}
+
+static bool askReleases(const char* server, const char* title, const char* repository,
+                        const char* file, char* error, size_t error_size) {
     static KnownRelease found;
     g_release_count = 0;
     // Not only the latest one: that can be for Switch 1 alone.
@@ -159,21 +184,21 @@ static bool askReleases(const char* server, const char* repository, const char* 
         g_releases[place] = found;
     }
     json_object_put(root);
-    unsigned latest = 0;
-    while (latest < g_release_count && g_releases[latest].prerelease) latest++;
-    if (g_release_count) g_releases[latest < g_release_count ? latest : 0].latest = true;
-    else snprintf(error, error_size, "No release of %s has files for Switch 2 that can be "
-                  "installed.", repository);
+    chooseLatest(title);
+    if (!g_release_count) snprintf(error, error_size, "No release of %s has files for Switch 2 that "
+                                   "can be installed.", repository);
     return g_release_count;
 }
 
-bool knownFind(const char* server, const char* repository, const char* file,
+bool knownFind(const char* server, const char* title, const char* repository, const char* file,
                KnownRelease* release, char* error, size_t error_size) {
     memset(release, 0, sizeof(*release));
-    if (!askReleases(server, repository, file, error, error_size)) return false;
+    if (!askReleases(server, title, repository, file, error, error_size)) return false;
     for (unsigned i = 0; i < g_release_count; i++)
         if (g_releases[i].latest) *release = g_releases[i];
-    return true;
+    if (!release->latest) snprintf(error, error_size, "All releases of %s have a known problem. Info "
+                                   "lists them under Choose a version.", title);
+    return release->latest;
 }
 
 const KnownRelease* knownReleases(const char* server, Known known, UpdateProgress progress,
@@ -181,7 +206,8 @@ const KnownRelease* knownReleases(const char* server, Known known, UpdateProgres
     const KnownPlugin* plugin = &g_plugins[known];
     progress("Looking for releases", plugin->repository, -1);
     *count = 0;
-    if (!askReleases(server, plugin->repository, plugin->file, error, error_size)) return NULL;
+    if (!askReleases(server, plugin->title, plugin->repository, plugin->file, error, error_size))
+        return NULL;
     // The same file was only for Switch 1 before that.
     while (known == KNOWN_SPHAIRA && g_release_count > 1 &&
            isNewer("1.1.0", g_releases[g_release_count - 1].version)) g_release_count--;
@@ -204,14 +230,21 @@ bool knownIsNewer(Known known, const char* version, const char* published, const
     return !knownInstalled(known, installed) || !installed[0] || isNewer(version, installed);
 }
 
+bool knownIsBetter(Known known, const char* version, const char* published, const char* sha256) {
+    char installed[KNOWN_VERSION_SIZE];
+    return knownIsNewer(known, version, published, sha256) ||
+        (knownInstalledProblem(known) && knownInstalled(known, installed) &&
+         strcmp(installed, version));
+}
+
 UpdateResult knownCheck(const char* server, Known known, UpdateProgress progress,
                         KnownRelease* release, char* error, size_t error_size) {
     const KnownPlugin* plugin = &g_plugins[known];
     char title[64];
     snprintf(title, sizeof(title), "Looking for %s", plugin->title);
     progress(title, plugin->repository, -1);
-    if (!knownFind(server, plugin->repository, plugin->file, release, error, error_size))
-        return UpdateResult_Failed;
-    return knownIsNewer(known, release->version, release->published, release->file.sha256)
+    if (!knownFind(server, plugin->title, plugin->repository, plugin->file, release, error,
+                   error_size)) return UpdateResult_Failed;
+    return knownIsBetter(known, release->version, release->published, release->file.sha256)
         ? UpdateResult_Available : UpdateResult_Current;
 }

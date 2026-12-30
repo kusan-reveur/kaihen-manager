@@ -226,7 +226,8 @@ int main(int argc, char** argv) {
             static Details details;
             detailsFill(known, &details);
             for (unsigned i = 0; i < details.fact_count; i++)
-                printf("%s: %s~", details.facts[i].title, details.facts[i].text);
+                printf("%s: %s%s~", details.facts[i].title, details.facts[i].warns ? "! " : "",
+                       details.facts[i].text);
             for (unsigned i = 0; i < details.row_count; i++) {
                 const UiRow* row = &details.rows[i];
                 printf("[%s: %s%s]%s", row->title, row->text,
@@ -256,10 +257,13 @@ int main(int argc, char** argv) {
             ? knownReleases(argv[3], known, progress, &release_count, error, sizeof(error)) : NULL;
         if (argc == 5 && !strcmp(argv[4], "versions")) {
             printf("versions %u ", release_count);
-            for (unsigned i = 0; i < release_count; i++)
-                printf("[%s%s%s%s] ", releases[i].version, releases[i].latest ? " latest" : "",
+            for (unsigned i = 0; i < release_count; i++) {
+                const char* problem = knownProblem(known, releases[i].version);
+                printf("[%s%s%s%s%s%s] ", releases[i].version, releases[i].latest ? " latest" : "",
                        releases[i].prerelease ? " pre" : "",
-                       knownIsInstalled(known, &releases[i]) ? " installed" : "");
+                       knownIsInstalled(known, &releases[i]) ? " installed" : "",
+                       problem ? " avoid: " : "", problem ? problem : "");
+            }
             printf("error \"%s\"\n", error);
             return 0;
         }
@@ -275,9 +279,10 @@ int main(int argc, char** argv) {
             result = knownInstall(known, &release, progress, beforeInstall, error, sizeof(error))
                 ? UpdateResult_Installed : UpdateResult_Failed;
         const bool after = knownInstalled(known, installed);
-        printf("%s %s result %d version %s%s numbered %d now %s %s locked %u error \"%s\"\n",
+        printf("%s %s result %d version %s%s%s%s numbered %d now %s %s locked %u error \"%s\"\n",
                before ? "has" : "none", old, result, release.version,
-               release.prerelease ? " pre" : "", updateIsNumbered(),
+               release.prerelease ? " pre" : "", release.skipped[0] ? " not " : "", release.skipped,
+               updateIsNumbered(),
                after ? "has" : "none", installed, g_before, error);
         return 0;
     }
@@ -293,7 +298,8 @@ int main(int argc, char** argv) {
             const char* version = "";
             if (!knownInstalled(known, installed)) continue;
             const UpdateResult result = latestResult(known, installed, &version);
-            printf(" | %s %s %s %s", knownPlugin(known)->title, installed,
+            printf(" | %s %s%s %s %s", knownPlugin(known)->title, installed,
+                   knownInstalledProblem(known) ? "!" : "",
                    result == UpdateResult_Available ? "<" : result == UpdateResult_Current ? ">="
                    : "?", version);
         }
@@ -786,6 +792,41 @@ int main(int argc, char** argv) {
         writeScreen("versions.ppm", (UiView){.screen = UiScreen_List, .rows = versions,
             .blacklist = &blocked, .row_count = 2, .title = "Releases of Discord Activity",
             .selected = 1});
+        static const UiRow avoided[] = {
+            {"Discord Activity 1.1.10-s2.3", "Known problem, Installed", "1.6 MB    2026-12-30",
+             "Stops by itself on kaiHEN 1.0.0", .warns = true},
+            {"Discord Activity 1.1.10-s2.2", "Recommended", "1.6 MB    2026-12-29",
+             "switch-discord-activity-switch2-v1.1.10-s2.2.zip"}};
+        writeScreen("avoid_versions.ppm", (UiView){.screen = UiScreen_List, .rows = avoided,
+            .blacklist = &blocked, .row_count = 2, .title = "Releases of Discord Activity"});
+        writeScreen("avoid_versions2.ppm", (UiView){.screen = UiScreen_List, .rows = avoided,
+            .blacklist = &blocked, .row_count = 2, .title = "Releases of Discord Activity",
+            .selected = 1});
+        static UiRow warned[5];
+        memcpy(warned, updates, sizeof(warned));
+        strcpy(warned[3].note, "1.1.10-s2.3");
+        strcpy(warned[3].text, "Known problem. 1.1.10-s2.2 is available");
+        warned[3].warns = warned[3].update = true;
+        warned[3].latest = false;
+        writeScreen("avoid_list.ppm", (UiView){.screen = UiScreen_List, .rows = warned,
+            .blacklist = &blocked, .row_count = 5, .title = "Apps and plugins managed by KaiHEN Manager",
+            .selected = 3, .control = UiControl_Update,
+            .footer = "3 updates are available. Other plugins go into " PLUGINS_FOLDER});
+        static const UiFact info_avoid[] = {
+            {"About", "Shows your game as your Discord status, by Pyro1992"}, {"Version", "1.1.10-s2.3"},
+            {"Known problem", "Stops by itself on kaiHEN 1.0.0. Choose another version", .warns = true},
+            {"Installed at", "/kaihen/plugins/switch-discord-activity"}};
+        writeScreen("avoid_info.ppm", (UiView){.screen = UiScreen_List, .rows = info_rows,
+            .blacklist = &blocked, .row_count = 2, .title = "Discord Activity", .facts = info_avoid,
+            .fact_count = 4});
+        writeScreen("avoid_offer.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
+            .title = "Install Discord Activity 1.1.10-s2.3?", .text = "Shows your game as your "
+            "Discord status, by Pyro1992. 1.6 MB.\n" UI_WARN "It gets game "
+            "names and icons from Nintendo's web store, also when your DNS blocks Nintendo, and can "
+            "upload icons to a public image site.\n" UI_WARN "Known problem: Stops by itself on "
+            "kaiHEN 1.0.0.",
+            .button = "Download and install", .other = "Cancel", .selected = 1,
+            .note_count = uiSetNotes(other_notes)});
         writeScreen("version_old.ppm", (UiView){.screen = UiScreen_Offer, .blacklist = &blocked,
             .title = "Install Discord Activity 1.1.10-s2.2?", .text = "It replaces only the plugin's "
             "own files. 1.6 MB.\nIt is older than the installed version.\n" UI_WARN "It gets game "

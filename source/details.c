@@ -56,6 +56,12 @@ void detailsFill(Known known, Details* details) {
         fact = addFact(details, "Version");
         snprintf(fact->text, sizeof(fact->text), "%s", version);
     }
+    const char* problem = knownInstalledProblem(known);
+    if (problem) {
+        fact = addFact(details, "Known problem");
+        snprintf(fact->text, sizeof(fact->text), "%s. Choose another version", problem);
+        fact->warns = true;
+    }
     describePlace(known, installed, menu && !installed, details);
     for (unsigned i = 0; i < catalog->tip_count; i++) {
         const CatalogTip* tip = &catalog->tips[i];

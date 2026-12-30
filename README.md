@@ -36,7 +36,7 @@ The easiest way is to ask an AI agent on your computer, such as Claude Code or C
 - **Installs other versions**, also older ones, or a release zip from the root of the SD card, which works offline.
 - **Forks:** choose the official kaiHEN, [SeanHeuc's](https://github.com/SeanHeuc/kaihen) or [Ben216k's](https://github.com/Ben216k/kaihen). To add your own, write its `OWNER/NAME` into `/config/kaihen-manager/sources.txt`.
 - **Plugins:** installs, updates, starts, stops and deletes them.
-- **Shows which apps and plugins have an update** when you open their list. Info says where each one is installed, with tips, and can install an older version.
+- **Shows which apps and plugins have an update** when you open their list. Info says where each one is installed, with tips, and can install an older version. Versions with a known problem are not offered.
 - **[Sphaira](https://github.com/NaGaa95/sphaira):** installs, updates and opens this homebrew menu. A switch makes it your menu, or puts hbmenu back.
 - **[SW2Transfer](https://github.com/Rodpad/SW2Transfer):** installs, updates and opens this app, which sends files to and from a web browser on your network. Set a password in it. Uploads from Safari [stop after a few seconds](https://github.com/Rodpad/SW2Transfer/issues/5): use another browser.
 - **[Civ-Autoloader](https://github.com/SeanHeuc/civ-autoloader):** installs, updates and opens this app, which updates a Civ VII loader that you already have. Check first that the new loader supports your kaiHEN. It has a [small risk of a brick](https://github.com/SeanHeuc/civ-autoloader/blob/main/BRICK_RISKS.md).

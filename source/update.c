@@ -37,18 +37,13 @@
 // The installed kaiHEN
 //-----------------------------------------------------------------------------
 
-/// A version without the "v" that some put before it: v1.1.0 is 1.1.0.
-static const char* bareVersion(const char* text) {
-    return text + ((*text == 'v' || *text == 'V') && text[1] >= '0' && text[1] <= '9');
-}
-
 /// Reads the text of a system.json.
 static bool parseSystem(const char* text, char* version, size_t size, int* hen_reload) {
     json_object* root = json_tokener_parse(text);
     json_object* value = NULL;
     const bool found = json_object_object_get_ex(root, "version", &value) &&
         json_object_is_type(value, json_type_string);
-    if (found) snprintf(version, size, "%s", bareVersion(json_object_get_string(value)));
+    if (found) snprintf(version, size, "%s", githubBareTag(json_object_get_string(value)));
     *hen_reload = json_object_object_get_ex(root, "hen_reload", &value)
         ? json_object_get_int(value) : 0;
     json_object_put(root);
@@ -163,7 +158,7 @@ static int rankZip(const char* file_name, const char* version) {
 /// into them. Returns the new count.
 static unsigned readRelease(json_object* object, const char* source, UpdateRelease* releases,
                             unsigned count, unsigned limit) {
-    const char* version = bareVersion(githubText(object, "tag_name"));
+    const char* version = githubBareTag(githubText(object, "tag_name"));
     bool fits = false;
     json_object* assets = githubFiles(object);
     json_object* value = NULL;

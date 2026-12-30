@@ -16,6 +16,7 @@
 /// With the apps.
 #define MAX_CATALOG_PLUGINS 32
 #define MAX_CATALOG_TIPS 48
+#define MAX_CATALOG_AVOID 32
 #define MAX_CATALOG_PLACES 8
 /// Below the SD card's root.
 #define APPS_FOLDER "switch/"
@@ -50,6 +51,13 @@ typedef struct {
     char plugin[PLUGIN_NAME_SIZE]; ///< Also say whether this one is installed. Or empty.
 } CatalogTip;
 
+/// A version that does not work, which is not offered.
+typedef struct {
+    char name[40];    ///< As in CatalogTip.
+    char version[32]; ///< Without a "v" before it.
+    char why[96];     ///< Without a period at the end.
+} CatalogAvoid;
+
 typedef struct {
     bool known; ///< Without it, the lists are empty.
     CatalogSource sources[MAX_CATALOG_SOURCES];
@@ -58,6 +66,8 @@ typedef struct {
     unsigned plugin_count;
     CatalogTip tips[MAX_CATALOG_TIPS];
     unsigned tip_count;
+    CatalogAvoid avoid[MAX_CATALOG_AVOID];
+    unsigned avoid_count;
 } Catalog;
 
 /// Only downloads it. text has CATALOG_SIZE.
@@ -67,6 +77,8 @@ bool catalogDownload(const char* server, char* text, char* error, size_t error_s
 bool catalogUpdate(const char* text);
 /// The catalog, or the copy on the SD card. It stays as it is until catalogUpdate.
 const Catalog* catalogLoad(void);
+/// Why not to use a version of an app or a plugin, or null. The version is without a "v".
+const char* catalogProblem(const char* name, const char* version);
 
 /// Whether a file, below the SD card's root, can belong to a plugin beside its own folder.
 /// Never one of this app or of Ultrahand.

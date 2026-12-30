@@ -8,6 +8,7 @@
 #include <strings.h>
 #include <json-c/json.h>
 #include "files.h"
+#include "github.h"
 #include "http.h"
 
 #ifndef CATALOG_REPOSITORY
@@ -147,6 +148,17 @@ static bool readTip(json_object* entry, CatalogTip* tip) {
         readLine(entry, "plugin", true, tip->plugin, sizeof(tip->plugin));
 }
 
+static bool readAvoid(json_object* entry, CatalogAvoid* avoid) {
+    char tag[sizeof(avoid->version) + 1];
+    if (!readLine(entry, "for", false, avoid->name, sizeof(avoid->name)) ||
+        !readLine(entry, "version", false, tag, sizeof(tag)) ||
+        !readLine(entry, "why", false, avoid->why, sizeof(avoid->why))) return false;
+    const char* version = githubBareTag(tag);
+    if (strlen(version) >= sizeof(avoid->version)) return false;
+    strcpy(avoid->version, version);
+    return true;
+}
+
 /// Other keys can be for later versions of the app, or for other programs.
 static bool parse(const char* text, Catalog* catalog) {
     memset(catalog, 0, sizeof(*catalog));
@@ -172,6 +184,14 @@ static bool parse(const char* text, Catalog* catalog) {
         if (readTip(json_object_array_get_idx(tips, i), &tip))
             catalog->tips[catalog->tip_count++] = tip;
     }
+    // Versions of this app before 3.6.0 ignore these.
+    json_object* avoid = catalog->known ? getArray(root, "avoid") : NULL;
+    const size_t avoid_count = avoid ? json_object_array_length(avoid) : 0;
+    for (size_t i = 0; i < avoid_count && catalog->avoid_count < MAX_CATALOG_AVOID; i++) {
+        CatalogAvoid one = {0};
+        if (readAvoid(json_object_array_get_idx(avoid, i), &one))
+            catalog->avoid[catalog->avoid_count++] = one;
+    }
     if (root) json_object_put(root);
     return catalog->known;
 }
@@ -187,6 +207,14 @@ const Catalog* catalogLoad(void) {
         free(text);
     }
     return &g_catalog;
+}
+
+const char* catalogProblem(const char* name, const char* version) {
+    const Catalog* catalog = catalogLoad();
+    for (unsigned i = 0; i < catalog->avoid_count; i++)
+        if (!strcasecmp(catalog->avoid[i].name, name) &&
+            !strcmp(catalog->avoid[i].version, version)) return catalog->avoid[i].why;
+    return NULL;
 }
 
 bool catalogUpdate(const char* text) {

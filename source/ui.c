@@ -556,8 +556,8 @@ static void drawFacts(const UiView* view) {
         y += FACT_SPACE(size);
         drawShortened(MARGIN, y + size, FACT_TITLE_WIDTH,
                       fittingSize(fact->title, size, 14, FACT_TITLE_WIDTH), UI_SOFT, fact->title);
-        y = drawLines(FACT_X, y + size, size + 6, UI_WIDTH - MARGIN - FACT_X, size, UI_TEXT, false,
-                      fact->text) - size + FACT_SPACE(size);
+        y = drawLines(FACT_X, y + size, size + 6, UI_WIDTH - MARGIN - FACT_X, size,
+                      fact->warns ? UI_YELLOW : UI_TEXT, false, fact->text) - size + FACT_SPACE(size);
     }
 }
 
@@ -643,6 +643,8 @@ static void drawList(const UiView* view) {
         const bool current = view->first_row + i == view->selected;
         const bool selected = current && !row->controls;
         const uint32_t soft = selected ? UI_SELECTED_SOFT : UI_SOFT;
+        const uint32_t yellow = selected ? UI_SELECTED_YELLOW : UI_YELLOW;
+        const uint32_t news = row->warns && !row->controls ? yellow : selected ? UI_WHITE : UI_GREEN;
         int right = r.x + r.width - 28 -
             (row->toggles ? SWITCH_WIDTH : (int)textWidth(row->note, 22));
         for (unsigned j = UiControl_Count; j-- > 0;)
@@ -671,14 +673,15 @@ static void drawList(const UiView* view) {
         }
         if (mark) {
             const Rect pill = {r.x + 28 + title + 12, r.y + 15, mark, 30};
-            fillRect(pill, 15, selected ? UI_WHITE : UI_GREEN, 44);
-            drawText((float)pill.x + 11, r.y + 37, 19, selected ? UI_WHITE : UI_GREEN, row->mark);
+            fillRect(pill, 15, news, 44);
+            drawText((float)pill.x + 11, r.y + 37, 19, news, row->mark);
         }
         if (row->toggles) drawSwitch(right, r.y + (r.height - SWITCH_HEIGHT) / 2, row->on);
         else if (!row->controls) drawText((float)right, r.y + 37, 22, soft, row->note);
         const int below = row->controls || row->toggles ? right - r.x - 48 : r.width - 56;
         drawShortened((float)r.x + 28, r.y + 67, below, row->controls
-                      ? fittingSize(row->text, 20, 16, below) : 20, soft, row->text);
+                      ? fittingSize(row->text, 20, 16, below) : 20,
+                      row->warns ? yellow : soft, row->text);
     }
     if (heading)
         drawCentered(Controls[UiControl_Switch].x + Controls[UiControl_Switch].width / 2, 146, 19,
