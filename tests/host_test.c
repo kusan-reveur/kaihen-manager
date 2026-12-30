@@ -343,6 +343,17 @@ int main(int argc, char** argv) {
                                         {1188, 200}, {400, 200}, {800, 294}, {1188, 294},
                                         {1188, 249}, {1000, 388}, {1150, 388}, {570, 388}};
         for (int i = 0; i < 13; i++) printf("%d", uiControlAt(&view, Points[i][0], Points[i][1]));
+        // The tops and ends of the rows, when the third one on the screen has a heading above it,
+        // and when that one is the topmost.
+        const UiRow parts[7] = {[4] = {.section = "Other"}};
+        UiView list = {.screen = UiScreen_List, .rows = parts, .row_count = 7, .first_row = 2};
+        for (; list.first_row <= 4; list.first_row += 2) {
+            printf(" ");
+            for (int y = 150; y < 720; y++) {
+                const int row = uiButtonAt(&list, 600, y);
+                if (row != uiButtonAt(&list, 600, y - 1)) printf("%d@%d ", row, y);
+            }
+        }
         puts("");
         return 0;
     }
@@ -524,15 +535,15 @@ int main(int argc, char** argv) {
         static const UiRow plugins[10] = {
             {"Sphaira", "", "1.1.7", "The switch makes it your homebrew menu",
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update), "Update"},
-            {"Ultrahand", "Running", "2.7.0", "To open it: " ULTRAHAND_OPEN,
-             PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update", .runs = true, .on = true},
             {"SW2Transfer", "", "2.2.2", "Open it to see the address for your browser",
              1u << UiControl_Info | 1u << UiControl_Update | 1u << UiControl_Delete, "Update"},
+            {"Ultrahand", "Running", "2.7.0", "To open it: " ULTRAHAND_OPEN,
+             PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update", .runs = true, .on = true},
             {"Discord Activity", "Running", "1.1.10-s2.2",
              "Open Discord Activity in hbmenu to log in",
              PLUGIN(1u << UiControl_Info | 1u << UiControl_Update | RUN | RESTART), "Update",
              .runs = true, .on = true},
-            {"edizon-overlay", "", "1.0.13", "0.6 MB", PLUGIN(RUN), .runs = false, .on = false},
+            {"edizon-overlay", "", "1.0.13", "0.6 MB", PLUGIN(RUN), .section = "Other plugins"},
             {"fps-counter", "", "", "0.1 MB, works inside games", PLUGIN(0), .runs = false, .on = true},
             {"remote-ops", "", "",
              "Did not start: remote-ops.nso is incomplete or not an NSO",
@@ -545,25 +556,29 @@ int main(int argc, char** argv) {
             {"unpacked", "", "", "Not complete: there is no unpacked.nso in its folder",
              1u << UiControl_Delete, .runs = false, .on = false}};
         writeScreen("plugins.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
-            .blacklist = &blocked, .row_count = 5, .title = "Apps and plugins", .selected = 1,
+            .blacklist = &blocked, .row_count = 5, .title = "Apps and plugins managed by KaiHEN Manager", .selected = 2,
             .control = UiControl_Restart,
             .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
         writeScreen("plugins2.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
-            .blacklist = &blocked, .row_count = 10, .title = "Apps and plugins", .selected = 8, .first_row = 5,
+            .blacklist = &blocked, .row_count = 10, .title = "Apps and plugins managed by KaiHEN Manager", .selected = 8, .first_row = 5,
             .control = UiControl_Delete, .hint = "Please wait.",
             .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
         static UiRow others[5] = {{"Sphaira", "", "", "",
              1u << UiControl_Info | 1u << UiControl_Update, "Install"},
-            {"Ultrahand", "", "", "", 1u << UiControl_Info | 1u << UiControl_Update, "Install"},
             {"SW2Transfer", "", "", "File transfer with any web browser",
              1u << UiControl_Info | 1u << UiControl_Update, "Install"},
+            {"Ultrahand", "", "", "", 1u << UiControl_Info | 1u << UiControl_Update, "Install"},
             {"Discord Activity", "", "", "Shows your game as your Discord status",
              1u << UiControl_Info | 1u << UiControl_Update, "Install"}};
         strcpy(others[0].text, knownPlugin(KNOWN_SPHAIRA)->about);
-        strcpy(others[1].text, knownPlugin(KNOWN_ULTRAHAND)->about);
+        strcpy(others[2].text, knownPlugin(KNOWN_ULTRAHAND)->about);
         memcpy(&others[4], &plugins[4], sizeof(*others));
+        writeScreen("plugins4.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
+            .blacklist = &blocked, .row_count = 10, .title = "Apps and plugins managed by KaiHEN Manager",
+            .selected = 7, .first_row = 3, .control = UiControl_Run,
+            .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
         writeScreen("plugins3.ppm", (UiView){.screen = UiScreen_List, .rows = others,
-            .blacklist = &blocked, .row_count = 5, .title = "Apps and plugins", .selected = 0,
+            .blacklist = &blocked, .row_count = 5, .title = "Apps and plugins managed by KaiHEN Manager", .selected = 0,
             .control = UiControl_Update, .footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card."});
         writeScreen("plugins_old.ppm", (UiView){.screen = UiScreen_Result, .button = "OK",
             .blacklist = &blocked, .title = "Plugins need a newer kaiHEN",

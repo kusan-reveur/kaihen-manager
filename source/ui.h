@@ -64,6 +64,7 @@ typedef struct {
     char button[16];   ///< What UiControl_Update says.
     bool runs;         ///< UiControl_Run stops it.
     bool on;           ///< UiControl_Switch
+    const char* section; ///< The heading above it, when another part of the list begins, or null.
 } UiRow;
 
 /// Everything that the screen shows.
@@ -86,7 +87,7 @@ typedef struct {
     unsigned first_row;    ///< The topmost one on the screen.
     unsigned control;      ///< The selected UiControl of a row that has some.
     const char* hint;      ///< UiScreen_List: what the buttons do, or null for A and B.
-    const char* title;     ///< The other screens' heading and text.
+    const char* title;     ///< The other screens' heading and text. In a list, of its first part.
     const char* text;      ///< Lines end with '\n'.
     float fraction;        ///< UiScreen_Busy: 0 to 1, or negative when unknown.
     bool locked;           ///< UiScreen_Busy: the HOME Button is blocked.

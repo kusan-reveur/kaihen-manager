@@ -183,10 +183,12 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
 
 ## Plugins that the app installs
 
-- Ultrahand (`KNOWN_ULTRAHAND`) has code of its own and the second row, below Sphaira. All others come from the
+- Ultrahand (`KNOWN_ULTRAHAND`) has code of its own. All others come from the
   catalog and share `source/listed.c`: to add one, add it to the catalog, not here. `fillPlugins`
-  shows them below Sphaira and Ultrahand, installed or not, in the catalog's order, and then all others: the
-  owner wants them at the top.
+  shows them in the first part of the list, installed or not, as the owner wants: Sphaira, the
+  catalog's apps, Ultrahand, the catalog's plugins. The second part, "Other plugins", has those that
+  this app does not install. `UiRow.section` is the heading of a part. When that is scrolled away, it
+  stands in the place of the title. Five rows and one heading fit on the screen, not two headings.
 - Their row has the plugin's buttons too, as the owner missed them there in 2.4.0. `fillPlugins`
   then leaves out the plugin's own row; `g_row_known` and `g_row_plugins` say what a row has. The
   user only sees the name in the catalog (`pluginTitle`).
@@ -462,7 +464,7 @@ On 2026-12-29, before showing the app to others:
   2026-12-30. The owner had builds of it to test, and asked for the release without saying how the
   test went: ask before you rely on it.
 - 3.2.0 installs apps of the catalog, with SW2Transfer as the first. It is not released yet: the
-  owner has a build to test, called 3.2.0-test.
+  owner has builds to test, called 3.2.0-test and 3.2.0-test2.
 - On a computer, the real zips of 20261219.1 and 1.0.0 were installed over each other and went back,
   and GitHub's real lists of all three sources and of Ultrahand were read correctly. The host test
   itself only has made-up files.

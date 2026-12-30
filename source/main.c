@@ -1133,9 +1133,9 @@ static void fillPlugin(UiRow* row, const Plugin* plugin, int state) {
 }
 
 /// The row of one that the app can install.
-static void fillKnown(UiRow* rows, Known known, bool installed, const char* version) {
+static void fillKnown(UiRow* rows, unsigned at, Known known, bool installed, const char* version) {
     const KnownPlugin* plugin = knownPlugin(known);
-    UiRow* row = &rows[known];
+    UiRow* row = &rows[at];
     snprintf(row->title, sizeof(row->title), "%s", plugin->title);
     snprintf(row->note, sizeof(row->note), "%s", version);
     snprintf(row->text, sizeof(row->text), "%s", installed ? plugin->hint : plugin->about);
@@ -1146,33 +1146,37 @@ static void fillKnown(UiRow* rows, Known known, bool installed, const char* vers
         row->controls |= 1u << UiControl_Switch;
         row->on = sphairaIsMenu();
     }
-    g_row_known[known] = (int)known;
-    g_row_plugins[known] = NULL;
-    g_row_states[known] = -1;
+    g_row_known[at] = (int)known;
+    g_row_plugins[at] = NULL;
+    g_row_states[at] = -1;
 }
 
-/// First Sphaira, Ultrahand, and the apps and plugins of the catalog. The plugins have no other
-/// row then.
+/// First what this app installs: the apps, then those with a plugin, which has no other row
+/// then. The user's other plugins are the second part.
 static unsigned fillPlugins(UiRow* rows) {
     unsigned plugin_count = 0;
     const Plugin* plugins = pluginsLoad(&plugin_count);
     const unsigned known_count = knownLoad();
-    unsigned count = known_count;
-    bool installed[MAX_KNOWN] = {false};
-    for (unsigned i = 0; i < known_count; i++) {
+    unsigned count = 0;
+    bool installed[MAX_KNOWN] = {false}; // In the rows' order.
+    for (unsigned i = 0; i < 2 * known_count; i++) {
+        const Known known = i % known_count;
+        if (knownPlugin(known)->app != (i < known_count)) continue;
         char version[KNOWN_VERSION_SIZE];
-        installed[i] = knownInstalled(i, version);
-        fillKnown(rows, i, installed[i], version);
+        installed[count] = knownInstalled(known, version);
+        fillKnown(rows, count, known, installed[count], version);
+        count++;
     }
     for (unsigned i = 0; i < plugin_count; i++) {
         unsigned row = 0;
         while (row < known_count && !(installed[row] &&
-               !strcasecmp(plugins[i].name, knownPlugin(row)->plugin))) row++;
+               !strcasecmp(plugins[i].name, knownPlugin((Known)g_row_known[row])->plugin))) row++;
         if (row == known_count) {
             if (count == MAX_ROWS) continue;
             row = count++;
             g_row_known[row] = -1;
-        } else if (row != KNOWN_ULTRAHAND && !rows[row].note[0]) {
+            if (row == known_count) rows[row].section = "Other plugins";
+        } else if (g_row_known[row] != (int)KNOWN_ULTRAHAND && !rows[row].note[0]) {
             // One that the user copied there can still say its version itself.
             snprintf(rows[row].note, sizeof(rows[row].note), "%s", plugins[i].version);
         }
@@ -1224,7 +1228,7 @@ static void showList(UiView* view, List list) {
             BACKUPS_FOLDER;
     } else if (list == List_Plugins) {
         view->row_count = fillPlugins(rows);
-        snprintf(title, sizeof(title), "Apps and plugins");
+        snprintf(title, sizeof(title), "Apps and plugins managed by KaiHEN Manager");
         view->footer = "Put other plugins into " PLUGINS_FOLDER " on the SD card.";
     } else {
         view->row_count = fillZips(rows);

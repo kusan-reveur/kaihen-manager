@@ -53,13 +53,15 @@ static const Rect NotesArea = {484, 172, 700, UI_NOTE_ROWS * UI_NOTE_STEP};
 #define QUESTION_WIDTH 376
 #define NOTE_SIZE 20
 #define MAX_NOTE_LINE 240 ///< In bytes, without the last character.
-static const Rect FirstRow = {MARGIN, 160, FULL_WIDTH, 84};
-#define ROW_STEP 94
+static const Rect FirstRow = {MARGIN, 160, FULL_WIDTH, 82};
+#define ROW_STEP 90
+#define SECTION_HEIGHT 44 ///< What a heading between two rows needs.
 /// The controls of a row, below its top. The switch is in the middle of its place.
 static const Rect Controls[UiControl_Count] = {
-    {936, 16, 132, 52}, {528, 16, 84, 52}, {624, 16, 112, 52}, {748, 16, 112, 52}, {872, 16, 112, 52}, {998, 16, 150, 52}, {1162, 16, 52, 52}};
+    {936, 15, 132, 52}, {528, 15, 84, 52}, {624, 15, 112, 52}, {748, 15, 112, 52},
+    {872, 15, 112, 52}, {998, 15, 150, 52}, {1162, 15, 52, 52}};
 /// UiControl_Info in a row with UiControl_Choose.
-static const Rect InfoAtEnd = {1082, 16, 132, 52};
+static const Rect InfoAtEnd = {1082, 15, 132, 52};
 static const Rect CloseButton = {490, 554, 300, 72};
 
 static stbtt_fontinfo g_text_font, g_symbol_font;
@@ -514,9 +516,12 @@ unsigned uiMenuMove(unsigned selected, int x, int y) {
     return x < 0 ? selected & ~1u : x > 0 ? selected | 1 : selected;
 }
 
-static Rect rowRect(unsigned place) {
+/// The row at a place on the screen, from 0. The heading of the first one is the list's title.
+static Rect rowRect(const UiView* view, unsigned place) {
     Rect r = FirstRow;
     r.y += (int)place * ROW_STEP;
+    for (unsigned i = 1; i <= place; i++)
+        if (view->rows[view->first_row + i].section) r.y += SECTION_HEIGHT;
     return r;
 }
 
@@ -568,11 +573,17 @@ static void drawControls(Rect r, const UiRow* row, unsigned selected) {
 }
 
 static void drawList(const UiView* view) {
-    drawText(MARGIN, 144, 28, UI_TEXT, view->title);
+    const char* title_above = view->title;
+    for (unsigned i = 0; i <= view->first_row && i < view->row_count; i++)
+        if (view->rows[i].section) title_above = view->rows[i].section;
+    drawText(MARGIN, FirstRow.y - 16, 28, UI_TEXT, title_above);
     bool heading = false;
+    int end = FirstRow.y;
     for (unsigned i = 0; i < UI_LIST_ROWS && view->first_row + i < view->row_count; i++) {
         const UiRow* row = &view->rows[view->first_row + i];
-        const Rect r = rowRect(i);
+        const Rect r = rowRect(view, i);
+        end = r.y + r.height;
+        if (i && row->section) drawText(MARGIN, r.y - 16, 28, UI_TEXT, row->section);
         // With controls, one of these is selected, and the row only has a frame.
         const bool current = view->first_row + i == view->selected;
         const bool selected = current && !row->controls;
@@ -610,9 +621,8 @@ static void drawList(const UiView* view) {
     if (heading)
         drawCentered(Controls[UiControl_Switch].x + Controls[UiControl_Switch].width / 2, 146, 19,
                      UI_SOFT, "Automatic start");
-    const int height = (UI_LIST_ROWS - 1) * ROW_STEP + FirstRow.height;
-    drawScrollBar((Rect){FirstRow.x + FirstRow.width + 12, FirstRow.y, 8, height}, view->first_row,
-                  UI_LIST_ROWS, view->row_count);
+    drawScrollBar((Rect){FirstRow.x + FirstRow.width + 12, FirstRow.y, 8, end - FirstRow.y},
+                  view->first_row, UI_LIST_ROWS, view->row_count);
 }
 
 static void addNote(const char* text, const char* end, int indent, bool heading) {
@@ -892,7 +902,7 @@ int uiButtonAt(const UiView* view, int x, int y) {
     }
     for (unsigned i = 0; view->screen == UiScreen_List && i < UI_LIST_ROWS &&
          view->first_row + i < view->row_count; i++)
-        if (contains(rowRect(i), x, y)) return (int)(view->first_row + i);
+        if (contains(rowRect(view, i), x, y)) return (int)(view->first_row + i);
     return (view->screen == UiScreen_Result && contains(CloseButton, x, y)) ||
         (view->screen == UiScreen_Info && contains(InfoButton, x, y)) ? 0 : -1;
 }
