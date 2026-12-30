@@ -19,8 +19,12 @@ Installs, updates and reloads [kaiHEN](https://github.com/ouncebrew/kaihen) and 
 
 ## Install
 
-1. Copy `kaihen-manager.nro` from the [latest release](https://github.com/kusan-reveur/kaihen-manager/releases/latest) to `/switch/` on the SD card.
-2. **Before you go online, set the console's DNS to [90DNS](https://gitlab.com/a/90dns#usage-on-switch), or to a private DNS that blocks Nintendo, and turn off IPv6.** Otherwise the console may be banned.
+You need a Switch 2 that already runs kaiHEN: this app does not hack the console.
+
+1. **Before the console goes online, set its DNS to [90DNS](https://gitlab.com/a/90dns#usage-on-switch), or to a private DNS that blocks Nintendo, and turn off IPv6.** Otherwise it may be banned.
+2. Copy `kaihen-manager.nro` from the [latest release](https://github.com/kusan-reveur/kaihen-manager/releases/latest) to `/switch/` on the SD card, in one of these ways:
+   - **With the SD card in your computer:** easiest while you set up kaiHEN.
+   - **Over your network:** open OunceShell from hbmenu, which comes with kaiHEN, and press −. Connect to the address that it shows with an FTP app on your computer, such as FileZilla.
 3. Open the app from hbmenu.
 
 ## What it does
@@ -41,7 +45,7 @@ Needs the official kaiHEN from 1.0.0, SeanHeuc's from 20261208.1, or Ben216k's f
 
 The app can install these, and more plugins and apps as they come into the [kaiHEN catalog](https://github.com/kusan-reveur/kaihen-catalog):
 
-- [Ultrahand](https://github.com/ppkantorski/Ultrahand-Overlay) by ppkantorski, a menu that opens over any game: press ZL + ZR + Down, or hold the C button.
+- [Ultrahand](https://github.com/ppkantorski/Ultrahand-Overlay) by ppkantorski, an overlay that opens on top of any game: press ZL + ZR + Down, or hold the C button.
 - [Discord Activity](https://github.com/Pyro1992/switch2-discord-activity) by Pyro1992, which shows your game as your Discord status. It asks Nintendo's web store for names and icons, also when your DNS blocks Nintendo.
 
 Copy others to `/kaihen/plugins` on the SD card yourself. The switch in each row is the automatic start with kaiHEN. Your settings stay when you update a plugin.
