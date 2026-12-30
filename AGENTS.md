@@ -172,6 +172,10 @@ KaiHEN Manager is a homebrew app for Switch 2, in C. It is a fork of
   `UiControl`), and work with the arrows and A, and by touch. The owner found the X and Y Buttons
   for this in 2.1.0 weird, and did not want a page for each plugin either. While HEN starts or
   stops one, the list stays on the screen (`staying` in `runScreen`).
+- The memory that each plugin uses cannot be shown, as the owner asked on 2026-12-30: `svcGetInfo`
+  needs a handle of the plugin's process, and HEN 1.0.0 only gives its ID (`GetPluginProcess`). The
+  system calls that make a handle of an ID are not allowed for homebrew. kaiHEN would need a command
+  for it. The size of the `.nso` says nothing about the memory a plugin takes when it runs.
 - Ben216k's 20261227.chlorine has plugins that are parts of games (`"attach": true`). HEN does not
   start these.
 
