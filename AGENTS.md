@@ -349,7 +349,7 @@ Write decisions and their reasons here, not who asked for them or when.
   release. The repository must stay public for that.
 - To make a release: raise `VERSION` in the Makefile, build, test, commit and push, then
 
-      gh release create 3.2.0 build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
+      gh release create X.Y.Z build/kaihen-manager.nro -R kusan-reveur/kaihen-manager
 
   The tag must be `VERSION`, three numbers, and the file must have this name. The app
   refuses a file whose own description has another version than the tag. It does not see
@@ -441,7 +441,7 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 
 ## State
 
-- The latest release is 3.2.0. 3.2.1 is not released yet: a build called 3.2.1-test is being tried.
+- The latest release is 3.2.1.
 - 3.2.1 exits with + from every screen, but not while the worker thread runs, as it may be replacing
   files. After a reload that leads to the HOME Menu, as the button there does.
 - `git log` and the release notes say what each version changed. 2.6.1, 2.7.2 and 2.9.0 were only
