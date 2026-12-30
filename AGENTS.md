@@ -107,6 +107,9 @@ Write decisions and their reasons here, not who asked for them or when.
 - seedsow-semi-untethered also needs `kaihen/bin/attach/subsdk`, and at each start it moves an unpacked
   release over the installed kaiHEN: from `/sdcard`, `/bootstrap.bin`, `/kaihen/sdcard`, and from folders
   `/kaihen…` with one of these in them. So this app must not leave such names on the SD card.
+  It does so before kaiHEN starts, and the release is then gone from there, although its README says
+  otherwise. So one that is still there when this app runs was unpacked after that start, or another
+  loader started kaiHEN.
 - `third_party/libkaihen` has protocol 14, and 1.0.0 has 15, which only adds to it.
 - hbmenu is updated with kaiHEN, since 2.7.0. Every release's `sdcard/hbmenu.nro`
   goes to `/hbmenu.nro` (`HBMENU_FILE`), also an older one from a fork. `hasOtherMenu` keeps a
