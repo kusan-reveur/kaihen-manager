@@ -111,6 +111,11 @@ Write decisions and their reasons here, not who asked for them or when.
   otherwise. So one that is still there when this app runs was unpacked after that start, or another
   loader started kaiHEN.
 - `third_party/libkaihen` has protocol 14, and 1.0.0 has 15, which only adds to it.
+- `install.py` installs the app from a computer, for new users who do not want to take the SD card out.
+  It speaks nxlink: hbmenu's NetLoader (Y) and Sphaira's NXlink (on by default) save the file in
+  `/switch` and open it. It is Python as kaiHEN's PC launcher `ns2jb` needs that for its window too, and
+  uses only the standard library. It was tested against hbmenu's own `common/netloader.c` on a computer;
+  Sphaira's `nxlink.cpp` was only read. The README does not mention it until it has worked on a console.
 - hbmenu is updated with kaiHEN, since 2.7.0. Every release's `sdcard/hbmenu.nro`
   goes to `/hbmenu.nro` (`HBMENU_FILE`), also an older one from a fork. `hasOtherMenu` keeps a
   menu whose name does not end with "hbmenu": ouncebrew's is "nx-hbmenu", and Sphaira is
