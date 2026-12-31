@@ -449,6 +449,10 @@ Write decisions and their reasons here, not who asked for them or when.
 - A proxy that is on but does not work is an error, and nothing goes past it: the user may have it
   for a reason. If the setting cannot be read, the app connects directly, as before there was this.
 - Only the login that the settings have is supported, sent as Basic. Digest and NTLM are not.
+- Not known: whether it works on a console with a proxy that works. With a normal website entered as the
+  proxy, the app said that api.github.com was not found, so it had connected directly. The console was
+  probably offline then, as its own connection test goes through the proxy too, and without a network there is
+  no profile to read. With the proxy off, updating the app on a console works.
 - hbmenu takes the program's memory back at the exit. `endLook` waits up to 3 seconds, then
   closes the whole program instead, as a slow server can make it.
 - A failure of this check is never shown: the console may be offline on purpose.
@@ -604,7 +608,9 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 
 ## State
 
-- The latest release is 3.6.0, and `main` has nothing newer. It no longer offers the versions in the
+- The latest release is 3.6.0. `main` is 3.7.0, not released: it adds the proxy of the console's internet
+  settings.
+- 3.6.0 no longer offers the versions in the
   catalog's `avoid`. A test build of it was sent to a console before the release, but what was tried there
   is not recorded. On a computer, it chose the right version from GitHub's real list.
 - 3.5.0 added Choose a version for apps and plugins, the list notices when a plugin ends by itself, and
