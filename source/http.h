@@ -13,6 +13,7 @@
 /// Takes the next bytes of a reply. False stops the download.
 typedef bool (*HttpSink)(void* context, const void* bytes, size_t size);
 
-/// Downloads a http:// or https:// URL and follows redirects. False on any
+/// Downloads a http:// or https:// URL and follows redirects, through the proxy of
+/// the console's internet settings if that is on. False on any
 /// failure, also when the connection ends early; error then says why.
 bool httpGet(const char* url, HttpSink sink, void* context, char* error, size_t error_size);

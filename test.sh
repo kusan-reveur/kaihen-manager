@@ -19,7 +19,8 @@ python3 "$here/tests/test_server.py" serve release 18099 > /dev/null 2>&1 &
 server=$!
 # An old shell ends with 0 when a variable is not set.
 finished=
-trap 'kill $server; rm -rf "$work"; [ "$finished" ] || exit 1' EXIT
+proxies=
+trap 'kill $server $proxies; rm -rf "$work"; [ "$finished" ] || exit 1' EXIT
 sleep 1
 
 reset() {
@@ -340,6 +341,36 @@ offline "or finds no server" 'error "no-such-host.invalid was not found. Is the 
 result=$(./test latest $server_url empty/kaihen)
 case "$result" in *90DNS*) echo "FAILED: warns about the DNS when online"; exit 1 ;; esac
 echo "ok: does not warn when the server answers"
+# The proxy of the console's internet settings. It writes down what it is asked.
+python3 "$here/tests/proxy.py" 18097 > proxy.log 2>&1 &
+proxies=$!
+python3 "$here/tests/proxy.py" 18096 name:pass:word > login.log 2>&1 &
+proxies="$proxies $!"
+sleep 1
+proxied() { # proxied NAME TEXT PROXY SERVER
+    result=$(TEST_PROXY=$3 ./test latest "$4" SeanHeuc/kaihen | tr '\n' ' ')
+    check "$1" "$2"
+}
+found='found 20261219.1 2 SeanHeuc/kaihen error ""'
+proxied "asks through the proxy" "$found" 127.0.0.1:18097 $server_url
+grep -q "^GET $server_url/repos/SeanHeuc/kaihen/releases.* login=None$" proxy.log
+proxied "which looks up the server's name itself" 'no-such-host.invalid answered with error 502' \
+    127.0.0.1:18097 http://no-such-host.invalid
+proxied "with a name and password" "$found" 127.0.0.1:18096:name:pass:word $server_url
+proxied "and says when these are wrong" 'proxy 127.0.0.1 did not accept the name and password' \
+    127.0.0.1:18096:name:other $server_url
+proxied "also for a secure address" 'proxy 127.0.0.1 did not accept the name and password' \
+    127.0.0.1:18096 https://secure.invalid
+# There is no TLS on the host, so it ends after the tunnel is open.
+proxied "opens a tunnel for a secure address" 'No secure connection to secure.invalid' \
+    127.0.0.1:18096:name:pass:word https://secure.invalid
+grep -q '^CONNECT secure.invalid:443 login=name:pass:word$' login.log
+proxied "says when the proxy refuses that" 'The proxy 127.0.0.1 refused the connection (403)' \
+    127.0.0.1:18097 https://refused.invalid
+proxied "never goes past a proxy that is off" 'Could not connect to the proxy 127.0.0.1:18095' \
+    127.0.0.1:18095 $server_url
+proxied "or was not found" 'The proxy no-proxy.invalid was not found' no-proxy.invalid:1 $server_url
+proxied "or has no port" "proxy in the console's internet settings is not valid" 127.0.0.1 $server_url
 run "and leaves the choice as it is" 'chosen SeanHeuc/kaihen' sources
 # Release notes.
 run "has no notes when there are none" 'bytes 0' notes $server_url kaihen

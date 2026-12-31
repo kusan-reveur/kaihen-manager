@@ -36,6 +36,12 @@ typedef struct {
     const char* path;
 } Url;
 
+/// The proxy of the console's internet settings. Without a host there is none.
+typedef struct {
+    char host[0x65], port[8];
+    char login[0x41];  ///< "NAME:PASSWORD", or empty
+} Proxy;
+
 static bool parseUrl(const char* text, Url* url) {
     url->tls = !strncmp(text, "https://", 8);
     if (!url->tls && strncmp(text, "http://", 7)) return false;
@@ -54,6 +60,61 @@ static bool parseUrl(const char* text, Url* url) {
     }
     url->path = text[authority] == '/' ? text + authority : "/";
     return !strpbrk(url->path, " \r\n");
+}
+
+//-----------------------------------------------------------------------------
+// The proxy
+//-----------------------------------------------------------------------------
+
+/// Reads the proxy of the network that the console uses now. False only when it is
+/// on but cannot be used: the user wants it, so nothing may go past it then.
+static bool readProxy(Proxy* proxy, char* error, size_t error_size) {
+    memset(proxy, 0, sizeof(*proxy));
+#ifdef __SWITCH__
+    if (R_FAILED(nifmInitialize(NifmServiceType_User))) return true;
+    NifmNetworkProfileData profile;
+    const Result rc = nifmGetCurrentNetworkProfile(&profile);
+    nifmExit();
+    // Without a network there is no profile: the connection then says what is wrong.
+    if (R_FAILED(rc)) return true;
+    const NifmProxySetting* setting = &profile.ip_setting_data.proxy_setting;
+    if (!setting->enabled) return true;
+    snprintf(proxy->host, sizeof(proxy->host), "%.*s", (int)sizeof(setting->server),
+             setting->server);
+    if (setting->port) snprintf(proxy->port, sizeof(proxy->port), "%u", setting->port);
+    if (setting->auto_auth_enabled)
+        snprintf(proxy->login, sizeof(proxy->login), "%.*s:%.*s", (int)sizeof(setting->user),
+                 setting->user, (int)sizeof(setting->password), setting->password);
+#else
+    // The host test's: HOST:PORT or HOST:PORT:NAME:PASSWORD.
+    const char* setting = getenv("TEST_PROXY");
+    if (!setting) return true;
+    sscanf(setting, "%100[^:]:%7[^:]:%64s", proxy->host, proxy->port, proxy->login);
+#endif
+    if (proxy->host[0] && proxy->port[0] && !strpbrk(proxy->host, " \r\n")) return true;
+    snprintf(error, error_size, "The proxy in the console's internet settings is not valid.");
+    return false;
+}
+
+/// Writes the header with the proxy's name and password, or nothing without them.
+static void writeLogin(const Proxy* proxy, char* out, size_t size) {
+    static const char Digits[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    char text[(sizeof(proxy->login) + 2) / 3 * 4 + 1];
+    size_t used = 0;
+    const size_t length = strlen(proxy->login);
+    for (size_t i = 0; i < length; i += 3) {
+        const size_t left = length - i;
+        const unsigned bits = (unsigned)(unsigned char)proxy->login[i] << 16 |
+            (left > 1 ? (unsigned)(unsigned char)proxy->login[i + 1] << 8 : 0) |
+            (left > 2 ? (unsigned)(unsigned char)proxy->login[i + 2] : 0);
+        text[used++] = Digits[bits >> 18];
+        text[used++] = Digits[bits >> 12 & 63];
+        text[used++] = left > 1 ? Digits[bits >> 6 & 63] : '=';
+        text[used++] = left > 2 ? Digits[bits & 63] : '=';
+    }
+    text[used] = '\0';
+    if (used) snprintf(out, size, "Proxy-Authorization: Basic %s\r\n", text);
+    else out[0] = '\0';
 }
 
 //-----------------------------------------------------------------------------
@@ -104,20 +165,24 @@ static void disconnect(Connection* c) {
     free(c);
 }
 
-static Connection* connectTo(const Url* url, char* error, size_t error_size) {
+/// Connects to the proxy if there is one, else to the server. Without TLS yet.
+static Connection* connectTo(const Url* url, const Proxy* proxy, char* error,
+                             size_t error_size) {
+    const bool direct = !proxy->host[0];
+    const char* const host = direct ? url->host : proxy->host;
+    const char* const port = direct ? url->port : proxy->port;
     Connection* c = calloc(1, sizeof(*c));
     if (!c) {
         snprintf(error, error_size, "Out of memory.");
         return NULL;
     }
     c->socket = -1;
-    c->tls = url->tls;
     struct addrinfo hints = {0}, *addresses = NULL;
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_STREAM;
-    if (getaddrinfo(url->host, url->port, &hints, &addresses)) {
-        snprintf(error, error_size, "%s was not found. Is the console online?"
-                 HTTP_BEFORE_ONLINE, url->host);
+    if (getaddrinfo(host, port, &hints, &addresses)) {
+        snprintf(error, error_size, "%s%s was not found. Is the console online?"
+                 HTTP_BEFORE_ONLINE, direct ? "" : "The proxy ", host);
         disconnect(c);
         return NULL;
     }
@@ -134,15 +199,8 @@ static Connection* connectTo(const Url* url, char* error, size_t error_size) {
     }
     freeaddrinfo(addresses);
     if (c->socket < 0) {
-        snprintf(error, error_size, "Could not connect to %s:%s." HTTP_BEFORE_ONLINE, url->host,
-                 url->port);
-        disconnect(c);
-        return NULL;
-    }
-    unsigned code = 0;
-    if (c->tls && !startTls(c, url->host, &code)) {
-        snprintf(error, error_size, "No secure connection to %s (0x%x). Is the console's clock "
-                 "right?", url->host, code);
+        snprintf(error, error_size, "Could not connect to %s%s:%s." HTTP_BEFORE_ONLINE,
+                 direct ? "" : "the proxy ", host, port);
         disconnect(c);
         return NULL;
     }
@@ -202,6 +260,39 @@ static bool readLine(Connection* c, char* line, size_t capacity) {
     return true;
 }
 
+/// Says why the proxy refused. Not as "error 403": githubAsk takes that for GitHub's answer.
+static void explainProxy(const Proxy* proxy, int status, char* error, size_t error_size) {
+    if (status == 407)
+        snprintf(error, error_size, "The proxy %s did not accept the name and password in the "
+                 "console's internet settings.", proxy->host);
+    else
+        snprintf(error, error_size, "The proxy %s refused the connection (%d).", proxy->host,
+                 status);
+}
+
+/// Asks the proxy to pass everything on to the server. TLS then goes through it, so the
+/// proxy sees the server's name but not what is asked, and cannot change the answer.
+static bool openTunnel(Connection* c, const Url* url, const Proxy* proxy, char* error,
+                       size_t error_size) {
+    char line[1024], login[160];
+    writeLogin(proxy, login, sizeof(login));
+    const int length = snprintf(line, sizeof(line),
+        "CONNECT %s:%s HTTP/1.1\r\nHost: %s:%s\r\nUser-Agent: KaiHEN-Manager\r\n%s\r\n",
+        url->host, url->port, url->host, url->port, login);
+    bool ok = length > 0 && (size_t)length < sizeof(line) && sendAll(c, line, (size_t)length) &&
+        readLine(c, line, sizeof(line)) && !strncmp(line, "HTTP/1.", 7);
+    const int status = ok && strlen(line) > 9 ? atoi(line + 9) : 0;
+    if (ok && status / 100 != 2) {
+        explainProxy(proxy, status, error, error_size);
+        return false;
+    }
+    while (ok && (ok = readLine(c, line, sizeof(line))) && line[0]) {}
+    // The server waits for our first bytes, so nothing else can be here yet.
+    ok = ok && c->used == c->size;
+    if (!ok) snprintf(error, error_size, "The proxy %s did not answer.", proxy->host);
+    return ok;
+}
+
 /// Passes size bytes on, or with UINT64_MAX all until the server closes.
 static bool readBody(Connection* c, uint64_t size, HttpSink sink, void* context) {
     while (size) {
@@ -238,22 +329,43 @@ static bool readChunks(Connection* c, HttpSink sink, void* context) {
 //-----------------------------------------------------------------------------
 
 /// Makes one request. A redirect's target replaces url, with *redirected.
-static bool request(char* url, HttpSink sink, void* context, bool* redirected, char* error,
-                    size_t error_size) {
+static bool request(char* url, const Proxy* proxy, HttpSink sink, void* context,
+                    bool* redirected, char* error, size_t error_size) {
     Url target;
     if (!parseUrl(url, &target)) {
         snprintf(error, error_size, "The update address is not valid.");
         return false;
     }
-    Connection* c = connectTo(&target, error, error_size);
+    Connection* c = connectTo(&target, proxy, error, error_size);
     if (!c) return false;
+    const bool proxied = proxy->host[0] != '\0';
+    if (target.tls) {
+        if (proxied && !openTunnel(c, &target, proxy, error, error_size)) {
+            disconnect(c);
+            return false;
+        }
+        unsigned code = 0;
+        c->tls = true;
+        if (!startTls(c, target.host, &code)) {
+            snprintf(error, error_size, "No secure connection to %s (0x%x). Is the console's "
+                     "clock right?", target.host, code);
+            disconnect(c);
+            return false;
+        }
+    }
 
-    static char line[MAX_URL + 512];
+    // Without TLS, a proxy gets the whole address and its login. Never the server behind it.
+    const bool whole = proxied && !target.tls;
+    const char* const colon = strcmp(target.port, target.tls ? "443" : "80") ? ":" : "";
+    const char* const port = colon[0] ? target.port : "";
+    char login[160] = "";
+    if (whole) writeLogin(proxy, login, sizeof(login));
+    static char line[MAX_URL + 1024];
     const int length = snprintf(line, sizeof(line),
-        "GET %s HTTP/1.1\r\nHost: %s%s%s\r\nUser-Agent: KaiHEN-Manager\r\nAccept: */*\r\n"
-        "Connection: close\r\n\r\n", target.path, target.host,
-        strcmp(target.port, target.tls ? "443" : "80") ? ":" : "",
-        strcmp(target.port, target.tls ? "443" : "80") ? target.port : "");
+        "GET %s%s%s%s%s HTTP/1.1\r\nHost: %s%s%s\r\nUser-Agent: KaiHEN-Manager\r\n"
+        "Accept: */*\r\n%sConnection: close\r\n\r\n", whole ? "http://" : "",
+        whole ? target.host : "", whole ? colon : "", whole ? port : "", target.path,
+        target.host, colon, port, login);
     bool ok = length > 0 && (size_t)length < sizeof(line) && sendAll(c, line, (size_t)length) &&
         readLine(c, line, sizeof(line)) && !strncmp(line, "HTTP/1.", 7);
     const int status = ok && strlen(line) > 9 ? atoi(line + 9) : 0;
@@ -279,6 +391,9 @@ static bool request(char* url, HttpSink sink, void* context, bool* redirected, c
         if (!ok) snprintf(error, error_size, "%s sent an unsafe address.", target.host);
         *redirected = ok;
         if (ok) strcpy(url, location);
+    } else if (whole && status == 407) {
+        ok = false;
+        explainProxy(proxy, status, error, error_size);
     } else if (status != 200) {
         ok = false;
         snprintf(error, error_size, "%s answered with error %d.", target.host, status);
@@ -297,9 +412,11 @@ bool httpGet(const char* address, HttpSink sink, void* context, char* error, siz
         return false;
     }
     strcpy(url, address);
+    Proxy proxy;
+    if (!readProxy(&proxy, error, error_size)) return false;
     for (int i = 0; i <= MAX_REDIRECTS; i++) {
         bool redirected = false;
-        if (!request(url, sink, context, &redirected, error, error_size)) return false;
+        if (!request(url, &proxy, sink, context, &redirected, error, error_size)) return false;
         if (!redirected) return true;
     }
     snprintf(error, error_size, "The server redirects too often.");

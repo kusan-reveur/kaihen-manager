@@ -43,6 +43,7 @@ The easiest way is to ask an AI agent on your computer, such as Claude Code or C
 - **Backups:** keeps your last three kaiHENs.
 - **Blacklist:** shows whether Nintendo's list on your console blocks the games that can start kaiHEN: SmileBASIC, Civ 7, Seedsow and Minecraft. If yours is blocked, do not restart the console.
 - **Updates itself.**
+- **Proxy:** downloads go through the one in the console's internet settings, if it is on.
 
 ## Plugins
 
