@@ -354,6 +354,15 @@ Write decisions and their reasons here, not who asked for them or when.
   for that start (the command 0x4b480002). s2.2 has not, so kaiHEN falls back to the old one. No crash
   report was looked at. Any other plugin that is built again for 1.0.0 can fail in the same way.
 - So the catalog says to avoid v1.1.10-s2.3, and the app offers v1.1.10-s2.2.
+- The fix is in a pull request to the plugin, `Pyro1992/switch2-discord-activity#2`: `pluginRunWithStack()`
+  with 0x16000 bytes. With it the plugin keeps running on a console with kaiHEN 1.0.0. The `avoid` entry stays
+  after a fixed release, as it names only s2.3; a newer version is offered by itself.
+- Three more are open there: the overlay's English names (#1), "Homebrew" instead of the game that hbmenu runs
+  in (#3), and a list of games that never show up (#4, on top of #3). Their branches are in the fork
+  `kusan-reveur/switch2-discord-activity`, which is only for pull requests: the catalog keeps pointing to
+  Pyro1992's releases. Keeping a version of its own is worth it only if the pull requests stay unanswered.
+- To build the plugin, its libkaihen must come from kaiHEN 1.0.0 or later. The devkit image here has 20261201.1,
+  without `pluginRunWithStack()`: run `make install` in `libkaihen/` of kaiHEN's 1.0.0 tag inside the container first.
 - It writes `/switchrpc_log.txt` anew at each start. Its repository has its issues turned off.
 - It keeps settings and its login in `/config/switchrpc.ini` and `/config/switchrpc_token`. This app
   leaves them alone.
