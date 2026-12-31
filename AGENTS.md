@@ -575,6 +575,18 @@ It expects Linux. On macOS it needs `brew install minizip json-c openssl@3`, the
 folders in `CPATH` and `LIBRARY_PATH`, and GNU's `xargs` and `wc` in `PATH` (`findutils`
 and `coreutils`).
 
+### On a console
+
+The easiest way is nxlink, and an agent can do all of it on the computer. Build with
+`make VERSION=X.Y.Z-test`. Ask the user to open hbmenu and press Y, or to open Sphaira with NXlink on, and
+wait until they say that it is open. Then, as `install.py` sends the app that is in its own folder:
+
+    D=$(mktemp -d) && cp install.py build/kaihen-manager.nro "$D" && python3 "$D/install.py"
+
+It replaces the installed app and opens at once. Say what to try. The way back is the update to the
+latest release, which a test build is offered. nxlink only sends one app: for a plugin's files, use the FTP
+server of Sphaira or OunceShell.
+
 ## Screenshots
 
 The README's pictures are not from a console. `tests/host_test.c` fills the screens with example
