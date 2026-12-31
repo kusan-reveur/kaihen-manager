@@ -353,6 +353,10 @@ Write decisions and their reasons here, not who asked for them or when.
   at least 9.5 KB: 3.7 KB up to `sendRequest`, and most of the rest for curl's own printf. s2.3 has the code
   for that start (the command 0x4b480002). s2.2 has not, so kaiHEN falls back to the old one. No crash
   report was looked at. Any other plugin that is built again for 1.0.0 can fail in the same way.
+- After 1.0.0, kaiHEN's main changed how it hands a plugin its sessions (`PluginRuntimeVersion` 3 in
+  `libkaihen/source/plugin_startup.h`; every version up to 1.0.0 has 2). By its own comment every plugin must be
+  built again for that, and by the code one that was built with it does not start on 1.0.0 or older. When a
+  kaiHEN with it is released, check the plugins in the catalog, Ultrahand's too, before people update.
 - So the catalog says to avoid v1.1.10-s2.3, and the app offers v1.1.10-s2.2.
 - The fix is in a pull request to the plugin, `Pyro1992/switch2-discord-activity#2`: `pluginRunWithStack()`
   with 0x16000 bytes. With it the plugin keeps running on a console with kaiHEN 1.0.0. The `avoid` entry stays
