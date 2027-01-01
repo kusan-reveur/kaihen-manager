@@ -325,14 +325,12 @@ Write decisions and their reasons here, not who asked for them or when.
   source of 2.2.2 and kaiHEN 1.0.0, it looks for `/kaihen/plugins/sw2transfer.nso`, which kaiHEN
   moves into a folder: it then takes its plugin for not installed, and cannot delete it. The row of
   the plugin in this app can.
-- On a console, uploads work in Chrome, but in Safari 27.2 they stop after 1 to 2 seconds. That is
-  not from this app. macOS's figures (`nettop`) for the six stuck connections: each sent one piece
-  of 2 MB, got its answer, sent about 20 KB of the next one, and then nothing, with no loss and with
-  room at the console. The console closed them later, after 2 minutes by its source. Why Safari
-  stops is not known. Its own server and page, built for the Mac, work with WebKit, but only without
-  a real network between them. It is reported as Rodpad/SW2Transfer issue 5, without these figures:
-  they are here if its developer asks. The catalog's text for it and the README say that uploads
-  fail in Safari: take that out once a release fixes it.
+- On one network, uploads to a console with 2.2.2 worked in Chrome, but in Safari 27.2 they stopped after 1 to
+  2 seconds. macOS's figures (`nettop`) for the six stuck connections: each sent one piece of 2 MB, got its
+  answer, sent about 20 KB of the next one, and then nothing, with no loss and with room at the console. It is
+  Rodpad/SW2Transfer issue 5, without these figures. Its developer cannot repeat it with 2.3.0 and Safari 27.4,
+  and asks about a VPN, iCloud Private Relay and extensions. It may be that network, so neither the catalog nor
+  the README warns about Safari. Only do so again if it also happens on another network.
 - `ItsNerisma/sw2-webfile-manager` was looked at first, and not taken: a plugin that is always on,
   without a password, two days old then, and it changes code of the FS process, as Home Tiles did.
   Sphaira has FTP and MTP too, in its menu under Network, both off at first.

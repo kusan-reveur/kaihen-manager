@@ -759,7 +759,6 @@ int main(int argc, char** argv) {
             {"About", "File transfer with your web browser, by Rodpad"},
             {"Not installed", "It goes to /switch/sw2transfer/sw2transfer.nro"},
             {"Password", "None at first. Set one on its main screen"},
-            {"Safari", "Uploads fail in it. Use another browser"},
             {"Background plugin", "Not installed. Transfers while the app is closed. Found under Updates"}};
         static const UiFact info_ultra[] = {
             {"About", "A popular menu that opens over any game, by ppkantorski"},
@@ -779,7 +778,7 @@ int main(int argc, char** argv) {
         INFO("info_off.ppm", "Sphaira", sphaira_facts, 4, info_off, 3, 2);
         INFO("info_menu.ppm", "Sphaira", menu_facts, 3, info_rows, 3, 1);
         INFO("info_civ.ppm", "Civ-Autoloader", info_civ, 4, info_rows, 2, 0);
-        INFO("info_sw2.ppm", "SW2Transfer", info_sw2, 5, info_rows, 2, 0);
+        INFO("info_sw2.ppm", "SW2Transfer", info_sw2, 4, info_rows, 2, 0);
         INFO("info_ultra.ppm", "Ultrahand", info_ultra, 4, info_rows, 2, 1);
         INFO("info_most.ppm", "SW2Transfer", info_most, UI_FACTS, info_rows, 2, 0);
         INFO("info_most3.ppm", "Sphaira", info_most, UI_FACTS - 1, info_rows, 3, 0);
