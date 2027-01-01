@@ -618,7 +618,7 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 
 ## State
 
-- The latest release is 3.6.0. `main` is 3.7.0, not released: it adds the proxy of the console's internet
+- The latest release is 3.7.0, and `main` has nothing newer. It adds the proxy of the console's internet
   settings, and names kusan-reveur as the app's author, which hbmenu shows. That was "kaiHEN" before, from the
   app that this one began as, although this project is not affiliated with kaiHEN.
 - 3.6.0 no longer offers the versions in the
