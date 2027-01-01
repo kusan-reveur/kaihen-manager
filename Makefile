@@ -46,7 +46,7 @@ $(OUT)/kaihen-manager.elf: $(OBJECTS) $(OUT)/switch.specs
 	$(PREFIX)gcc $(LDFLAGS) $(OBJECTS) $(LIBS) -o $@
 
 $(OUT)/kaihen-manager.nacp: Makefile | $(OUT)
-	$(DEVKITPRO)/tools/bin/nacptool --create "KaiHEN Manager" "kaiHEN" "$(VERSION)" $@
+	$(DEVKITPRO)/tools/bin/nacptool --create "KaiHEN Manager" "kusan-reveur" "$(VERSION)" $@
 
 $(OUT)/kaihen-manager.nro: $(OUT)/kaihen-manager.elf $(OUT)/kaihen-manager.nacp icon.jpg
 	$(DEVKITPRO)/tools/bin/elf2nro $< $@ --nacp=$(OUT)/kaihen-manager.nacp --icon=icon.jpg
