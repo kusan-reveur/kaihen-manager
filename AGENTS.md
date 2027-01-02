@@ -218,6 +218,7 @@ Write decisions and their reasons here, not who asked for them or when.
   confirmed here. To check: it must change when a plugin starts or stops, and be the number of
   `stevSTANY/kaihen-reload-overlay`, which asks about its own process, a plugin. By that project's README, a
   reload into the official 1.0.0 needs about 9 MB, and fails with 0x75c when there is less.
+  kaiHEN asks the same about FS at its start (`qualifyFsImage`), and needs 6 MB there for LayeredFS.
 - It is a bar that is filled by what is free, as a battery's (`drawMemory` in `source/ui.c`). How much there is in
   all is not known: the total above is only what is free and what that one process has, and the system calls for
   the limit itself need a handle that homebrew does not get. So `MEMORY_FULL`, 64 MB, is a guess, as
@@ -454,6 +455,9 @@ Write decisions and their reasons here, not who asked for them or when.
   is doing something. An answer that is late only shows in the menu.
 - There is no such screen when the kept answer says that there is nothing new. When it says that there is,
   GitHub is asked again, as the new version's file and notes are not kept.
+- A build with "test" in its version has neither this screen nor the question: any release counts as newer, and
+  one press would replace what is to be tried. To see both, build with an old version, such as
+  `make VERSION=3.6.9`.
 - "Not now" counts for that version only: `latest.json` has it as `declined`, and the start asks again when
   there is a newer one. The menu still shows the update. The same button after Update this app counts too.
 - This is only for this app. A new kaiHEN only shows in the menu, as the autoloader must support it.
@@ -608,8 +612,8 @@ wait until they say that it is open. Then, as `install.py` sends the app that is
 
     D=$(mktemp -d) && cp install.py build/kaihen-manager.nro "$D" && python3 "$D/install.py"
 
-It replaces the installed app and opens at once. Say what to try. The way back is the update to the
-latest release, which a test build is offered. nxlink only sends one app: for a plugin's files, use the FTP
+It replaces the installed app and opens at once. Say what to try. The way back is Update this app, which
+always offers a test build the latest release. nxlink only sends one app: for a plugin's files, use the FTP
 server of Sphaira or OunceShell.
 
 ## Screenshots
@@ -646,10 +650,9 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 ## State
 
 - `main` is 3.8.0, which is not released. It looks for a new version of this app at the start, with a
-  loading screen, and asks about it. That is in `source/main.c`, so it must be tried on a console first. A
-  test build (`make VERSION=3.8.0-test`) is offered the latest release, which shows both screens. Users see
-  them from the first release after 3.8.0. It also shows the free memory below the list of plugins, which needs the
-  check on a console that is described there.
+  loading screen, and asks about it. The question was seen on a console. Users see them from the first release after
+  3.8.0. It also shows the free memory below the list of plugins. On that console there was no bar. Whether that
+  was the test build, or 3.7.0 after its question, is not known.
 - The latest release is 3.7.0. It adds the proxy of the console's internet
   settings, and names kusan-reveur as the app's author, which hbmenu shows. That was "kaiHEN" before, from the
   app that this one began as, although this project is not affiliated with kaiHEN.

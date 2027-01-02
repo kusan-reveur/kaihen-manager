@@ -13,6 +13,7 @@
 #define MAX_SIZE (32ull << 20)
 
 const char* managerVersion(void) { return MANAGER_VERSION; }
+bool managerIsTest(void) { return strstr(managerVersion(), "test") != NULL; }
 
 /// Reads exactly three numbers, as in 1.2.3.
 static bool parseNumbers(const char* text, unsigned long numbers[3]) {

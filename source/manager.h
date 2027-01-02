@@ -14,6 +14,8 @@ typedef struct {
 
 /// This app's version.
 const char* managerVersion(void);
+/// Whether this is a build for testing, whose version says so.
+bool managerIsTest(void);
 /// Whether a release has a newer one. False when it is no version.
 bool managerIsNewer(const char* version);
 

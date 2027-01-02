@@ -1812,8 +1812,8 @@ static void runScreen(Framebuffer* framebuffer) {
     startLook(view.source, true);
     showLatest(&view);
     const u64 started = armGetSystemTick();
-    // Without the file, an update could not replace it.
-    if (g_app[0] && g_latest.look_for_app && isLookingForApp()) {
+    // Without the file, an update could not replace it. And nobody wants to replace a test build.
+    if (g_app[0] && !managerIsTest() && g_latest.look_for_app && isLookingForApp()) {
         view.title = "Checking for a new version";
         view.screen = UiScreen_Start;
     }
