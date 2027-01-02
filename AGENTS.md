@@ -651,8 +651,10 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 
 - `main` is 3.8.0, which is not released. It looks for a new version of this app at the start, with a
   loading screen, and asks about it. The question was seen on a console. Users see them from the first release after
-  3.8.0. It also shows the free memory below the list of plugins. On that console there was no bar. Whether that
-  was the test build, or 3.7.0 after its question, is not known.
+  3.8.0. It also shows the free memory below the list of plugins, which nobody has looked at on a console yet. Before
+  the release, read it there with the usual plugins and with all stopped: it must change, and the second number
+  should be `MEMORY_FULL`. 3.8.0-test2 is on a console for that. It also shows the results and numbers of
+  `svcGetInfo` in the place of the list's last line, which is not in this source.
 - The latest release is 3.7.0. It adds the proxy of the console's internet
   settings, and names kusan-reveur as the app's author, which hbmenu shows. That was "kaiHEN" before, from the
   app that this one began as, although this project is not affiliated with kaiHEN.
