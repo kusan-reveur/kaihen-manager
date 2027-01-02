@@ -1030,6 +1030,17 @@ recall "nor from a damaged file" 'kaiHEN asked "" -1 | app asked "" 0'
 echo '{"answers": [1, {}, {"time": "x"}, null]}' > $kept
 recall "nor from another one" 'kaiHEN asked "20261219.1" 2 | app asked "1.4.0" 1' $server_url
 recall "which it replaces" 'kaiHEN known "20261219.1" 2 | app known "1.4.0" 1'
+# The user does not want this version of the app: the start does not ask about it again.
+run "wants each version at first" wanted declined 1.4.0
+./test decline 1.4.0
+run "remembers the version that was declined" declined declined 1.4.0
+run "but not for the next one" wanted declined 1.4.1
+recall "and still knows the answers" 'kaiHEN known "20261219.1" 2 | app known "1.4.0" 1'
+kept_since 28801
+recall "asks again after 8 hours" 'kaiHEN asked "20261219.1" 2 | app asked "1.4.0" 1' $server_url
+run "but not the user" declined declined 1.4.0
+./test decline 1.4.1
+run "only remembers the last one" wanted declined 1.4.0
 rm $kept
 mv system-before sd/kaihen/system.json
 mkdir -p sd/switch/kaihen-manager-old.nro/full

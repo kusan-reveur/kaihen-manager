@@ -818,6 +818,16 @@ static void drawMessage(const UiView* view, Icon icon, uint32_t accent) {
                   UI_SOFT, true, view->text);
 }
 
+/// The logo in a ring that turns, while the app looks for a new version of itself.
+static void drawStart(const UiView* view) {
+    const int x = UI_WIDTH / 2, y = 290, size = 128;
+    drawArc((float)x, (float)y, 128, 12, 0, 1, UI_WHITE, 34);
+    drawArc((float)x, (float)y, 128, 12, (float)fmod(view->seconds * 0.8, 1), 0.28f, UI_BLUE, 255);
+    drawIcon(x - size / 2, y - size / 2, size, Icon_Logo, UI_WHITE, UI_BLUE);
+    drawCentered(x, 500, 44, UI_TEXT, "KaiHEN Manager");
+    drawCentered(x, 548, 24, UI_SOFT, view->title);
+}
+
 /// Which games can start kaiHEN, on the right. Smaller when it needs more than the
 /// width.
 static void drawBlacklist(const Blacklist* blacklist, float width) {
@@ -882,7 +892,7 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
     g_pixels = pixels;
     g_stride = stride;
     drawBackground();
-    drawHeader(view);
+    if (view->screen != UiScreen_Start) drawHeader(view);
 
     const char* hint = "";
     switch (view->screen) {
@@ -918,6 +928,10 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
     case UiScreen_Info:
         drawInfo(view);
         hint = view->note_count > UI_NOTE_ROWS ? "Up/Down Scroll    " UI_LEAVE : UI_LEAVE;
+        break;
+    case UiScreen_Start:
+        drawStart(view);
+        hint = UI_B " Skip    " UI_PLUS " Exit";
         break;
     }
     const float hint_x = UI_WIDTH - MARGIN - textWidth(hint, 25);

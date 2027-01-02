@@ -99,7 +99,7 @@ typedef struct {
     const char* footer;    ///< Bottom left, or null. In two lines when it is long.
     const Blacklist* blacklist; ///< Shown below the installed version, or null.
     enum { UiScreen_Menu, UiScreen_Busy, UiScreen_List, UiScreen_Offer, UiScreen_Result,
-           UiScreen_Info } screen;
+           UiScreen_Info, UiScreen_Start } screen;
     unsigned selected;     ///< The selected button or row.
     const UiRow* rows;     ///< UiScreen_List
     unsigned row_count;
@@ -109,7 +109,7 @@ typedef struct {
     unsigned control;      ///< The selected UiControl of a row that has some.
     const char* hint;      ///< UiScreen_List: what the buttons do, or null for A and B.
     const char* title;     ///< The other screens' heading and text. In a list, of its first part.
-    const char* text;      ///< Lines end with '\n', and can begin with UI_WARN.
+    const char* text;      ///< Lines end with '\n', and can begin with UI_WARN. Not in UiScreen_Start.
     float fraction;        ///< UiScreen_Busy: 0 to 1, or negative when unknown.
     bool locked;           ///< UiScreen_Busy: the HOME Button is blocked.
     bool good;             ///< UiScreen_Result

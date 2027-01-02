@@ -27,6 +27,8 @@
 #define RELOAD_SECONDS 120
 /// How long the exit to hbmenu waits for the look for updates to end.
 #define CLOSE_SECONDS 3
+/// How long the start waits for the answer about a new version of this app.
+#define START_SECONDS 4
 /// How long HEN may take to start or stop a plugin. It waits for a game that is
 /// being started, for the plugin to close, and for the plugin to be ready.
 #define PLUGIN_SECONDS 40
@@ -120,6 +122,9 @@ static struct {
 } g_latest;
 /// That thread runs. Under g_lock.
 static bool g_looking;
+/// It has nothing more to find out about this app: g_latest's part about that can be read. Under
+/// g_lock.
+static bool g_app_looked;
 /// It shall end soon. Under g_lock.
 static bool g_stop_looking;
 /// For the screen's thread: that thread asks about the apps and plugins, and nothing for the menu.
@@ -189,6 +194,14 @@ static bool isLooking(void) {
     return result;
 }
 
+/// Whether that thread still has to find out about this app.
+static bool isLookingForApp(void) {
+    mutexLock(&g_lock);
+    const bool result = g_looking && !g_app_looked;
+    mutexUnlock(&g_lock);
+    return result;
+}
+
 static void stopLooking(void) {
     mutexLock(&g_lock);
     g_stop_looking = true;
@@ -215,15 +228,19 @@ static void lookMain(void* argument) {
     (void)argument;
     static char error[512];
     if (R_SUCCEEDED(socketInitializeDefault())) {
-        if (g_latest.look_for_release)
-            g_latest.release_known = updateLatest(GITHUB_SERVER, g_latest.source,
-                                                  &g_latest.release, error, sizeof(error));
+        // First, as the start waits for it.
         if (!mustStopLooking() && g_latest.look_for_app) {
             const UpdateResult result = managerCheck(GITHUB_SERVER, ignoreProgress, &g_latest.app,
                                                      error, sizeof(error));
             g_latest.app_known = result != UpdateResult_Failed;
             g_latest.app_newer = result == UpdateResult_Available;
         }
+        mutexLock(&g_lock);
+        g_app_looked = true;
+        mutexUnlock(&g_lock);
+        if (!mustStopLooking() && g_latest.look_for_release)
+            g_latest.release_known = updateLatest(GITHUB_SERVER, g_latest.source,
+                                                  &g_latest.release, error, sizeof(error));
         if (!mustStopLooking() && !g_latest.catalog_asked)
             g_latest.catalog_asked = g_latest.catalog_new =
                 catalogDownload(CATALOG_SERVER, g_latest.catalog, error, sizeof(error));
@@ -257,6 +274,12 @@ static void closeLook(void) {
     g_look_open = false;
 }
 
+/// What is kept about this app.
+static void recallApp(void) {
+    g_latest.app_known = latestRecallApp(&g_latest.app);
+    g_latest.app_newer = managerIsNewer(g_latest.app.version);
+}
+
 /// Closes the thread when it has ended, and takes over what it found. Only for the menu and the
 /// lists, while no worker thread runs. False when there was none.
 static bool finishLook(void) {
@@ -272,12 +295,13 @@ static bool finishLook(void) {
         if (g_latest.look_for_release && g_latest.release_known)
             latestRememberHen(&g_latest.release);
         if (g_latest.look_for_app && g_latest.app_known) latestRememberApp(&g_latest.app);
+        else if (g_latest.look_for_app) recallApp();
     }
     return true;
 }
 
 static void startLookThread(ThreadFunc entry) {
-    g_stop_looking = false;
+    g_stop_looking = g_app_looked = false;
     g_looking = true;
     g_look_open = R_SUCCEEDED(threadCreate(&g_look_thread, entry, NULL, NULL, 0x20000, 0x2c, -2));
     if (g_look_open && R_SUCCEEDED(threadStart(&g_look_thread))) return;
@@ -285,16 +309,21 @@ static void startLookThread(ThreadFunc entry) {
     g_look_open = g_looking = false;
 }
 
-/// Only after closeLook.
-static void startLook(const char* source) {
+/// Whether there is a version of this app that the start asks about.
+static bool isAppWanted(void) {
+    return g_latest.app_known && g_latest.app_newer && !latestDeclinedApp(g_latest.app.version);
+}
+
+/// Only after closeLook. first is for the start, whose question needs the new version's file and
+/// notes, which are not kept.
+static void startLook(const char* source, bool first) {
     snprintf(g_latest.source, sizeof(g_latest.source), "%s", source);
     g_latest.release_known = latestRecallHen(source, &g_latest.release);
     g_latest.look_for_release = !g_latest.release_known;
-    if (!g_latest.app_known) {
-        g_latest.app_known = latestRecallApp(&g_latest.app);
-        g_latest.app_newer = managerIsNewer(g_latest.app.version);
-    }
-    g_latest.look_for_app = !g_latest.app_known;
+    if (!g_latest.app_known) recallApp();
+    g_latest.look_for_app = !g_latest.app_known || (first && isAppWanted());
+    // finishLook goes back to what is kept when no answer comes.
+    if (g_latest.look_for_app) g_latest.app_known = false;
     startLookThread(lookMain);
 }
 
@@ -731,6 +760,15 @@ static void checkForUpdate(void) {
     }
 }
 
+/// The question about g_app_release.
+static void describeApp(char* title, size_t title_size, char* text, size_t size) {
+    snprintf(title, title_size, "KaiHEN Manager %s is available", g_app_release.version);
+    snprintf(text, size, "You have %s. The new one has %.1f MB.\n"
+             "Recommended: the latest version works best with new kaiHEN and app releases.\n"
+             "It replaces only this app. kaiHEN stays as it is.", managerVersion(),
+             (double)g_app_release.file.size / 1e6);
+}
+
 static void checkForApp(void) {
     char title[64], text[640];
     if (!g_app[0]) {
@@ -748,10 +786,7 @@ static void checkForApp(void) {
     }
     switch (result) {
     case UpdateResult_Available:
-        snprintf(title, sizeof(title), "KaiHEN Manager %s is available", g_app_release.version);
-        snprintf(text, sizeof(text), "You have %s. The new one has %.1f MB.\n"
-                 "It replaces only this app. kaiHEN stays as it is.", managerVersion(),
-                 (double)g_app_release.file.size / 1e6);
+        describeApp(title, sizeof(title), text, sizeof(text));
         offer(Job_InstallApp, List_None, title, text);
         break;
     case UpdateResult_Current:
@@ -1484,7 +1519,7 @@ static void showLatest(UiView* view) {
             snprintf(update, sizeof(update), "Up to date with %.48s", view->source);
         view->update = update;
     }
-    if (looking && g_latest.look_for_app) {
+    if (looking && g_latest.look_for_app && isLookingForApp()) {
         view->app_update = "Checking for an update";
     } else if (g_latest.app_known) {
         view->app_update_ready = g_latest.app_newer;
@@ -1517,6 +1552,20 @@ static void showMenu(UiView* view, unsigned selected) {
     view->selected = selected;
     view->screen = UiScreen_Menu;
     showLatest(view);
+}
+
+/// Asks at the start whether to install this app's new version.
+static void askAboutApp(UiView* view) {
+    static char title[64], text[640];
+    g_app_release = g_latest.app;
+    describeApp(title, sizeof(title), text, sizeof(text));
+    view->title = title;
+    view->text = text;
+    view->button = "Update";
+    view->other = "Not now";
+    showNotes(view, g_app_release.notes);
+    view->selected = 0;
+    view->screen = UiScreen_Offer;
 }
 
 /// The installed version, and whose it is.
@@ -1729,7 +1778,7 @@ static void runScreen(Framebuffer* framebuffer) {
     bool pulling = false;
     int pull_y = 0, pull_first = 0;
     // Look for updates once nothing else does.
-    bool look = true;
+    bool look = false;
     PadRepeater repeater;
     padRepeaterInitialize(&repeater, 20, 3);
     PadState pad;
@@ -1741,9 +1790,18 @@ static void runScreen(Framebuffer* framebuffer) {
     bool close = false;
     static AppletHookCookie focus;
     static Blacklist blacklist;
-    static bool check = true;
+    static bool check;
     appletHook(&focus, onFocus, &check);
+    blacklistCheck(&blacklist);
     view.blacklist = &blacklist;
+    startLook(view.source, true);
+    showLatest(&view);
+    const u64 started = armGetSystemTick();
+    // Without the file, an update could not replace it.
+    if (g_app[0] && g_latest.look_for_app && isLookingForApp()) {
+        view.title = "Checking for a new version";
+        view.screen = UiScreen_Start;
+    }
 
     for (;;) {
         if (!appletMainLoop()) close = true;
@@ -1791,7 +1849,16 @@ static void runScreen(Framebuffer* framebuffer) {
                 scrollNotes(&view, pull_first +
                             (pull_y - (int)touch.touches[0].y) / UI_NOTE_STEP);
         }
-        if (view.screen == UiScreen_Menu) {
+        if (view.screen == UiScreen_Start) {
+            const bool looked = !isLookingForApp();
+            if (looked && isAppWanted()) {
+                offered = Job_InstallApp;
+                askAboutApp(&view);
+            } else if (looked || (down & HidNpadButton_B) ||
+                       armGetSystemTick() - started > armNsToTicks(START_SECONDS * 1000000000ull)) {
+                showMenu(&view, 0);
+            }
+        } else if (view.screen == UiScreen_Menu) {
             plugins = false;
             // The worker thread does not run now, so nothing else reads them.
             if (check || (down & HidNpadButton_Y)) blacklistCheck(&blacklist);
@@ -1804,7 +1871,7 @@ static void runScreen(Framebuffer* framebuffer) {
                     look = look || !sourceSame(source, view.source);
                 }
                 if (look || (check && !latestKnown(&view))) {
-                    startLook(view.source);
+                    startLook(view.source, false);
                     showLatest(&view);
                     look = false;
                 }
@@ -2022,6 +2089,7 @@ static void runScreen(Framebuffer* framebuffer) {
             const bool zip = offered == Job_InstallZip;
             g_delete_zip = view.selected == 1;
             const bool cancel = (down & HidNpadButton_B) || (pressed && !zip && view.selected);
+            if (cancel && offered == Job_InstallApp) latestDeclineApp(g_app_release.version);
             if (cancel && list == List_Versions) {
                 showAgain(&view, list, g_details.version);
             } else if (cancel && plugins) {
@@ -2095,6 +2163,7 @@ static void runScreen(Framebuffer* framebuffer) {
                 view.button = worker.offer == Job_RunPlugin ? "End it at once" :
                     worker.offer == Job_SwitchMenu ? "Make it my menu" :
                     worker.offer == Job_LoadInfo ? "Back" :
+                    worker.offer == Job_InstallApp ? "Update" :
                     worker.offer ? "Download and install" :
                     worker.exit_home ? "Close" : !worker.new_app ? "OK" :
                     envHasNextLoad() ? "Restart app" : "Close";

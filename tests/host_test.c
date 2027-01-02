@@ -118,6 +118,15 @@ int main(int argc, char** argv) {
                app.version, managerIsNewer(app.version));
         return 0;
     }
+    // decline VERSION: of this app. declined VERSION: whether it was.
+    if (argc == 3 && !strcmp(argv[1], "decline")) {
+        latestDeclineApp(argv[2]);
+        return 0;
+    }
+    if (argc == 3 && !strcmp(argv[1], "declined")) {
+        printf("%s\n", latestDeclinedApp(argv[2]) ? "declined" : "wanted");
+        return 0;
+    }
     // notes FILE: what is shown of GitHub's text. "#" begins a heading.
     // notes SERVER kaihen|app: of the latest release.
     if ((argc == 3 || argc == 4) && !strcmp(argv[1], "notes")) {
@@ -573,9 +582,13 @@ int main(int argc, char** argv) {
             .title = "Nintendo's blacklist 13", .text = details, .button = "OK"});
         writeScreen("app.ppm", (UiView){.screen = UiScreen_Offer,
             .blacklist = &fine,
-            .title = "KaiHEN Manager 1.3.1 is available", .button = "Download and install",
-            .other = "Not now", .text = "You have 1.3.0. The new one has 0.5 MB.\n"
-                                        "It replaces only this app. kaiHEN stays as it is."});
+            .title = "KaiHEN Manager 3.8.1 is available", .button = "Update",
+            .other = "Not now", .note_count = uiSetNotes(notes),
+            .text = "You have 3.8.0. The new one has 0.6 MB.\n"
+                    "Recommended: the latest version works best with new kaiHEN and app releases.\n"
+                    "It replaces only this app. kaiHEN stays as it is."});
+        writeScreen("start.ppm", (UiView){.screen = UiScreen_Start,
+            .title = "Checking for a new version"});
         writeScreen("noreboot.ppm", (UiView){.screen = UiScreen_Result, .good = true,
             .title = "Restart needed", .button = "OK",
             .blacklist = &blocked, .text = advice});

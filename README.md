@@ -42,7 +42,7 @@ The easiest way is to ask an AI agent on your computer, such as Claude Code or C
 - **[Civ-Autoloader](https://github.com/SeanHeuc/civ-autoloader):** installs, updates and opens this app, which updates a Civ VII loader that you already have. Check first that the new loader supports your kaiHEN. It has a [small risk of a brick](https://github.com/SeanHeuc/civ-autoloader/blob/main/BRICK_RISKS.md).
 - **Backups:** keeps your last three kaiHENs.
 - **Blacklist:** shows whether Nintendo's list on your console blocks the games that can start kaiHEN: SmileBASIC, Civ 7, Seedsow and Minecraft. If yours is blocked, do not restart the console.
-- **Updates itself.**
+- **Updates itself:** it tells you about a new version when you open it.
 - **Proxy:** downloads go through the one in the console's internet settings, if it is on.
 
 ## Plugins

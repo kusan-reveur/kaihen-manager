@@ -33,3 +33,6 @@ void latestRememberHen(const UpdateRelease* release);
 /// And for this app, of which only the version is kept.
 bool latestRecallApp(ManagerRelease* release);
 void latestRememberApp(const ManagerRelease* release);
+/// The user does not want this version of the app, so the start does not ask about it again.
+void latestDeclineApp(const char* version);
+bool latestDeclinedApp(const char* version);

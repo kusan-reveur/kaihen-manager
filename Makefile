@@ -8,7 +8,7 @@ PORTLIBS ?= $(DEVKITPRO)/portlibs/switch
 REPOSITORY ?= ouncebrew/kaihen
 # Where this app's own updates come from, and its version: the tag of its release.
 MANAGER ?= kusan-reveur/kaihen-manager
-VERSION ?= 3.7.0
+VERSION ?= 3.8.0
 # The list of forks and plugins.
 CATALOG ?= kusan-reveur/kaihen-catalog
 include $(LIBOUNCE)/switch2_cpu.mk

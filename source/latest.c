@@ -29,6 +29,8 @@ typedef struct {
 static Answer g_answers[MAX_ANSWERS];
 static unsigned g_answer_count;
 static bool g_loaded;
+/// The version of this app that the user does not want, or empty. It counts longer than an answer.
+static char g_declined[32];
 /// What latestAsk works on.
 static Answer g_asked[MAX_KNOWN];
 static unsigned g_asked_count;
@@ -80,6 +82,7 @@ static void load(void) {
         answer->time = (time_t)json_object_get_int64(then);
         g_answer_count += answer->found;
     }
+    snprintf(g_declined, sizeof(g_declined), "%s", githubText(root, "declined"));
     json_object_put(root);
 }
 
@@ -101,6 +104,8 @@ static void save(void) {
         json_object_array_add(array, entry);
     }
     json_object_object_add(root, "answers", array);
+    if (g_declined[0])
+        json_object_object_add(root, "declined", json_object_new_string(g_declined));
     replaceText(ANSWERS_FILE, json_object_to_json_string_ext(
         root, JSON_C_TO_STRING_PRETTY | JSON_C_TO_STRING_NOSLASHESCAPE));
     json_object_put(root);
@@ -214,4 +219,15 @@ bool latestRecallApp(ManagerRelease* release) {
 
 void latestRememberApp(const ManagerRelease* release) {
     remember("", MANAGER_REPOSITORY, THIS_APP, release->version, "", release->file.sha256);
+}
+
+void latestDeclineApp(const char* version) {
+    load();
+    snprintf(g_declined, sizeof(g_declined), "%s", version);
+    save();
+}
+
+bool latestDeclinedApp(const char* version) {
+    load();
+    return g_declined[0] && !strcmp(g_declined, version);
 }

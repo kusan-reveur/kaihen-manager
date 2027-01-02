@@ -435,7 +435,16 @@ Write decisions and their reasons here, not who asked for them or when.
 
 - `lookMain` in `source/main.c` runs in a thread of its own when the app opens, when another
   source is chosen, and when the menu comes back while something is not known yet. It only
-  asks GitHub, with `updateLatest` and `managerCheck`, and gets the catalog.
+  asks GitHub, with `managerCheck` and `updateLatest`, and gets the catalog.
+- **The start:** `lookMain` asks about this app first. Until that answer is there, `UiScreen_Start` shows
+  the logo in a ring, for at most `START_SECONDS`; B skips it. Then comes the question about a new version,
+  or the menu, and the rest of the look goes on beside that. So the question never comes up while somebody
+  is doing something. An answer that is late only shows in the menu.
+- There is no such screen when the kept answer says that there is nothing new. When it says that there is,
+  GitHub is asked again, as the new version's file and notes are not kept.
+- "Not now" counts for that version only: `latest.json` has it as `declined`, and the start asks again when
+  there is a newer one. The menu still shows the update. The same button after Update this app counts too.
+- This is only for this app. A new kaiHEN only shows in the menu, as the autoloader must support it.
 - `source/sources.c` keeps its state in static variables and belongs to the screen's thread
   while the menu is there. So `lookMain` gets the source's name, and `showLatest` compares the
   release with the installed kaiHEN afterwards, with `updateCompare`.
@@ -624,7 +633,11 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 
 ## State
 
-- The latest release is 3.7.0, and `main` has nothing newer. It adds the proxy of the console's internet
+- `main` is 3.8.0, which is not released. It looks for a new version of this app at the start, with a
+  loading screen, and asks about it. That is in `source/main.c`, so it must be tried on a console first. A
+  test build (`make VERSION=3.8.0-test`) is offered the latest release, which shows both screens. Users see
+  them from the first release after 3.8.0.
+- The latest release is 3.7.0. It adds the proxy of the console's internet
   settings, and names kusan-reveur as the app's author, which hbmenu shows. That was "kaiHEN" before, from the
   app that this one began as, although this project is not affiliated with kaiHEN.
 - 3.6.0 no longer offers the versions in the
