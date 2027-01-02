@@ -536,17 +536,17 @@ static bool pluginsWork(void) {
     return pluginState("a") >= 0;
 }
 
-/// How much memory plugins can still get, in MB, or negative. The system's programs share it with
+/// How much memory plugins can still get, in MB, or 0 when it is not known. The system's programs share it with
 /// them, and this app does not. So the kernel is asked about one of those: kaiHEN has the file
 /// system's.
 static double freeMemory(void) {
     Handle process = INVALID_HANDLE;
     u64 total = 0, used = 0;
-    if (R_FAILED(g_hen_result) || R_FAILED(henGetFilesystemProcess(&g_hen, &process))) return -1;
+    if (R_FAILED(g_hen_result) || R_FAILED(henGetFilesystemProcess(&g_hen, &process))) return 0;
     const bool known = R_SUCCEEDED(svcGetInfo(&total, InfoType_TotalMemorySize, process, 0)) &&
         R_SUCCEEDED(svcGetInfo(&used, InfoType_UsedMemorySize, process, 0));
     svcCloseHandle(process);
-    return known && used <= total ? (double)(total - used) / 0x100000 : -1;
+    return known && used <= total ? (double)(total - used) / 0x100000 : 0;
 }
 
 static const char* pluginTitle(void) {
@@ -1389,18 +1389,16 @@ static unsigned fillVersions(UiRow* rows) {
     return g_known_count;
 }
 
-/// The free memory, what is known about updates, and what the list is not for. A failure is no news.
+/// What is known about updates, and what the list is not for. A failure is no news.
 static const char* pluginsFooter(const UiRow* rows, unsigned count) {
-    static char text[200];
-    char memory[40] = "", news[48] = "";
-    const double megabytes = freeMemory();
-    if (megabytes >= 0) snprintf(memory, sizeof(memory), "Free memory: %.1f MB\n", megabytes);
+    static char text[160];
+    char news[48] = "";
     unsigned updates = 0;
     for (unsigned i = 0; i < count; i++) updates += rows[i].update;
     if (g_look_apps && isLooking()) strcpy(news, "Checking for updates. ");
     else if (updates == 1) strcpy(news, "1 update is available. ");
     else if (updates) snprintf(news, sizeof(news), "%u updates are available. ", updates);
-    snprintf(text, sizeof(text), "%s%sOther plugins go into " PLUGINS_FOLDER, memory, news);
+    snprintf(text, sizeof(text), "%sOther plugins go into " PLUGINS_FOLDER, news);
     return text;
 }
 
@@ -1431,6 +1429,7 @@ static void showList(UiView* view, List list) {
     memset(g_rows, 0, sizeof(g_rows));
     view->selected = view->fact_count = 0;
     view->footer = NULL;
+    view->memory = 0;
     view->rows = rows;
     if (list == List_Releases) {
         view->row_count = fillReleases(rows);
@@ -1448,6 +1447,7 @@ static void showList(UiView* view, List list) {
         view->row_count = fillPlugins(rows);
         snprintf(title, sizeof(title), "Apps and plugins managed by KaiHEN Manager");
         view->footer = pluginsFooter(rows, view->row_count);
+        view->memory = freeMemory();
     } else if (list == List_Details) {
         knownLoad(); // Sphaira may be the menu now, or no longer.
         detailsFill(g_known, &g_details.shown);
@@ -1942,7 +1942,7 @@ static void runScreen(Framebuffer* framebuffer) {
                     snprintf(g_list_plugin, sizeof(g_list_plugin), "%s", rowPlugin(view.selected));
                     showPlugins(&view, view.selected);
                 }
-                view.footer = pluginsFooter(view.rows, view.row_count);
+                view.memory = freeMemory();
             }
             if ((down & HidNpadButton_AnyUp) && view.selected) view.selected--;
             if ((down & HidNpadButton_AnyDown) && view.selected + 1 < view.row_count)

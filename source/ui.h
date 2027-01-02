@@ -108,6 +108,7 @@ typedef struct {
     unsigned fact_count;
     unsigned control;      ///< The selected UiControl of a row that has some.
     const char* hint;      ///< UiScreen_List: what the buttons do, or null for A and B.
+    double memory;         ///< UiScreen_List: MB that plugins can still get, as a bar above the footer, or 0.
     const char* title;     ///< The other screens' heading and text. In a list, of its first part.
     const char* text;      ///< Lines end with '\n', and can begin with UI_WARN. Not in UiScreen_Start.
     float fraction;        ///< UiScreen_Busy: 0 to 1, or negative when unknown.

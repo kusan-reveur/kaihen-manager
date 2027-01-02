@@ -218,6 +218,11 @@ Write decisions and their reasons here, not who asked for them or when.
   confirmed here. To check: it must change when a plugin starts or stops, and be the number of
   `stevSTANY/kaihen-reload-overlay`, which asks about its own process, a plugin. By that project's README, a
   reload into the official 1.0.0 needs about 9 MB, and fails with 0x75c when there is less.
+- It is a bar that is filled by what is free, as a battery's (`drawMemory` in `source/ui.c`). How much there is in
+  all is not known: the total above is only what is free and what that one process has, and the system calls for
+  the limit itself need a handle that homebrew does not get. So `MEMORY_FULL`, 64 MB, is a guess, as
+  plugins take tens of MB and then a reload can lack 9. Correct it with the number of a real console, best with all
+  plugins stopped. Below `MEMORY_LOW` the bar is red, as a reload may fail then.
 - The CPU time of each plugin cannot be shown either. The system counts it for each thread (`InfoType_ThreadTickCount`,
   with a handle of the thread), not for a process, so a handle of the process would not be enough. A
   plugin would have to count its own threads and report it. The load of a whole core could be shown

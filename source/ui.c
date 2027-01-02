@@ -859,11 +859,31 @@ static void drawBlacklist(const Blacklist* blacklist, float width) {
 /// beside the hints. The console's font is wider than those of most computers.
 static void drawFooter(const char* text, int width) {
     const int size = fittingSize(text, 21, 18, width);
-    if (!strchr(text, '\n') && textWidth(text, size) <= (float)width) {
+    if (textWidth(text, size) <= (float)width) {
         drawText(MARGIN, 688, size, UI_SOFT, text);
         return;
     }
     drawLines(MARGIN, 676, 26, width, 20, UI_SOFT, false, text);
+}
+
+/// A bar like a battery's, as nobody knows how much there is in all. Plugins take some tens of MB.
+#define MEMORY_FULL 64.0
+/// A new kaiHEN needs about 9 MB beside the old one, or it does not start without a restart.
+#define MEMORY_LOW 10.0
+
+static void drawMemory(double megabytes) {
+    static const char Label[] = "Free memory";
+    const bool low = megabytes < MEMORY_LOW;
+    Rect bar = {MARGIN + (int)textWidth(Label, 20) + 16, 664, 220, 10};
+    char text[24];
+    snprintf(text, sizeof(text), "%.1f MB", megabytes);
+    drawText(MARGIN, 676, 20, UI_SOFT, Label);
+    drawText((float)(bar.x + bar.width + 16), 676, 20, low ? UI_RED : UI_SOFT, text);
+    fillRect(bar, 5, UI_WHITE, 40);
+    const double part = megabytes < MEMORY_FULL ? megabytes / MEMORY_FULL : 1;
+    bar.width = (int)(bar.width * part);
+    if (bar.width < bar.height) bar.width = bar.height;
+    fillRect(bar, 5, low ? UI_RED : UI_BLUE, 255);
 }
 
 /// The logo, the app's name, the installed kaiHEN, and the blacklist.
@@ -936,7 +956,14 @@ void uiDraw(uint32_t* pixels, size_t stride, const UiView* view) {
     }
     const float hint_x = UI_WIDTH - MARGIN - textWidth(hint, 25);
     drawText(hint_x, 690, 25, UI_TEXT, hint);
-    if (view->footer) drawFooter(view->footer, (int)hint_x - MARGIN - 40);
+    const int width = (int)hint_x - MARGIN - 40;
+    if (view->screen == UiScreen_List && view->memory > 0) {
+        drawMemory(view->memory);
+        if (view->footer)
+            drawText(MARGIN, 702, fittingSize(view->footer, 20, 15, width), UI_SOFT, view->footer);
+    } else if (view->footer) {
+        drawFooter(view->footer, width);
+    }
 }
 
 static bool contains(Rect r, int x, int y) {

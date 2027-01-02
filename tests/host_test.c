@@ -664,11 +664,11 @@ int main(int argc, char** argv) {
         writeScreen("plugins.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
             .blacklist = &blocked, .row_count = 5, .title = "Apps and plugins managed by KaiHEN Manager", .selected = 2,
             .control = UiControl_Restart,
-            .footer = "Free memory: 31.4 MB\nOther plugins go into " PLUGINS_FOLDER});
+            .memory = 31.4, .footer = "Other plugins go into " PLUGINS_FOLDER});
         writeScreen("plugins2.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
             .blacklist = &blocked, .row_count = 10, .title = "Apps and plugins managed by KaiHEN Manager", .selected = 8, .first_row = 5,
             .control = UiControl_Delete, .hint = "Please wait.",
-            .footer = "Free memory: 31.4 MB\nOther plugins go into " PLUGINS_FOLDER});
+            .memory = 4.7, .footer = "Other plugins go into " PLUGINS_FOLDER});
         static UiRow updates[5];
         memcpy(updates, plugins, sizeof(updates));
         updates[0].update = updates[2].update = true;
@@ -678,11 +678,11 @@ int main(int argc, char** argv) {
         writeScreen("updates.ppm", (UiView){.screen = UiScreen_List, .rows = updates,
             .blacklist = &blocked, .row_count = 5, .title = "Apps and plugins managed by KaiHEN Manager",
             .control = UiControl_Info,
-            .footer = "Free memory: 31.4 MB\n2 updates are available. Other plugins go into " PLUGINS_FOLDER});
+            .memory = 31.4, .footer = "2 updates are available. Other plugins go into " PLUGINS_FOLDER});
         writeScreen("updates2.ppm", (UiView){.screen = UiScreen_List, .rows = updates,
             .blacklist = &blocked, .row_count = 5, .title = "Apps and plugins managed by KaiHEN Manager",
             .selected = 2, .control = UiControl_Update,
-            .footer = "Free memory: 31.4 MB\nChecking for updates. Other plugins go into " PLUGINS_FOLDER});
+            .memory = 88, .footer = "Checking for updates. Other plugins go into " PLUGINS_FOLDER});
         static UiRow others[5] = {{"Sphaira", "", "", "",
              1u << UiControl_Info | 1u << UiControl_Update, "Install"},
             {"SW2Transfer", "", "", "File transfer with your web browser",
@@ -696,10 +696,10 @@ int main(int argc, char** argv) {
         writeScreen("plugins4.ppm", (UiView){.screen = UiScreen_List, .rows = plugins,
             .blacklist = &blocked, .row_count = 10, .title = "Apps and plugins managed by KaiHEN Manager",
             .selected = 7, .first_row = 3, .control = UiControl_Run,
-            .footer = "Free memory: 31.4 MB\nOther plugins go into " PLUGINS_FOLDER});
+            .memory = 31.4, .footer = "Other plugins go into " PLUGINS_FOLDER});
         writeScreen("plugins3.ppm", (UiView){.screen = UiScreen_List, .rows = others,
             .blacklist = &blocked, .row_count = 5, .title = "Apps and plugins managed by KaiHEN Manager", .selected = 0,
-            .control = UiControl_Update, .footer = "Free memory: 31.4 MB\nOther plugins go into " PLUGINS_FOLDER});
+            .control = UiControl_Update, .memory = 31.4, .footer = "Other plugins go into " PLUGINS_FOLDER});
         writeScreen("plugins_old.ppm", (UiView){.screen = UiScreen_Result, .button = "OK",
             .blacklist = &blocked, .title = "Plugins need a newer kaiHEN",
             .text = "The kaiHEN that runs now cannot start and stop them. These can: the official "
@@ -823,7 +823,7 @@ int main(int argc, char** argv) {
         writeScreen("avoid_list.ppm", (UiView){.screen = UiScreen_List, .rows = warned,
             .blacklist = &blocked, .row_count = 5, .title = "Apps and plugins managed by KaiHEN Manager",
             .selected = 3, .control = UiControl_Update,
-            .footer = "Free memory: 31.4 MB\n3 updates are available. Other plugins go into " PLUGINS_FOLDER});
+            .memory = 31.4, .footer = "3 updates are available. Other plugins go into " PLUGINS_FOLDER});
         static const UiFact info_avoid[] = {
             {"About", "Shows your game as your Discord status, by Pyro1992"}, {"Version", "1.1.10-s2.3"},
             {"Known problem", "Stops by itself on kaiHEN 1.0.0. Choose another version", .warns = true},
