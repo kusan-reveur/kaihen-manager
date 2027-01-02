@@ -291,11 +291,10 @@ Write decisions and their reasons here, not who asked for them or when.
   the menu's copy too.
 - An update replaces both copies. Deleting it puts hbmenu back first. Restoring a backup never
   changes from one menu to the other.
-- Its store shows the catalog of Brewstore (`HerXayah/brewstore-repo`). On 2026-12-30 that offered
-  kaiHEN 20261201.1 as the latest, as it looks for `kaiHEN-VERSION.zip` and that of 1.0.0 has another
-  name. Its "kaiHEN" goes back to that version without a backup. Its "kaiHEN shared libraries" also
-  replace `system.json`, so this app then takes 20261201.1 for the installed version. Installing the
-  right kaiHEN again here corrects both. Reported as HerXayah/brewstore-repo#45.
+- Its store shows the catalog of Brewstore (`HerXayah/brewstore-repo`). That offered kaiHEN 20261201.1 as the
+  latest after 1.0.0 was out. It offers 1.0.0 since HerXayah/brewstore-repo#45, with `bootstrap.bin`. Its
+  "kaiHEN" makes no backup. Its "kaiHEN shared libraries" also replace `system.json`, so this app then takes
+  that version for the installed one. Installing the right kaiHEN again here corrects that.
 - Its issue 520 says that it does not start with kaiHEN 1.0.0. Its developer said that it does after
   a hot reload, and asked about a fresh start. The real zip was not tried on a computer.
 
@@ -522,6 +521,11 @@ Write decisions and their reasons here, not who asked for them or when.
 - Make builds that are only for testing with `make VERSION=X.Y.Z-test`: any release counts as newer
   than that. A test build with the plain number is never offered the release.
 - GitHub's API can go on naming the previous release for about a minute after you publish.
+- Brewstore's and Sphaira's stores: the entry is `packages/kaihen-manager/manifest.json` in
+  `HerXayah/brewstore-repo`, sent as its pull request 52. It follows the latest release by itself, about every
+  8 hours. It needs the file name `kaihen-manager.nro` and `icon.jpg` on `main`: do not move these. It installs
+  to `/switch`, like the README and `install.py`, so that there is no second copy. By Brewstore's source, it
+  does not remove a copy that has updated itself, as that is not the file it installed.
 - Publish one only after a clear yes: every copy of the app then offers it.
 - `managerInstall` renames the old file to `kaihen-manager-old.nro`, then the new one into
   its place, and deletes the old one. After a power cut in between, hbmenu can open that.
