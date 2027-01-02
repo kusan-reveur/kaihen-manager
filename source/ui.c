@@ -859,7 +859,7 @@ static void drawBlacklist(const Blacklist* blacklist, float width) {
 /// beside the hints. The console's font is wider than those of most computers.
 static void drawFooter(const char* text, int width) {
     const int size = fittingSize(text, 21, 18, width);
-    if (textWidth(text, size) <= (float)width) {
+    if (!strchr(text, '\n') && textWidth(text, size) <= (float)width) {
         drawText(MARGIN, 688, size, UI_SOFT, text);
         return;
     }

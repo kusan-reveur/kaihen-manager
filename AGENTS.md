@@ -211,7 +211,14 @@ Write decisions and their reasons here, not who asked for them or when.
   needs a handle of the plugin's process, and HEN 1.0.0 only gives its ID (`GetPluginProcess`). The
   system calls that make a handle of an ID are not allowed for homebrew. kaiHEN would need a command
   for it. The size of the `.nso` says nothing about the memory a plugin takes when it runs.
-- Nor can the CPU time of each plugin. The system counts it for each thread (`InfoType_ThreadTickCount`,
+- The free memory for all plugins together can, below their list (`freeMemory` in `source/main.c`): total minus
+  used of `svcGetInfo`. Both are of the process that is asked about, and this app runs in the place of a game,
+  which has other memory. So it asks about the FS process, whose handle HEN gives (`GetFilesystemProcess`).
+  That FS shares its limit with the plugins is how Atmosphère does it on the first Switch, and not yet
+  confirmed here. To check: it must change when a plugin starts or stops, and be the number of
+  `stevSTANY/kaihen-reload-overlay`, which asks about its own process, a plugin. By that project's README, a
+  reload into the official 1.0.0 needs about 9 MB, and fails with 0x75c when there is less.
+- The CPU time of each plugin cannot be shown either. The system counts it for each thread (`InfoType_ThreadTickCount`,
   with a handle of the thread), not for a process, so a handle of the process would not be enough. A
   plugin would have to count its own threads and report it. The load of a whole core could be shown
   (`InfoType_IdleTickCount`), but not which plugin causes it, and no game runs beside this app.
@@ -636,7 +643,8 @@ blacklist line. `drawFooter` and `drawBlacklist` measure the space that they hav
 - `main` is 3.8.0, which is not released. It looks for a new version of this app at the start, with a
   loading screen, and asks about it. That is in `source/main.c`, so it must be tried on a console first. A
   test build (`make VERSION=3.8.0-test`) is offered the latest release, which shows both screens. Users see
-  them from the first release after 3.8.0.
+  them from the first release after 3.8.0. It also shows the free memory below the list of plugins, which needs the
+  check on a console that is described there.
 - The latest release is 3.7.0. It adds the proxy of the console's internet
   settings, and names kusan-reveur as the app's author, which hbmenu shows. That was "kaiHEN" before, from the
   app that this one began as, although this project is not affiliated with kaiHEN.

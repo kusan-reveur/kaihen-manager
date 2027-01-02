@@ -35,7 +35,7 @@ The easiest way is to ask an AI agent on your computer, such as Claude Code or C
 - **Updates kaiHEN** and hbmenu to the latest release, shows the release notes first, and reloads without a restart if both versions can. Before you restart the console, check that your autoloader supports the new version. Another menu in place of hbmenu stays.
 - **Installs other versions**, also older ones, or a release zip from the root of the SD card, which works offline.
 - **Forks:** choose the official kaiHEN, [SeanHeuc's](https://github.com/SeanHeuc/kaihen) or [Ben216k's](https://github.com/Ben216k/kaihen). To add your own, write its `OWNER/NAME` into `/config/kaihen-manager/sources.txt`.
-- **Plugins:** installs, updates, starts, stops and deletes them.
+- **Plugins:** installs, updates, starts, stops and deletes them, and shows how much memory is free for them.
 - **Shows which apps and plugins have an update** when you open their list. Info says where each one is installed, with tips, and can install an older version. Versions with a known problem are not offered.
 - **[Sphaira](https://github.com/NaGaa95/sphaira):** installs, updates and opens this homebrew menu. A switch makes it your menu, or puts hbmenu back.
 - **[SW2Transfer](https://github.com/Rodpad/SW2Transfer):** installs, updates and opens this app, which sends files to and from a web browser on your network. Set a password in it.
