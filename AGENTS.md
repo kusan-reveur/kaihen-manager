@@ -112,6 +112,9 @@ Write decisions and their reasons here, not who asked for them or when.
 - Where loaders read `bootstrap.bin`: civ-autoloader first in `kaihen/bin/`, seedsow-semi-untethered
   (`rushinz/seedsow-semi-untethered` on GitLab, 1.0.3) first in `kaihen/`, and each then in the other.
   So a copy in either place must never be older than the installed kaiHEN.
+- After 1.0.0, kaiHEN's main builds `bootstrap.bin` as an NRO ("NRO0" at 0x10) with another layout, no longer as
+  a flat binary (ouncebrew/kaihen#116). Loaders have the old layout built in, so an old one probably cannot start
+  the new file. A reload does not use it, so nobody notices before the console restarts.
 - seedsow-semi-untethered also needs `kaihen/bin/attach/subsdk`, and at each start it moves an unpacked
   release over the installed kaiHEN: from `/sdcard`, `/bootstrap.bin`, `/kaihen/sdcard`, and from folders
   `/kaihen…` with one of these in them. So this app must not leave such names on the SD card.
@@ -351,10 +354,9 @@ Write decisions and their reasons here, not who asked for them or when.
   at least 9.5 KB: 3.7 KB up to `sendRequest`, and most of the rest for curl's own printf. s2.3 has the code
   for that start (the command 0x4b480002). s2.2 has not, so kaiHEN falls back to the old one. No crash
   report was looked at. Any other plugin that is built again for 1.0.0 can fail in the same way.
-- After 1.0.0, kaiHEN's main changed how it hands a plugin its sessions (`PluginRuntimeVersion` 3 in
-  `libkaihen/source/plugin_startup.h`; every version up to 1.0.0 has 2). By its own comment every plugin must be
-  built again for that, and by the code one that was built with it does not start on 1.0.0 or older. When a
-  kaiHEN with it is released, check the plugins in the catalog, Ultrahand's too, before people update.
+- After 1.0.0, kaiHEN's main changed how it hands a plugin its sessions (`PluginRuntimeVersion` 3), and since
+  its commit e6068c7 that works in both directions: plugins built for 1.0.0 go on working, and ones built with the
+  new libkaihen also start on 1.0.0. So plugins do not have to be built again for the next kaiHEN.
 - So the catalog says to avoid v1.1.10-s2.3, and the app offers v1.1.10-s2.2.
 - The fix is in a pull request to the plugin, `Pyro1992/switch2-discord-activity#2`: `pluginRunWithStack()`
   with 0x16000 bytes. With it the plugin keeps running on a console with kaiHEN 1.0.0. The `avoid` entry stays
